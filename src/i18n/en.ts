@@ -2364,10 +2364,10 @@ export const en: EnShape = {
 
   home_gallery_headline: 'Six real example pins',
   home_gallery_sub:
-    'Three designs, two product types: candle and framed poster. Real runs from a demo account.',
+    'Three designs, two product types: candle and framed poster. Made with the real Growimo renderer, from demo product photos.',
   home_gallery_badge: 'Example result',
   home_gallery_note:
-    'All six images are example results from real runs (demo account). Your pins are built from your own product photo. The designs shown are ready in preview, not live yet.',
+    'All six images are example results, made with the real Growimo renderer (demo product photos). Your pins are built from your own product photo. The designs shown are ready in preview, not live yet.',
   home_design_editorial: 'Editorial',
   home_design_atelier: 'Atelier',
   home_design_galerie: 'Galerie',

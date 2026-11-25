@@ -2378,10 +2378,10 @@ export const de = {
 
   home_gallery_headline: 'Sechs echte Beispiel-Pins',
   home_gallery_sub:
-    'Drei Designs, zwei Produktarten: Kerze und Poster im Rahmen. Echte Läufe aus einem Demo-Konto.',
+    'Drei Designs, zwei Produktarten: Kerze und Poster im Rahmen. Mit dem echten Growimo-Renderer erzeugt, aus Demo-Produktfotos.',
   home_gallery_badge: 'Beispiel-Ergebnis',
   home_gallery_note:
-    'Alle sechs Bilder sind Beispiel-Ergebnisse aus echten Läufen (Demo-Konto). Deine Pins entstehen aus deinem eigenen Produktfoto. Die gezeigten Designs sind in der Vorschau fertig, noch nicht live.',
+    'Alle sechs Bilder sind Beispiel-Ergebnisse, mit dem echten Growimo-Renderer erzeugt (Demo-Produktfotos). Deine Pins entstehen aus deinem eigenen Produktfoto. Die gezeigten Designs sind in der Vorschau fertig, noch nicht live.',
   home_design_editorial: 'Editorial',
   home_design_atelier: 'Atelier',
   home_design_galerie: 'Galerie',
