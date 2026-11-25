@@ -14,6 +14,15 @@ export function ClerkAuthProvider({ children }: { children: ReactNode }) {
   return (
     <ClerkProvider
       publishableKey={publishableKey}
+      // clerk-js-Version festnageln (25.11.): ungepinnt laedt der Loader
+      // `@clerk/clerk-js@5/dist/clerk.browser.js`, und Clerk's CDN beantwortet
+      // genau diese URL mit 307 auf die exakte Version. Sobald die Anfrage einen
+      // nicht-einfachen Header traegt (z. B. `Authorization: Basic` aus dem
+      // Vorschau-Zugriffsschutz, sessionweit gesetzt), erzwingt das einen
+      // CORS-Preflight — und ein Redirect in einer Preflight-Antwort ist verboten
+      // (PreflightDisallowedRedirect): clerk-js laedt dann nie, die Anmeldeseite
+      // stirbt. Gepinnt antwortet der Preflight mit 200 + `access-control-allow-origin: *`.
+      clerkJSVersion="5.128.3"
       signInUrl="/app/sign-in"
       signUpUrl="/app/sign-up"
       afterSignInUrl="/app"
