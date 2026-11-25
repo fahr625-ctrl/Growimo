@@ -31,7 +31,7 @@ import { useTranslation, type Translations } from '~/i18n';
 // gesperrt — es wird kein Aufruf ausgelöst, nichts erzeugt, nichts gebucht.
 // Zum Freischalten: genau diese eine Konstante auf true setzen.
 // ─────────────────────────────────────────────────────────────────────────────
-const PRODUKTBILDER_FREIGESCHALTET = false;
+const PRODUKTBILDER_FREIGESCHALTET = true;
 
 /** Szenen-Beschriftungen (i18n-Keys, Reihenfolge = Erzeugungsreihenfolge). */
 const SZENEN_LABEL: Record<EtsyProduktbildSzene, keyof Translations> = {
