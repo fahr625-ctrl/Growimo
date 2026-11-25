@@ -127,9 +127,15 @@ export interface QuickGeneratorProps {
   initialIdea?: string;
   /**
    * Zusatzbaustein unter dem Ergebnis (2026-11-25) — z. B. das Listing-Bild im
-   * Etsy-Kanal. `hatListing` sagt, ob in dieser Ansicht ein Ergebnis steht.
+   * Etsy-Kanal. `hatListing` sagt, ob in dieser Ansicht ein Ergebnis steht;
+   * `produktIdee` ist die Idee, aus der es entstand (Quelle für Zusatzbilder),
+   * `projectId` die dauerhafte Ablage des Laufs (K4-B, optional).
    */
-  extraSlot?: (ctx: { hatListing: boolean }) => ReactNode;
+  extraSlot?: (ctx: {
+    hatListing: boolean;
+    produktIdee: string;
+    projectId: string | null;
+  }) => ReactNode;
 }
 
 // ── Section parsing for structured AI output ─────────────────────────────────
@@ -916,7 +922,15 @@ function QuickGeneratorContent({
       {/* Zusatzbaustein des Kanals (z. B. Listing-Bild bei Etsy) — steht auch
           dann, wenn es (noch) kein Ergebnis gibt, damit ein fehlendes Listing
           ein klarer Hinweis ist und kein stiller Fehler. */}
-      {extraSlot ? <div className="mt-4">{extraSlot({ hatListing: Boolean(result) })}</div> : null}
+      {extraSlot ? (
+        <div className="mt-4">
+          {extraSlot({
+            hatListing: Boolean(result),
+            produktIdee: productIdea,
+            projectId: savedProjectId,
+          })}
+        </div>
+      ) : null}
 
       {/* Upsell modal for usage limits */}
       {showUpsell && (

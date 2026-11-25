@@ -2440,6 +2440,7 @@ export const de = {
   home_feat_pin_api: 'Pinterest-API: Veröffentlichen und Einplanen',
   home_feat_etsy_texts: 'Etsy-Texte: Titel, Beschreibung, bis zu 13 gültige Tags',
   home_feat_etsy_mockups: 'Etsy-Mockups: Poster im Rahmen und Tasse',
+  home_feat_etsy_produktbilder: 'Etsy-Produktbilder: fünf KI-Szenen je Listing',
   home_feat_tiktok_script: 'TikTok-Skript: Hook, Szenen, Sprechtext, genau 5 Hashtags',
   home_feat_tiktok_lengths: 'TikTok-Skript in wählbaren Längen 10/15/30/60 s',
   home_feat_tiktok_video: 'Video-Erstellung',
@@ -2738,5 +2739,37 @@ export const de = {
   etsy_bild_no_listing:
     'Es gibt hier noch kein Etsy-Listing — das Bild liegt bereit und erscheint beim Erzeugen als Listing-Bild.',
   mockups_gallery_toggle: 'Bisherige Beispiele ansehen',
+
+  // ── Fünf optionale Produktbilder im Etsy-Generator (2026-11-25) ─────────────
+  // Freiwilliger Block unter dem fertigen Listing. Preis, Dauer und Grenze
+  // stehen vor dem Klick; die Hinweise am Bild sagen ehrlich, dass eine
+  // KI-Szene kein Produktfoto ist.
+  etsy_bilder_title: 'Fünf Produktbilder (optional)',
+  etsy_bilder_intro:
+    'Freiwilliger Zusatz zum fertigen Listing: fünf Präsentationen Ihres Produkts, jede Szene einmal. Ohne diese Bilder ist das Listing fertig.',
+  etsy_bilder_hinweis_ohne_foto:
+    'Das sind KI-Szenen — keine Fotos Ihres Produkts. Aussehen, Material und Details können abweichen.',
+  etsy_bilder_hinweis_mit_foto:
+    'Ihr Foto ist die Vorlage — das Produkt bleibt erkennbar, das Aussehen kann trotzdem abweichen.',
+  etsy_bilder_dauer: 'Dauer: ca. 6–8 Minuten — die fünf Bilder entstehen nacheinander.',
+  etsy_bilder_cta: '5 Produktbilder erstellen',
+  etsy_bilder_laeuft: 'Bild %d von 5 entsteht …',
+  etsy_bilder_zu_wenig: 'Nur noch %d Einheiten übrig — fünf Bilder brauchen %d Einheiten.',
+  etsy_bilder_no_listing:
+    'Erst das Etsy-Listing erstellen — die Bilder gehören zum fertigen Listing.',
+  etsy_bilder_nicht_frei:
+    'Noch nicht freigeschaltet: Die fünf Produktbilder warten auf die Freigabe des Preismodells. Es wird nichts erzeugt und nichts berechnet.',
+  etsy_bilder_fehler: 'Bild nicht erzeugt:',
+  etsy_bilder_abbruch: '%d von %d fertig, %d nicht erzeugt — dafür keine Einheit.',
+  etsy_bilder_anders: 'Anders',
+  etsy_bilder_anders_hinweis:
+    '„Anders" erzeugt genau diese Szene neu — kostet 1 Einheit. Herunterladen kostet keine Einheit.',
+  etsy_bilder_kachel_leer: 'Noch nicht erzeugt',
+  etsy_bilder_kachel_laeuft: 'Entsteht …',
+  etsy_bilder_szene_freisteller: 'Freisteller',
+  etsy_bilder_szene_lifestyle: 'Lifestyle im Raum',
+  etsy_bilder_szene_nahaufnahme: 'Nahaufnahme',
+  etsy_bilder_szene_arrangement: 'Arrangement',
+  etsy_bilder_szene_werkstatt: 'Werkstatt',
 
 } as const;

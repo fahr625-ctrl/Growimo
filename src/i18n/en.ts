@@ -2424,6 +2424,7 @@ export const en: EnShape = {
   home_feat_pin_api: 'Pinterest API: publishing and scheduling',
   home_feat_etsy_texts: 'Etsy copy: title, description, up to 13 valid tags',
   home_feat_etsy_mockups: 'Etsy mockups: framed poster and mug',
+  home_feat_etsy_produktbilder: 'Etsy product images: five AI scenes per listing',
   home_feat_tiktok_script: 'TikTok script: hook, scenes, spoken lines, exactly 5 hashtags',
   home_feat_tiktok_lengths: 'TikTok script in selectable lengths 10/15/30/60 s',
   home_feat_tiktok_video: 'Video creation',
@@ -2711,5 +2712,33 @@ export const en: EnShape = {
   etsy_bild_no_listing:
     'There is no Etsy listing here yet — the image is ready and appears as the listing image once you generate one.',
   mockups_gallery_toggle: 'View the previous examples',
+
+  // ── Five optional product images in the Etsy generator (2026-11-25) ─────────
+  etsy_bilder_title: 'Five product images (optional)',
+  etsy_bilder_intro:
+    'An optional add-on to the finished listing: five presentations of your product, each scene once. The listing is complete without them.',
+  etsy_bilder_hinweis_ohne_foto:
+    'These are AI scenes — not photos of your product. Appearance, material and details may differ.',
+  etsy_bilder_hinweis_mit_foto:
+    'Your photo is the reference — the product stays recognisable, the appearance may still differ.',
+  etsy_bilder_dauer: 'Duration: about 6–8 minutes — the five images are created one after another.',
+  etsy_bilder_cta: 'Create 5 product images',
+  etsy_bilder_laeuft: 'Image %d of 5 is being created …',
+  etsy_bilder_zu_wenig: 'Only %d units left — five images need %d units.',
+  etsy_bilder_no_listing: 'Create the Etsy listing first — the images belong to the finished listing.',
+  etsy_bilder_nicht_frei:
+    'Not released yet: the five product images are waiting for the pricing model to be approved. Nothing is created and nothing is charged.',
+  etsy_bilder_fehler: 'Image not created:',
+  etsy_bilder_abbruch: '%d of %d done, %d not created — no unit charged for those.',
+  etsy_bilder_anders: 'Different',
+  etsy_bilder_anders_hinweis:
+    '“Different” recreates exactly this scene — costs 1 unit. Downloading costs no unit.',
+  etsy_bilder_kachel_leer: 'Not created yet',
+  etsy_bilder_kachel_laeuft: 'Being created …',
+  etsy_bilder_szene_freisteller: 'Cut-out on plain background',
+  etsy_bilder_szene_lifestyle: 'Lifestyle in the room',
+  etsy_bilder_szene_nahaufnahme: 'Close-up',
+  etsy_bilder_szene_arrangement: 'Arrangement',
+  etsy_bilder_szene_werkstatt: 'Workshop',
 
 }
