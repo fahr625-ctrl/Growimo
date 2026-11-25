@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useUser } from '@clerk/clerk-react';
 import { generateContentServer, getPerformanceOverviewServer, getPreferencesServer } from '~/ai/server';
@@ -125,6 +125,11 @@ export interface QuickGeneratorProps {
   loadingKeys: string[];
   /** Pre-filled product idea from the ?idea= query parameter */
   initialIdea?: string;
+  /**
+   * Zusatzbaustein unter dem Ergebnis (2026-11-25) — z. B. das Listing-Bild im
+   * Etsy-Kanal. `hatListing` sagt, ob in dieser Ansicht ein Ergebnis steht.
+   */
+  extraSlot?: (ctx: { hatListing: boolean }) => ReactNode;
 }
 
 // ── Section parsing for structured AI output ─────────────────────────────────
@@ -186,6 +191,7 @@ function QuickGeneratorContent({
   accent,
   loadingKeys,
   initialIdea,
+  extraSlot,
 }: QuickGeneratorProps) {
   const { user } = useUser();
   const { t, locale } = useTranslation();
@@ -906,6 +912,11 @@ function QuickGeneratorContent({
           )}
         </div>
       )}
+
+      {/* Zusatzbaustein des Kanals (z. B. Listing-Bild bei Etsy) — steht auch
+          dann, wenn es (noch) kein Ergebnis gibt, damit ein fehlendes Listing
+          ein klarer Hinweis ist und kein stiller Fehler. */}
+      {extraSlot ? <div className="mt-4">{extraSlot({ hatListing: Boolean(result) })}</div> : null}
 
       {/* Upsell modal for usage limits */}
       {showUpsell && (

@@ -1,41 +1,46 @@
 /**
- * Erzeugt die Mockup-Belege (2026-11-24): je Vorlage eine Komposition.
+ * Erzeugt die Mockup-Belege (2026-11-24, neu erzeugt 2026-11-25).
  * Kein KI-Aufruf, 0 €. Aufruf: `bun scripts/mockup-vorschau.ts`
  *
+ * Design ist das FLACHE Testdesign (`testdesign-flach-1000x1500.png`) — ein
+ * Kunstprint ohne Produktfoto, also eine echte Druckdatei. Die früheren Belege
+ * hingen an Pin-Designs mit Produktfoto und zeigten noch die Naht von vor
+ * `306951c`; mit dem flachen Design sieht man die Füllung des Rands direkt.
+ *
  * Schreibt:
- *  - volle Auflösung → /home/team/shared/mockups-2026-11-24/
+ *  - volle Auflösung → /home/team/shared/mockups-2026-11-24/vorschau-flach/
  *  - Seiten-Vorschauen (max. 700 px breit) → public/mockup-vorschau/
  */
 
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 
 import { composeMockup } from '../src/lib/mockup/compose';
 import { MOCKUP_VORLAGEN, type MockupVorlageId } from '../src/lib/mockup/vorlagen';
 
-const BELEG_DIR = '/home/team/shared/mockups-2026-11-24';
+const BELEG_DIR = '/home/team/shared/mockups-2026-11-24/vorschau-flach';
 const VORSCHAU_DIR = path.join(process.cwd(), 'public', 'mockup-vorschau');
-const DESIGN_DIR = path.join(process.cwd(), 'public', 'design-bilder-neu');
+const DESIGN = '/home/team/shared/mockups-2026-11-24/testdesign-flach-1000x1500.png';
 
-const ZUORDNUNG: { vorlage: MockupVorlageId; design: string }[] = [
-  { vorlage: 'poster-schwarz-passepartout', design: 'editorial-kerze-1000x1500.png' },
-  { vorlage: 'poster-eiche', design: 'galerie-kerze-1000x1500.png' },
-  { vorlage: 'tasse-griff-rechts', design: 'signal-kerze-1000x1500.png' },
-  { vorlage: 'tasse-griff-links', design: 'kontrast-kerze-1000x1500.png' },
+const VORLAGEN: MockupVorlageId[] = [
+  'poster-schwarz-passepartout',
+  'poster-eiche',
+  'tasse-griff-rechts',
+  'tasse-griff-links',
 ];
 
 await mkdir(BELEG_DIR, { recursive: true });
 await mkdir(VORSCHAU_DIR, { recursive: true });
 
+const designBytes = new Uint8Array(await readFile(DESIGN));
 const bericht: Record<string, unknown>[] = [];
 
-for (const eintrag of ZUORDNUNG) {
-  const vorlage = MOCKUP_VORLAGEN.find((v) => v.id === eintrag.vorlage);
-  if (!vorlage) throw new Error(`Vorlage unbekannt: ${eintrag.vorlage}`);
-  const designPfad = path.join(DESIGN_DIR, eintrag.design);
+for (const id of VORLAGEN) {
+  const vorlage = MOCKUP_VORLAGEN.find((v) => v.id === id);
+  if (!vorlage) throw new Error(`Vorlage unbekannt: ${id}`);
 
-  const ergebnis = await composeMockup({ vorlage: eintrag.vorlage, design: designPfad });
+  const ergebnis = await composeMockup({ vorlage: id, design: designBytes });
 
   const belegDatei = path.join(BELEG_DIR, `${vorlage.id}.png`);
   await writeFile(belegDatei, ergebnis.png);
@@ -52,7 +57,7 @@ for (const eintrag of ZUORDNUNG) {
 
   bericht.push({
     vorlage: vorlage.id,
-    design: eintrag.design,
+    design: path.basename(DESIGN),
     abdeckung: Math.round(ergebnis.abdeckung * 1000) / 10,
     flaechePx: ergebnis.flaechePx,
     ausgabe: `${ergebnis.breite} × ${ergebnis.hoehe}`,

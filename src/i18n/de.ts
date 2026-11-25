@@ -2719,6 +2719,24 @@ export const de = {
   mockups_hinweis_digital_titel: 'Digitale Downloads',
   mockups_hinweis_digital:
     'Das Mockup zeigt, wie das Design wirkt. Für die Shop-Vorschau brauchst du zusätzlich die originalgetreue Datei.',
+  mockups_listing_cta: 'Für Etsy-Listing übernehmen',
+  mockups_listing_saving: 'Wird übernommen …',
+  mockups_listing_done:
+    'Übernommen. Das Bild liegt jetzt im Etsy-Listing — keine neue Einheit, kein KI-Aufruf.',
+  mockups_listing_open: 'Zum Etsy-Listing',
+  mockups_listing_failed:
+    'Das Bild ließ sich nicht im Browser speichern (Speicher gesperrt oder voll). Nimm es über „PNG herunterladen" mit.',
+  mockups_download_hint: 'Kein Download gestartet? Bild lange drücken → „Bild speichern".',
+  etsy_bild_title: 'Listing-Bild',
+  etsy_bild_loading: 'Listing-Bild wird geladen …',
+  etsy_bild_intro:
+    'Aus dem Mockup-Ablauf übernommen. Das PNG ist das Mockup selbst — voll aufgelöst.',
+  etsy_bild_free: 'Übernommen ohne neue Einheit, ohne KI-Aufruf.',
+  etsy_bild_none:
+    'Noch kein Listing-Bild übernommen. Erstelle eins im Mockup-Ablauf und klicke dort „Für Etsy-Listing übernehmen".',
+  etsy_bild_none_cta: 'Zum Mockup-Ablauf',
+  etsy_bild_no_listing:
+    'Es gibt hier noch kein Etsy-Listing — das Bild liegt bereit und erscheint beim Erzeugen als Listing-Bild.',
   mockups_gallery_toggle: 'Bisherige Beispiele ansehen',
 
 } as const;

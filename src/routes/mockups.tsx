@@ -1,6 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { Link, createFileRoute } from '@tanstack/react-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { BildDownload } from '../components/BildDownload';
+import { speichereListingBild } from '../lib/etsy-listing-bild';
 import { MOCKUP_VORLAGEN, type MockupVorlageId } from '../lib/mockup/vorlagen';
 import { useTranslation } from '../i18n';
 
@@ -50,9 +52,13 @@ type Quelle =
 
 interface Ergebnis {
   url: string;
+  /** Die PNG-Bytes selbst — für „Für Etsy-Listing übernehmen". */
+  blob: Blob;
   dateiname: string;
   abdeckung: string;
   flaeche: string;
+  /** Kennung der Vorlage, nur zur Anzeige im Etsy-Listing. */
+  vorlage: MockupVorlageId;
 }
 
 function mb(bytes: number): string {
@@ -105,6 +111,8 @@ function MockupsPage() {
   const [laeuft, setLaeuft] = useState(false);
   const [ergebnis, setErgebnis] = useState<Ergebnis | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
+  /** Stand der Übernahme ins Etsy-Listing (2026-11-25). */
+  const [uebernahme, setUebernahme] = useState<'leer' | 'laeuft' | 'fertig' | 'fehler'>('leer');
   const laufRef = useRef(false);
   const dateiRef = useRef<HTMLInputElement>(null);
   const vorschauRef = useRef<string | null>(null);
@@ -151,6 +159,7 @@ function MockupsPage() {
     laufRef.current = true;
     setLaeuft(true);
     setFehler(null);
+    setUebernahme('leer');
     try {
       const roh =
         quelle.art === 'vorhanden'
@@ -183,9 +192,11 @@ function MockupsPage() {
       const sicher = quelle.name.replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/\.(png|jpe?g|webp)$/i, '');
       setErgebnis({
         url,
+        blob: png,
         dateiname: `mockup-${vorlage}-${sicher || 'design'}.png`,
         abdeckung: antwort.headers.get('X-Mockup-Abdeckung') ?? '',
         flaeche: antwort.headers.get('X-Mockup-Flaeche') ?? '',
+        vorlage,
       });
     } catch (error) {
       setErgebnis(null);
@@ -194,6 +205,19 @@ function MockupsPage() {
       laufRef.current = false;
       setLaeuft(false);
     }
+  }
+
+  /**
+   * „Für Etsy-Listing übernehmen" (2026-11-25): legt die PNG-Bytes im Browser
+   * ab (`src/lib/etsy-listing-bild.ts`, IndexedDB) — kein Server, keine
+   * Datenbank, keine Einheit, kein KI-Aufruf. `/app/generate/etsy` zeigt das
+   * Bild danach als Listing-Bild, auch nach einem Neuladen.
+   */
+  async function uebernehmen() {
+    if (!ergebnis || uebernahme === 'laeuft') return;
+    setUebernahme('laeuft');
+    const ok = await speichereListingBild(ergebnis.blob, ergebnis.dateiname, ergebnis.vorlage);
+    setUebernahme(ok ? 'fertig' : 'fehler');
   }
 
   const bereit = Boolean(quelle && vorlage) && !laeuft;
@@ -387,7 +411,7 @@ function MockupsPage() {
                   alt={t.mockups_label_result}
                   className="mx-auto block h-auto w-full max-w-[900px] rounded-lg border border-neutral-200"
                 />
-                <figcaption className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <figcaption className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <span className="text-xs text-neutral-500">
                     {t.mockups_result_hint}
                     {ergebnis.flaeche
@@ -397,13 +421,48 @@ function MockupsPage() {
                       ? ` · ${t.mockups_coverage}: ${Math.round(Number(ergebnis.abdeckung) * 100)} %`
                       : ''}
                   </span>
-                  <a
-                    href={ergebnis.url}
-                    download={ergebnis.dateiname}
-                    className="inline-flex items-center justify-center rounded-lg bg-neutral-900 px-4 py-2 text-sm font-semibold text-white"
-                  >
-                    {t.mockups_download}
-                  </a>
+                  <div className="flex flex-col items-start gap-2 sm:items-end">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <BildDownload
+                        url={ergebnis.url}
+                        dateiname={ergebnis.dateiname}
+                        testId="mockup-download"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void uebernehmen()}
+                        disabled={uebernahme === 'laeuft'}
+                        data-testid="mockup-listing-uebernehmen"
+                        className="inline-flex items-center justify-center rounded-lg border border-neutral-900 bg-white px-4 py-2 text-sm font-semibold text-neutral-900 disabled:cursor-not-allowed disabled:border-neutral-300 disabled:text-neutral-400"
+                      >
+                        {uebernahme === 'laeuft' ? t.mockups_listing_saving : t.mockups_listing_cta}
+                      </button>
+                    </div>
+                    {uebernahme === 'fertig' ? (
+                      <p
+                        data-testid="mockup-listing-fertig"
+                        className="max-w-sm text-[11px] leading-snug text-neutral-700"
+                      >
+                        {t.mockups_listing_done}{' '}
+                        <Link
+                          to="/app/generate/etsy"
+                          search={{ idea: undefined }}
+                          className="font-semibold underline"
+                        >
+                          {t.mockups_listing_open}
+                        </Link>
+                      </p>
+                    ) : null}
+                    {uebernahme === 'fehler' ? (
+                      <p
+                        role="alert"
+                        data-testid="mockup-listing-fehler"
+                        className="max-w-sm text-[11px] leading-snug text-red-700"
+                      >
+                        {t.mockups_listing_failed}
+                      </p>
+                    ) : null}
+                  </div>
                 </figcaption>
               </figure>
             ) : null}

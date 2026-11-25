@@ -2693,6 +2693,23 @@ export const en: EnShape = {
   mockups_hinweis_digital_titel: 'Digital downloads',
   mockups_hinweis_digital:
     'The mockup shows how the design looks. For the shop preview you also need the true-to-original file.',
+  mockups_listing_cta: 'Use for the Etsy listing',
+  mockups_listing_saving: 'Applying …',
+  mockups_listing_done:
+    'Applied. The image is now in the Etsy listing — no new unit, no AI call.',
+  mockups_listing_open: 'Go to the Etsy listing',
+  mockups_listing_failed:
+    'The image could not be stored in this browser (storage blocked or full). Use “Download PNG” instead.',
+  mockups_download_hint: 'No download started? Press and hold the image → “Save image”.',
+  etsy_bild_title: 'Listing image',
+  etsy_bild_loading: 'Loading the listing image …',
+  etsy_bild_intro: 'Taken over from the mockup flow. The PNG is the mockup itself — full resolution.',
+  etsy_bild_free: 'Taken over without a new unit, without an AI call.',
+  etsy_bild_none:
+    'No listing image yet. Create one in the mockup flow and click “Use for the Etsy listing” there.',
+  etsy_bild_none_cta: 'Go to the mockup flow',
+  etsy_bild_no_listing:
+    'There is no Etsy listing here yet — the image is ready and appears as the listing image once you generate one.',
   mockups_gallery_toggle: 'View the previous examples',
 
 }
