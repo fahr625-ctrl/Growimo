@@ -277,13 +277,33 @@ export default async function vercelHandler(
     const webRes = await fetchHandler.fetch(webReq);
     res.statusCode = webRes.status;
     webRes.headers.forEach((value, key) => res.setHeader(key, value));
+    // Ganze HTML-Antwort erst vollständig lesen, dann in EINEM Zug senden.
+    // Befund 25.11.: der gestreamte SSR-Body kam im Browser nur bis zum ersten
+    // Flush an (Hülle ohne Inhalt, weiß), während curl dieselbe URL vollständig
+    // erhielt. Ein zerlegter Body wird am Rand zusammengeführt, mit
+    // `content-length` ist eine unvollständige Antwort außerdem erkennbar statt
+    // still als Hülle zu rendern. Die API-Routen oben streamen weiterhin selbst.
     if (webRes.body) {
       const reader = webRes.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let total = 0;
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
-        res.write(value);
+        if (!value) continue;
+        chunks.push(value);
+        total += value.byteLength;
       }
+      const body = Buffer.concat(
+        chunks.map((chunk) => Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength)),
+        total,
+      );
+      if (!res.getHeader("content-encoding")) {
+        res.removeHeader("transfer-encoding");
+        res.setHeader("content-length", String(body.byteLength));
+      }
+      res.end(body);
+      return;
     }
     res.end();
   } catch (error) {
