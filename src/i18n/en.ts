@@ -2378,19 +2378,19 @@ export const en: EnShape = {
   home_tools_sub:
     'Each tool hands you a result you can use right away — copy to paste, image to download.',
   home_tool_pinterest_title: 'Pinterest',
-  home_tool_pinterest_desc: 'Pin image at 1000 × 1500 px, plus SEO title, description and keywords.',
+  home_tool_pinterest_desc: 'SEO texts and pin images, optionally as campaigns.',
   home_tool_pinterest_item1: 'Pin image as PNG, 1000 × 1500 px',
   home_tool_pinterest_item2: 'SEO title and description to copy',
   home_tool_pinterest_item3: 'Keywords that help the pin get found',
   home_tool_pinterest_status: 'Live · pin images via the campaign',
   home_tool_etsy_title: 'Etsy',
-  home_tool_etsy_desc: 'Title, sales-focused description and up to 13 valid tags.',
+  home_tool_etsy_desc: 'A listing from one idea, optionally a mockup.',
   home_tool_etsy_item1: 'Listing title and description to copy',
   home_tool_etsy_item2: 'Up to 13 valid tags, no sentence fragments',
   home_tool_etsy_item3: 'Format and contents only if you name them',
   home_tool_etsy_status: 'Live · copy, mockups ready in preview',
   home_tool_tiktok_title: 'TikTok',
-  home_tool_tiktok_desc: 'A script you can shoot, with hook, scenes and spoken lines.',
+  home_tool_tiktok_desc: 'Finished video scripts with title, description and hashtags.',
   home_tool_tiktok_item1: 'Hook and scenes with timings',
   home_tool_tiktok_item2: 'Spoken lines, title and description',
   home_tool_tiktok_item3: 'Exactly 5 hashtags and a call to action',
@@ -2424,7 +2424,7 @@ export const en: EnShape = {
   home_feat_pin_api: 'Pinterest API: publishing and scheduling',
   home_feat_etsy_texts: 'Etsy copy: title, description, up to 13 valid tags',
   home_feat_etsy_mockups: 'Etsy mockups: framed poster and mug',
-  home_feat_etsy_produktbilder: 'Etsy product images: five AI scenes per listing',
+  home_feat_etsy_produktbilder: 'Etsy product image from the product idea: one image, 1:1 (not released)',
   home_feat_tiktok_script: 'TikTok script: hook, scenes, spoken lines, exactly 5 hashtags',
   home_feat_tiktok_lengths: 'TikTok script in selectable lengths 10/15/30/60 s',
   home_feat_tiktok_video: 'Video creation',
@@ -2740,5 +2740,30 @@ export const en: EnShape = {
   etsy_bilder_szene_nahaufnahme: 'Close-up',
   etsy_bilder_szene_arrangement: 'Arrangement',
   etsy_bilder_szene_werkstatt: 'Workshop',
+
+  // ── ONE optional product image in the Etsy generator (2026-11-25) ──────────
+  // Exactly one voluntary button below the finished listing. Units and duration
+  // are shown before the click; every message says what really happened.
+  etsy_mockup_bild_title: 'One product image (optional)',
+  etsy_mockup_bild_intro:
+    'Optional: one product image in the Etsy 1:1 format, created from your product idea. Your listing is finished without it.',
+  etsy_mockup_bild_hinweis:
+    'The image is an AI scene — not a photo of your product. Appearance, material and details may differ.',
+  etsy_mockup_bild_dauer: 'Duration: about 1–2 minutes for one image.',
+  etsy_mockup_bild_cta: 'Create mockup',
+  etsy_mockup_bild_laeuft: 'Image is being created …',
+  etsy_mockup_bild_wartet: 'Request running — the model is drawing, the finished image follows.',
+  etsy_mockup_bild_zwischenbild:
+    'Intermediate image from the model — the finished image follows in a few seconds.',
+  etsy_mockup_bild_no_listing:
+    'Create the Etsy listing first — the image belongs to the finished listing.',
+  etsy_mockup_bild_fehler: 'Image not created:',
+  etsy_mockup_bild_busy:
+    'An image is already running for this account. Please wait a moment and try again — nothing extra was started.',
+  etsy_mockup_bild_zeitlimit:
+    'Time limit reached — the image did not arrive. Check your quota before starting again: an image that finished on the server is still charged.',
+  etsy_mockup_bild_gespeichert: 'Image done — stored permanently and ready to download.',
+  etsy_mockup_bild_nicht_gespeichert:
+    'Image done — permanent storage did not work. Download it now; it only stays in this view.',
 
 }

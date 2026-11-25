@@ -31,7 +31,10 @@ import { useTranslation, type Translations } from '~/i18n';
 // gesperrt — es wird kein Aufruf ausgelöst, nichts erzeugt, nichts gebucht.
 // Zum Freischalten: genau diese eine Konstante auf true setzen.
 // ─────────────────────────────────────────────────────────────────────────────
-const PRODUKTBILDER_FREIGESCHALTET = true;
+// 2026-11-25: Der Block ist im Generator AUSGEBLENDET (siehe
+// src/routes/app/generate/etsy.tsx, FUNF_BILDER_BLOCK_ANZEIGEN) — dieser Wert
+// bleibt false, damit ein versehentliches Einblenden nicht sofort Bilder bucht.
+const PRODUKTBILDER_FREIGESCHALTET = false;
 
 /** Szenen-Beschriftungen (i18n-Keys, Reihenfolge = Erzeugungsreihenfolge). */
 const SZENEN_LABEL: Record<EtsyProduktbildSzene, keyof Translations> = {

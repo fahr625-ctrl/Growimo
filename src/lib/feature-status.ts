@@ -45,8 +45,9 @@ export const FEATURE_STATUS: readonly FeatureStatusEntry[] = [
   { id: "pin_api", channel: "pinterest", titleKey: "home_feat_pin_api", stage: "dev" },
   { id: "tiktok_lengths", channel: "tiktok", titleKey: "home_feat_tiktok_lengths", stage: "dev" },
   { id: "tiktok_video", channel: "tiktok", titleKey: "home_feat_tiktok_video", stage: "dev" },
-  // Vorbereitet, aber NICHT freigeschaltet (Owner 2026-11-25, D1/D2): der Block
-  // steht im Etsy-Generator und ist gesperrt — kein KI-Aufruf, keine Einheit.
+  // Ein optionales Produktbild je Listing (Owner-Auftrag 2026-11-25): der Knopf
+  // steht im Etsy-Generator, aber die kostenpflichtigen Bilder sind NICHT
+  // freigegeben (Owner 2026-11-25, D1) — deshalb weiter „In Entwicklung".
   { id: "etsy_produktbilder", channel: "etsy", titleKey: "home_feat_etsy_produktbilder", stage: "dev" },
 ] as const;
 

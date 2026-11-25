@@ -2392,19 +2392,19 @@ export const de = {
   home_tools_sub:
     'Jedes Werkzeug liefert ein Ergebnis zum direkten Verwenden — Text zum Kopieren, Bild zum Herunterladen.',
   home_tool_pinterest_title: 'Pinterest',
-  home_tool_pinterest_desc: 'Pin-Bild in 1000 × 1500 px, dazu SEO-Titel, Beschreibung und Keywords.',
+  home_tool_pinterest_desc: 'SEO-Texte und Pin-Bilder, optional Kampagnen.',
   home_tool_pinterest_item1: 'Pin-Bild als PNG, 1000 × 1500 px',
   home_tool_pinterest_item2: 'SEO-Titel und Beschreibung zum Kopieren',
   home_tool_pinterest_item3: 'Keywords, mit denen der Pin gefunden wird',
   home_tool_pinterest_status: 'Live · Pin-Bilder über die Kampagne',
   home_tool_etsy_title: 'Etsy',
-  home_tool_etsy_desc: 'Titel, verkaufsorientierte Beschreibung und bis zu 13 gültige Tags.',
+  home_tool_etsy_desc: 'Listing aus einer Idee, optional ein Mockup.',
   home_tool_etsy_item1: 'Listing-Titel und Beschreibung zum Kopieren',
   home_tool_etsy_item2: 'Bis zu 13 gültige Tags, keine Satzfragmente',
   home_tool_etsy_item3: 'Format und Lieferumfang nur, wenn du sie nennst',
   home_tool_etsy_status: 'Live · Texte, Mockups in der Vorschau fertig',
   home_tool_tiktok_title: 'TikTok',
-  home_tool_tiktok_desc: 'Umsetzbares Skript mit Hook, Szenen und Sprechtext.',
+  home_tool_tiktok_desc: 'Fertige Videoskripte mit Titel, Beschreibung und Hashtags.',
   home_tool_tiktok_item1: 'Hook und Szenen mit Zeitangaben',
   home_tool_tiktok_item2: 'Sprechtext, Titel und Beschreibung',
   home_tool_tiktok_item3: 'Genau 5 Hashtags und ein CTA',
@@ -2440,7 +2440,7 @@ export const de = {
   home_feat_pin_api: 'Pinterest-API: Veröffentlichen und Einplanen',
   home_feat_etsy_texts: 'Etsy-Texte: Titel, Beschreibung, bis zu 13 gültige Tags',
   home_feat_etsy_mockups: 'Etsy-Mockups: Poster im Rahmen und Tasse',
-  home_feat_etsy_produktbilder: 'Etsy-Produktbilder: fünf KI-Szenen je Listing',
+  home_feat_etsy_produktbilder: 'Etsy-Produktbild aus der Produktidee: ein Bild, 1:1 (nicht freigegeben)',
   home_feat_tiktok_script: 'TikTok-Skript: Hook, Szenen, Sprechtext, genau 5 Hashtags',
   home_feat_tiktok_lengths: 'TikTok-Skript in wählbaren Längen 10/15/30/60 s',
   home_feat_tiktok_video: 'Video-Erstellung',
@@ -2771,5 +2771,30 @@ export const de = {
   etsy_bilder_szene_nahaufnahme: 'Nahaufnahme',
   etsy_bilder_szene_arrangement: 'Arrangement',
   etsy_bilder_szene_werkstatt: 'Werkstatt',
+
+  // ── EIN optionales Produktbild im Etsy-Generator (2026-11-25) ──────────────
+  // Genau eine freiwillige Schaltfläche unter dem fertigen Listing. Einheiten
+  // und Dauer stehen vor dem Klick; jede Meldung sagt, was wirklich passiert ist.
+  etsy_mockup_bild_title: 'Ein Produktbild (optional)',
+  etsy_mockup_bild_intro:
+    'Freiwillig: Aus Ihrer Produktidee entsteht ein Produktbild im Etsy-Format 1:1. Ohne dieses Bild ist Ihr Listing fertig.',
+  etsy_mockup_bild_hinweis:
+    'Das Bild ist eine KI-Szene — kein Foto Ihres Produkts. Aussehen, Material und Details können abweichen.',
+  etsy_mockup_bild_dauer: 'Dauer: ca. 1–2 Minuten für ein Bild.',
+  etsy_mockup_bild_cta: 'Mockup erstellen',
+  etsy_mockup_bild_laeuft: 'Bild entsteht …',
+  etsy_mockup_bild_wartet: 'Anfrage läuft — das Modell zeichnet, das fertige Bild folgt.',
+  etsy_mockup_bild_zwischenbild:
+    'Zwischenbild vom Modell — das fertige Bild folgt in wenigen Sekunden.',
+  etsy_mockup_bild_no_listing:
+    'Erst das Etsy-Listing erstellen — das Bild gehört zum fertigen Listing.',
+  etsy_mockup_bild_fehler: 'Bild nicht erzeugt:',
+  etsy_mockup_bild_busy:
+    'Es läuft gerade schon ein Bild für dieses Konto. Bitte kurz warten und dann erneut versuchen — es wurde nichts zusätzlich gestartet.',
+  etsy_mockup_bild_zeitlimit:
+    'Zeitlimit erreicht — das Bild ist nicht angekommen. Prüfen Sie Ihr Kontingent, bevor Sie es erneut starten: ein serverseitig fertig gewordenes Bild wird berechnet.',
+  etsy_mockup_bild_gespeichert: 'Bild fertig — dauerhaft gespeichert und herunterladbar.',
+  etsy_mockup_bild_nicht_gespeichert:
+    'Bild fertig — dauerhaft speichern ging nicht. Laden Sie es jetzt herunter; es bleibt nur in dieser Ansicht.',
 
 } as const;
