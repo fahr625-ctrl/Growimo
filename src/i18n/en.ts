@@ -2362,15 +2362,18 @@ export const en: EnShape = {
   home_hero_pin_caption: 'Example result · Editorial design · candle',
   home_hero_pin_alt: 'Example pin in the Editorial design: candle in a jar',
 
-  home_gallery_headline: 'Six real example pins',
+  home_gallery_headline: 'Six real example results',
   home_gallery_sub:
-    'Three designs, two product types: candle and framed poster. Made with the real Growimo renderer, from demo product photos.',
+    'Five pin designs and one Etsy mockup: candle and framed poster. Made with the real Growimo renderer, from demo product photos.',
   home_gallery_badge: 'Example result',
   home_gallery_note:
-    'All six images are example results, made with the real Growimo renderer (demo product photos). Your pins are built from your own product photo. The designs shown are ready in preview, not live yet.',
+    'All six images are example results from Growimo (pin renderer and mockup composition), built from demo assets. Your pins are built from your own product photo. The designs shown are ready in preview, not live yet.',
   home_design_editorial: 'Editorial',
   home_design_atelier: 'Atelier',
   home_design_galerie: 'Galerie',
+  home_design_signal: 'Signal',
+  home_design_kontrast: 'Contrast',
+  home_design_mockup: 'Mockup',
   home_product_kerze: 'Candle',
   home_product_poster: 'Framed poster',
 

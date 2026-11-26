@@ -462,6 +462,64 @@ FACT_PATTERNS.push(
   },
 );
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Owner-Auftrag 2026-11-25 — KEINE ERFUNDENEN PRODUKTEIGENSCHAFTEN (Etsy).
+//
+// Belegt am Etsy-Listing: das Modell schrieb „handgemacht", „aus Eichenholz",
+// „handgegossen", „aus Deutschland", obwohl die Produktidee dazu nichts sagte.
+// Kategorie (h): Herstellung, Material, Technik und Herkunft sind nur belegt,
+// wenn der NUTZER sie genannt hat (`claimLiteral`) bzw. — bei der Herstellung —
+// ein Synonym derselben Aussage (`grounding`), damit „handgefertigt" durch
+// „handgemacht" belegt ist und nicht an der Wortwahl scheitert.
+// Maße/Gewicht sind bereits über `produktmass-einheit` abgedeckt.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Herstellung: „handgemacht", „Handarbeit", „Manufaktur", „Unikat". */
+const HANDMADE_GROUNDING =
+  /handgemacht|handgefertigt|handarbeit|handgegossen|handgenaeht|handgenäht|handbemalt|handgewickelt|handverlesen|handgedruckt|handgepresst|handgeklöppelt|handgekloepfelt|eigenhaendig|eigenhändig|handmade|hand-?crafted|hand-?poured|artisan|manufaktur|unikat|einzelstueck|einzelstück|one-?of-?a-?kind/i;
+
+/** Materialien (de+en) — nur hinter einer Material-Angabe relevant. */
+const MATERIAL_DE =
+  'eichenholz|eiche|buchenholz|buche|kiefernholz|kiefer|walnuss|nussbaum|esche|bambus|baumwolle|leinen|leinwand|wolle|schurwolle|filz|leder|keramik|porzellan|steinzeug|glas|beton|marmor|metall|edelstahl|messing|kupfer|silber|gold|aluminium|kunststoff|acryl|harz|epoxid|papier|karton|jute|seide|samt|sojawachs|bienenwachs|wachs|holz|ton|gips|zement|sperrholz|mdf';
+const MATERIAL_EN =
+  'oak|walnut|pine|birch|bamboo|cotton|linen|wool|felt|leather|ceramic|porcelain|stoneware|glass|concrete|marble|metal|steel|brass|copper|silver|gold|aluminium|aluminum|plastic|acrylic|resin|paper|cardboard|jute|silk|velvet|soy\\s+wax|beeswax|wax|wood|clay|canvas';
+
+/**
+ * Material-Angabe: „aus Leinen", „aus hochwertigem Leinen", „aus 100 %
+ * Baumwolle", „made of oak", „Material: Eichenholz". Der Fund ist NUR das
+ * Materialwort — Adjektive stehen im Lookbehind, damit `claimLiteral` nicht an
+ * „hochwertigem" scheitert.
+ */
+const MATERIAL_CLAIM_RE = new RegExp(
+  `(?<=\\b(?:aus|von|made\\s+of|made\\s+from|crafted\\s+from|built\\s+from)\\s(?:100\\s*%\\s*|reinem\\s+|reiner\\s+|reines\\s+|hochwertigem\\s+|hochwertiger\\s+|hochwertiges\\s+|echtem\\s+|echter\\s+|echtes\\s+|massivem\\s+|massiver\\s+|massives\\s+|pure\\s+|solid\\s+)?)(?:${MATERIAL_DE}|${MATERIAL_EN})\\b|(?<=\\bmaterial\\s*:\\s*)(?:${MATERIAL_DE}|${MATERIAL_EN})\\b`,
+  'gi',
+);
+
+FACT_PATTERNS.push(
+  {
+    name: 'handarbeit-claim',
+    re: /\bhandgemacht\w*|\bhandgefertigt\w*|\bhandarbeit\w*|\bin\s+handarbeit\b|\bhandmade\b|\bhand-?crafted\b|\bhand-?poured\b|\bmanufaktur\w*|\bhandgen(?:ä|ae)ht\w*|\bhandgegossen\w*|\bhandbemalt\w*|\bhandgewickelt\w*|\bhandverlesen\w*|\bhandgedruckt\w*|\bhandgepresst\w*|\beigenh(?:ä|ae)ndig\w*|\bunikat\w*|\beinzelst(?:ü|ue)ck\w*|\bartisan\w*|\bone-?of-?a-?kind\b/gi,
+    grounding: HANDMADE_GROUNDING,
+  },
+  {
+    name: 'material-claim',
+    re: MATERIAL_CLAIM_RE,
+    claimLiteral: true,
+  },
+  {
+    // Technik/Verarbeitung: nur belegt, wenn der Nutzer sie wörtlich nennt.
+    name: 'technik-claim',
+    re: /\bdigitaldruck\w*|\bsiebdruck\w*|\boffsetdruck\w*|\bsublimations?\w*|\bthermosublimation\b|\blasergravur\w*|\bgraviert\w*|\beingraviert\w*|\bgepr(?:ä|ae)gt\w*|\blaminiert\w*|\bversiegelt\w*|\bbeschichtet\w*|\bgegossen\w*|\bgepresst\w*|\bgen(?:ä|ae)ht\w*|\bscreen[- ]?printed\b|\bengraved\b|\blaser[- ]?cut\b|\bhand[- ]?printed\b/gi,
+    claimLiteral: true,
+  },
+  {
+    // Herkunft: „aus Deutschland", „Made in …", „in … gefertigt", „regional".
+    name: 'herkunft-claim',
+    re: /\bmade\s+in\s+[\wäöüß-]+|\b(?:hergestellt|gefertigt|produziert|handgefertigt)\s+in\s+[\wäöüß-]+|\bin\s+(?:deutschland|(?:(?:ö|oe)sterreich)|der\s+schweiz|europa)\b|\baus\s+(?:deutschland|(?:(?:ö|oe)sterreich)|der\s+schweiz|europa|der\s+region)\b|\baus\s+deutscher\s+\w+|\bregional\w*|\bheimisch\w*/gi,
+    claimLiteral: true,
+  },
+);
+
 /**
  * Grounding-Verengung (Schritt 2, Punkt 2): pro Kategorie festlegen, WELCHER
  * Beleg entwaffnet. `grounding: undefined` entfernt bewusst das alte
@@ -1000,6 +1058,15 @@ const VIOLATION_LABELS: Record<string, { de: string; en: string }> = {
     en: 'invented download claim',
   },
   zertifikat: { de: 'erfundenes Zertifikat/Material- oder Wirkversprechen', en: 'invented certification or material/effect claim' },
+  // Kategorie (h) — Owner-Auftrag 2026-11-25 (Etsy: keine erfundenen
+  // Produkteigenschaften).
+  'handarbeit-claim': {
+    de: 'erfundene Herstellung (handgemacht/Manufaktur)',
+    en: 'invented handmade/manufacture claim',
+  },
+  'material-claim': { de: 'erfundenes Material', en: 'invented material' },
+  'technik-claim': { de: 'erfundene Technik/Verarbeitung', en: 'invented technique' },
+  'herkunft-claim': { de: 'erfundene Herkunft', en: 'invented origin' },
   garantie: { de: 'erfundenes Garantieversprechen', en: 'invented guarantee' },
   'absolutes-materialversprechen': {
     de: 'erfundenes absolutes Materialversprechen',
@@ -1034,7 +1101,7 @@ export function factViolationLabels(violations: string[]): string[] {
 export function factGuardCorrection(violations: string[]): string {
   const labels = factViolationLabels(violations);
   const list = labels.length > 0 ? labels.join('; ') : 'erfundene Fakten / invented facts';
-  return `⚠️ FAKTEN-KORREKTUR (der vorherige Versuch wurde verworfen): Die vorherige Ausgabe enthielt erfundene Fakten, die NICHT in den Nutzerangaben stehen: ${list}. Schreibe die Ausgabe neu und entferne diese Angaben vollständig (kein Ich-Erzähler, keine Lieferzeit, kein Preis, keine Produktmaße/-mengen, keine Motiv-/Druckseiten- oder Verpackungsangabe ohne Nutzerbeleg, keine Trend-Behauptung, keinen fremden Slug/Link). Nutze ausschließlich Fakten aus den Nutzerangaben; wenn du keine belegte Angabe hast, schreibe „Auf Anfrage"/„Nicht zutreffend" oder lass den Punkt weg (ohne Zahl, Zusage und Namen). — EN: The previous output contained invented facts not present in the user input (${list}). Rewrite it without them: no first-person seller anecdotes, no delivery/return promises, no prices, no measurements/quantities, no print-side/packaging claims without user input, no trend claims, no foreign slugs/links — use only facts from the user input, otherwise answer "on request" or omit.`;
+  return `⚠️ FAKTEN-KORREKTUR (der vorherige Versuch wurde verworfen): Die vorherige Ausgabe enthielt erfundene Fakten, die NICHT in den Nutzerangaben stehen: ${list}. Schreibe die Ausgabe neu und entferne diese Angaben vollständig (kein Ich-Erzähler, keine Lieferzeit, kein Preis, keine Produktmaße/-mengen, keine Motiv-/Druckseiten- oder Verpackungsangabe ohne Nutzerbeleg, keine erfundene Herstellung/Material/Technik/Herkunft, keine Trend-Behauptung, keinen fremden Slug/Link). Nutze ausschließlich Fakten aus den Nutzerangaben; wenn du keine belegte Angabe hast, schreibe „Auf Anfrage"/„Nicht zutreffend" oder lass den Punkt weg (ohne Zahl, Zusage und Namen). — EN: The previous output contained invented facts not present in the user input (${list}). Rewrite it without them: no first-person seller anecdotes, no delivery/return promises, no prices, no measurements/quantities, no print-side/packaging claims without user input, no invented manufacture/material/technique/origin, no trend claims, no foreign slugs/links — use only facts from the user input, otherwise answer "on request" or omit.`;
 }
 
 /**

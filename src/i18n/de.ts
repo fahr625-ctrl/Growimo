@@ -2376,15 +2376,18 @@ export const de = {
   home_hero_pin_caption: 'Beispiel-Ergebnis · Design Editorial · Kerze',
   home_hero_pin_alt: 'Beispiel-Pin im Design Editorial: Kerze im Glas',
 
-  home_gallery_headline: 'Sechs echte Beispiel-Pins',
+  home_gallery_headline: 'Sechs echte Beispiel-Ergebnisse',
   home_gallery_sub:
-    'Drei Designs, zwei Produktarten: Kerze und Poster im Rahmen. Mit dem echten Growimo-Renderer erzeugt, aus Demo-Produktfotos.',
+    'Fünf Pin-Designs und ein Etsy-Mockup: Kerze und Poster im Rahmen. Mit dem echten Growimo-Renderer erzeugt, aus Demo-Produktfotos.',
   home_gallery_badge: 'Beispiel-Ergebnis',
   home_gallery_note:
-    'Alle sechs Bilder sind Beispiel-Ergebnisse, mit dem echten Growimo-Renderer erzeugt (Demo-Produktfotos). Deine Pins entstehen aus deinem eigenen Produktfoto. Die gezeigten Designs sind in der Vorschau fertig, noch nicht live.',
+    'Alle sechs Bilder sind Beispiel-Ergebnisse aus Growimo (Pin-Renderer und Mockup-Komposition) aus Demo-Vorlagen. Deine Pins entstehen aus deinem eigenen Produktfoto. Die gezeigten Designs sind in der Vorschau fertig, noch nicht live.',
   home_design_editorial: 'Editorial',
   home_design_atelier: 'Atelier',
   home_design_galerie: 'Galerie',
+  home_design_signal: 'Signal',
+  home_design_kontrast: 'Kontrast',
+  home_design_mockup: 'Mockup',
   home_product_kerze: 'Kerze',
   home_product_poster: 'Poster im Rahmen',
 

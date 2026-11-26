@@ -1,7 +1,6 @@
 import { seoHead } from "~/lib/seo";
 import { createFileRoute, useSearch } from '@tanstack/react-router';
 import { QuickGeneratorPage, type QuickGeneratorProps } from '~/components/QuickGenerator';
-import { EtsyListingBild } from '~/components/EtsyListingBild';
 import { EtsyMockupBild } from '~/components/EtsyMockupBild';
 import { EtsyProduktbilder } from '~/components/EtsyProduktbilder';
 
@@ -27,13 +26,13 @@ const PROPS: QuickGeneratorProps = {
   icon: '🛍️',
   accent: 'from-orange-100 to-amber-100',
   loadingKeys: ['loading_analyze', 'loading_research', 'loading_etsy', 'loading_finalize'],
-  // Unter dem fertigen Listing: das kostenlose Listing-Bild aus dem Mockup-Ablauf
-  // (reine Komposition, keine Einheit, kein KI-Aufruf) und darunter die EINE
-  // freiwillige Schaltfläche „Mockup erstellen" (ein KI-Bild, 1 Einheit, Dauer
-  // vor dem Klick). Der frühere Fünf-Bilder-Block ist nur ausgeblendet.
+  // Unter dem fertigen Listing steht NUR die eine freiwillige Schaltfläche
+  // „Mockup erstellen" (ein KI-Bild, 1 Einheit, Dauer vor dem Klick). Die
+  // frühere Karte „Listing-Bild / Zum Mockup-Ablauf" ist entfernt (Owner
+  // 2026-11-25) — der Komponent `EtsyListingBild` bleibt im Code, wird hier
+  // aber nicht mehr gerendert. Der Fünf-Bilder-Block ist nur ausgeblendet.
   extraSlot: ({ hatListing, produktIdee, projectId }) => (
     <>
-      <EtsyListingBild hatListing={hatListing} />
       <div className="mt-4">
         <EtsyMockupBild
           hatListing={hatListing}

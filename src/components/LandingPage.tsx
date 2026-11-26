@@ -725,9 +725,12 @@ function Footer() {
   );
 }
 
-// ── STARTSEITE NEU (Owner 2026-11-24) ──────────────────────────────────────────
-// Sechs echte Beispiel-Pins (Editorial · Atelier · Galerie × Kerze/Poster) aus
-// public/design-bilder-neu/ — echte Renderer-Läufe, kein KI-Aufruf, 0 €.
+// ── STARTSEITE NEU (Owner 2026-11-24, Motive getauscht 2026-11-25) ────────────
+// Sechs echte Beispiel-Ergebnisse aus vorhandenen Dateien in public/ — echte
+// Renderer-Läufe und eine echte Mockup-Komposition, kein KI-Aufruf, 0 €, keine
+// neuen Bilder. Getauscht wurden die drei Kerzenfotos im Bilderrahmen (Bild im
+// Bild, wirkte wie ein Fehler): jetzt die fünf Pin-Designs direkt auf dem
+// Produktfoto plus ein Etsy-Mockup mit echtem Kunstdruck.
 // Drei Werkzeuge in der Sprache des Produkts und die Pflichtzeile zum ehrlichen
 // Status. Kein Preisversprechen, keine Zahlen, keine Kundenstimmen, keine Sterne.
 // Die frühere Fassung (Hero, Features, Beispiele als Text, Kampagne,
@@ -736,7 +739,13 @@ function Footer() {
 
 interface BeispielPin {
   src: string;
-  design: "home_design_editorial" | "home_design_atelier" | "home_design_galerie";
+  design:
+    | "home_design_editorial"
+    | "home_design_atelier"
+    | "home_design_galerie"
+    | "home_design_signal"
+    | "home_design_kontrast"
+    | "home_design_mockup";
   produkt: "home_product_kerze" | "home_product_poster";
 }
 
@@ -747,9 +756,9 @@ const BEISPIEL_PINS: BeispielPin[] = [
     produkt: "home_product_kerze",
   },
   {
-    src: "/design-bilder-neu/editorial-poster-1000x1500.png",
-    design: "home_design_editorial",
-    produkt: "home_product_poster",
+    src: "/design-bilder-neu/signal-kerze-palette-1000x1500.png",
+    design: "home_design_signal",
+    produkt: "home_product_kerze",
   },
   {
     src: "/design-bilder-neu/atelier-kerze-1000x1500.png",
@@ -757,8 +766,9 @@ const BEISPIEL_PINS: BeispielPin[] = [
     produkt: "home_product_kerze",
   },
   {
-    src: "/design-bilder-neu/atelier-poster-1000x1500.png",
-    design: "home_design_atelier",
+    // Echte Mockup-Komposition (0 €, keine KI): flacher Kunstdruck im Rahmen.
+    src: "/mockup-vorschau/poster-schwarz-passepartout-ergebnis.png",
+    design: "home_design_mockup",
     produkt: "home_product_poster",
   },
   {
@@ -767,9 +777,9 @@ const BEISPIEL_PINS: BeispielPin[] = [
     produkt: "home_product_kerze",
   },
   {
-    src: "/design-bilder-neu/galerie-poster-1000x1500.png",
-    design: "home_design_galerie",
-    produkt: "home_product_poster",
+    src: "/design-bilder-neu/kontrast-kerze-1000x1500.png",
+    design: "home_design_kontrast",
+    produkt: "home_product_kerze",
   },
 ];
 

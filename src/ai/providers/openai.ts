@@ -8,6 +8,13 @@ import { normalizeModelText } from '~/lib/text-normalize';
 
 const NO_INVENT_CONSTRAINT = `⚠️ WICHTIG: Verwende AUSSCHLIESSLICH die vom Nutzer bereitgestellten Produktinformationen. Erfinde KEINE Größen, Materialien, Preise, Farben, Versanddetails oder andere Produktspezifikationen, die nicht in den Produktdetails genannt werden. Wenn eine Information nicht verfügbar ist, formuliere allgemein oder lasse sie weg — aber erfinde sie nicht.`;
 
+// Owner-Auftrag 2026-11-25 — KEINE ERFUNDENEN PRODUKTEIGENSCHAFTEN (de+en).
+// Belegt am Etsy-Listing: das Modell schrieb „handgemacht", „aus Eichenholz",
+// „handgegossen", „aus Deutschland", obwohl die Produktidee davon nichts sagte.
+// Die Regel nennt die vier Kategorien ausdrücklich, damit der Prompt nicht nur
+// „keine Materialien" sagt, sondern auch Herstellung, Technik und Herkunft.
+const NO_INVENTED_PROPERTIES_CONSTRAINT = `⚠️ KEINE ERFUNDENEN PRODUKTEIGENSCHAFTEN: Nenne ausschließlich Eigenschaften, die WÖRTLICH in den Nutzerangaben stehen (Produktidee, Produktdetails, Strategie-Brief, Markenprofil). Erfinde NICHTS über: (a) Herstellung — kein „handgemacht", „handgefertigt", „in Handarbeit", „Manufaktur", „Unikat", „Einzelstück"; (b) Material — kein „aus Leinen", „aus Eichenholz", „aus Keramik", „aus Sojawachs"; (c) Technik — kein „handgegossen", „handgenäht", „handbemalt", „Digitaldruck", „Siebdruck", „graviert", „laminiert"; (d) Herkunft — kein „aus Deutschland", „Made in …", „in … gefertigt", „regional". Fehlt eine dieser Angaben in den Nutzerangaben, formuliere den Satz OHNE sie. Ein Stilwort („rustikal", „Boho") ist keine Produkteigenschaft und bleibt erlaubt. — EN: No invented product properties. Only name properties literally present in the user input. Invent nothing about (a) how it is made (no "handmade", "handcrafted", "artisan", "one of a kind"), (b) material (no "made of linen", "oak", "ceramic"), (c) technique (no "hand-poured", "screen printed", "engraved"), (d) origin (no "made in Germany", "regional"). If the user did not state it, write the sentence without it.`;
+
 // Problem 3: globale Prompt-Constraint gegen erfundene Kennzahlen (de+en).
 const NO_METRICS_CONSTRAINT = `⚠️ KEINE ERFUNDENEN KENNZAHLEN: Verwende NIEMALS erfundene Statistiken, Prozentangaben, Multiplikatoren („X× mehr/so viel“), „Y% häufiger/steigert“ oder Öffnungs-, Save-, Klick-, Durchklick-, Conversion- oder Engagement-Raten ohne eine konkrete, belegbare Quelle, die der Nutzer geliefert hat. Wenn du keine belegte Zahl hast, formuliere OHNE Zahlenangabe. Einzig Zahlen, die der Nutzer selbst in seinen Produktdetails/Produktidee angibt, darfst du übernehmen.
  EN: Never invent statistics, percentages, multipliers ("X× more") or open/save/click/conversion rates without a concrete user-provided, verifiable source. If you lack a verified number, write without a number. Only figures the user explicitly supplies may be reused.`;
@@ -82,6 +89,7 @@ Deine Stimme: warm, persönlich, kenntnisreich. Wie eine Verkäuferin, die seit 
 
 ${NO_INVENT_CONSTRAINT}
 
+${NO_INVENTED_PROPERTIES_CONSTRAINT}
 
 ${NO_METRICS_CONSTRAINT}
 
@@ -98,7 +106,7 @@ Baue die Beschreibung in diesen Abschnitten auf — mit kurzen, einladenden Zwis
 
 a) ✨ Das Besondere daran – Starte mit einem sensorischen Einstieg: Wie fühlt sich das Material an? Was macht das Produkt anders als alle anderen? 2–3 Sätze, die das Produkt in den Händen der Leserin zum Leben erwecken. KEIN „Dieses Produkt ist…" — sondern „Manchmal hält man etwas in den Händen und spürt sofort…".
 
-b) 📋 Auf einen Blick – Produktdetails AUSSCHLIESSLICH aus den Nutzerangaben (Produktidee, Produktdetails, Strategie-Brief, Markenprofil): Maße, Materialien, Farben, Gewicht, Varianten, Personalisierungsoptionen nur nennen, wenn sie dort belegt sind. Fehlt eine Angabe, schreibe „Auf Anfrage" oder lass sie weg — KEINE Maß-, Mengen-, Gewichts-, Material- oder Füllmengen-Angabe ohne Nutzerbeleg (kein „300 ml", kein „spülmaschinenfest", kein „einseitiges Motiv"). Im Fließtext, nicht als stumpfe Liste.
+b) 📋 Auf einen Blick – Produktdetails AUSSCHLIESSLICH aus den Nutzerangaben (Produktidee, Produktdetails, Strategie-Brief, Markenprofil): Maße, Materialien, Farben, Gewicht, Varianten, Personalisierungsoptionen, Herstellung (handgemacht/Manufaktur), Technik und Herkunft nur nennen, wenn sie dort belegt sind. Fehlt eine Angabe, schreibe „Auf Anfrage" oder lass sie weg — KEINE Maß-, Mengen-, Gewichts-, Material- oder Füllmengen-Angabe ohne Nutzerbeleg (kein „300 ml", kein „spülmaschinenfest", kein „einseitiges Motiv"). Im Fließtext, nicht als stumpfe Liste.
 
 c) 🎯 Perfekt für dich, wenn… – Beschreibe 2–3 konkrete Persona-Szenarien, keine demografischen Daten. Nicht „Frauen 30–45", sondern „Du liebst es, wenn dein Zuhause nach einem langen Tag eine Umarmung ist — warm, einladend, mit Charakter. Genau dafür ist dieses Produkt gemacht." (KEINE fremde Beispiel-Produktkategorie — Produkt und Anlass kommen ausschließlich aus den Nutzerangaben.)
 
