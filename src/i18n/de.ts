@@ -438,6 +438,16 @@ export const de = {
   gen_pinterest_subtitle: 'Erstelle in Sekunden hochkonvertierende Pinterest-Pins',
   gen_etsy_title: '🛍️ Etsy-Listing-Generator',
   gen_etsy_subtitle: 'Erstelle in Sekunden SEO-optimierte Etsy-Listings',
+  // ── Etsy-Ergebnis (Owner-Auftrag 2026-11-26): nur Titel, Beschreibung, Tags ──
+  etsy_res_title_label: 'Etsy-Titel',
+  etsy_res_title_hint: 'So, wie er bei Etsy ins Titelfeld kommt (maximal %d Zeichen).',
+  etsy_res_desc_label: 'Etsy-Beschreibung',
+  etsy_res_tags_label: 'Etsy-Tags',
+  etsy_res_tags_hint:
+    'Genau %c Tags, je maximal %d Zeichen, kommagetrennt. Zu lange Tags werden gekürzt, doppelte entfernt.',
+  etsy_res_tags_count: '%d von %c Tags gültig',
+  etsy_res_edit: 'Bearbeiten',
+  etsy_res_done: 'Fertig',
   gen_blog_title: '📝 SEO-Blogartikel-Generator',
   gen_blog_subtitle: 'Erstelle in Sekunden rankende SEO-Blogartikel',
   gen_generate_btn: 'Inhalt generieren',

@@ -14,6 +14,7 @@ import { ScoreCard } from '~/components/ScoreCard';
 import { tempAssetId } from '~/components/AssetFeedback';
 import { VariantPicker } from '~/components/VariantPicker';
 import { PinImageFromText } from '~/components/PinImageFromText';
+import { EtsyErgebnis } from '~/components/EtsyErgebnis';
 import { showAbVariantsFor } from '~/lib/ui-neuausrichtung';
 import { useTranslation } from '~/i18n';
 import { saveProject, updateChannel } from '~/store/projects';
@@ -660,6 +661,12 @@ function QuickGeneratorContent({
     [result],
   );
   const canGenerateNow = productIdea.trim().length > 0;
+  // Owner-Auftrag 2026-11-26 (Punkt 1): Der Etsy-Generator zeigt ausschließlich
+  // Titel, Beschreibung und 13 Tags. Alles andere (Kurzbeschreibung, Keywords,
+  // Facebook-/Instagram-Beiträge, Bildprompt, SEO-Bewertung) ist nur AUSGEBLENDET
+  // — Body, Serverlogik und Einheitenbuchung bleiben unverändert. Pinterest und
+  // TikTok laufen weiter über die allgemeine Sektionsansicht.
+  const istEtsy = contentType === 'etsy_listing';
 
   return (
     <div className="mx-auto max-w-3xl animate-fadeIn">
@@ -812,9 +819,16 @@ function QuickGeneratorContent({
                 <span className="text-xs font-semibold uppercase tracking-wide text-blue-600">
                   {t.results_generated_badge}
                 </span>
-                <h2 className="mt-1 text-lg font-bold text-gray-900">{result.title}</h2>
+                {/* Etsy: der Titel steht als eigenes, bearbeitbares Feld darunter —
+                    hier keine zweite Kopie, und kein „Alles kopieren" (das würde
+                    die ausgeblendeten Sektionen mitkopieren). */}
+                {!istEtsy && (
+                  <h2 className="mt-1 text-lg font-bold text-gray-900">{result.title}</h2>
+                )}
               </div>
-              <CopyButton text={result.body} label={t.common_copy_all} copiedLabel={t.common_all_copied} />
+              {!istEtsy && (
+                <CopyButton text={result.body} label={t.common_copy_all} copiedLabel={t.common_all_copied} />
+              )}
             </div>
 
             {/* Actions */}
@@ -883,19 +897,24 @@ function QuickGeneratorContent({
             </div>
           </div>
 
-          {/* F1 Qualitäts-Score + F2 Verbesserungsschleife — decision layer */}
-          <ScoreCard
-            score={result.score}
-            defaultExpanded
-            content={result}
-            productIdea={productIdea}
-            strategyContext={strategyContext}
-            onImproved={handleImproved}
-            assetId={tempAssetId(result.title, result.body)}
-          />
+          {/* F1 Qualitäts-Score + F2 Verbesserungsschleife — decision layer.
+              Etsy (2026-11-26): das SEO-Bewertungspanel ist ausgeblendet. */}
+          {!istEtsy && (
+            <ScoreCard
+              score={result.score}
+              defaultExpanded
+              content={result}
+              productIdea={productIdea}
+              strategyContext={strategyContext}
+              onImproved={handleImproved}
+              assetId={tempAssetId(result.title, result.body)}
+            />
+          )}
 
           {/* Sections */}
-          {sections ? (
+          {istEtsy ? (
+            <EtsyErgebnis result={result} />
+          ) : sections ? (
             <div className="space-y-3">
               {sections.map((section, idx) => (
                 <SectionCard

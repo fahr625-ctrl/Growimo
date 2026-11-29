@@ -440,6 +440,16 @@ export const en: EnShape = {
   gen_pinterest_subtitle: 'Create high-converting Pinterest pins in seconds',
   gen_etsy_title: '🛍️ Etsy Listing Generator',
   gen_etsy_subtitle: 'Create SEO-optimized Etsy listings in seconds',
+  // ── Etsy result (owner request 2026-11-26): title, description, tags only ──
+  etsy_res_title_label: 'Etsy title',
+  etsy_res_title_hint: 'Exactly as it goes into the Etsy title field (max %d characters).',
+  etsy_res_desc_label: 'Etsy description',
+  etsy_res_tags_label: 'Etsy tags',
+  etsy_res_tags_hint:
+    'Exactly %c tags, max %d characters each, comma separated. Overlong tags are shortened, duplicates removed.',
+  etsy_res_tags_count: '%d of %c tags valid',
+  etsy_res_edit: 'Edit',
+  etsy_res_done: 'Done',
   gen_blog_title: '📝 SEO Blog Post Generator',
   gen_blog_subtitle: 'Create ranking SEO blog posts in seconds',
   gen_generate_btn: 'Generate Content',
