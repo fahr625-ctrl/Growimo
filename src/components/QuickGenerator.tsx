@@ -62,6 +62,17 @@ export function isNetworkAbortError(error: unknown): boolean {
 // an, wird er gelöscht → der nächste Klick ist bewusst ein NEUER Auftrag.
 const RUN_KEY_STORAGE = 'growimo_etsy_run_key';
 
+// Fix 2026-11-29 (Punkt 3): Das bezahlte Etsy-Listing muss einen Reload
+// überleben — sonst ist „Mockup erstellen" danach still gesperrt, obwohl das
+// Listing in der Bibliothek liegt. Gespeichert wird nur ein Listing zusammen mit
+// SEINER Produktidee; zurückgeholt wird es nur, wenn die Idee noch dieselbe ist.
+const ETSY_RESULT_STORAGE = 'growimo_quick_etsy_listing_result';
+
+interface StoredEtsyResult {
+  idea: string;
+  result: ContentResult;
+}
+
 interface StoredRunKey {
   key: string;
   idea: string;
@@ -215,6 +226,9 @@ function QuickGeneratorContent({
   const [isLoading, setIsLoading] = useState(false);
   const [loadingMessage, setLoadingMessage] = useState('');
   const [result, setResult] = useState<ContentResult | null>(null);
+  // Produktidee, aus der das aktuelle Ergebnis entstand (Bindung für die
+  // Wiederherstellung des Etsy-Listings).
+  const resultIdeeRef = useRef<string>('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [savedProjectId, setSavedProjectId] = useState<string | null>(null);
   // K3 (Owner-Entscheid 2026-10-18): Zustand des automatischen Speicherns.
@@ -299,6 +313,60 @@ function QuickGeneratorContent({
     if (contentType !== 'pinterest_pin' || !result) return;
     try {
       localStorage.setItem(PIN_RESULT_KEY, JSON.stringify(result));
+    } catch {
+      // Speicher voll/gesperrt — die Sitzung funktioniert weiter, nur ohne Gedächtnis.
+    }
+  }, [contentType, result]);
+
+  // ── Letztes Etsy-Listing wiederherstellen (Fix 2026-11-29, Punkt 3) ────────
+  // Vorher wurde nach einem Reload NUR Pinterest wiederhergestellt. Folge: das
+  // bezahlte Listing lag in der Bibliothek, „Mockup erstellen" war aber
+  // dauerhaft still gesperrt — ein Klick tat nichts und sagte nichts.
+  // Zurückgeholt wird ausschließlich ein Listing, das zu DIESER Produktidee
+  // gehört, samt seiner projectId (damit das Bild im richtigen Projekt landet).
+  useEffect(() => {
+    if (contentType !== 'etsy_listing') return;
+    let entwurfIdee: string | null = null;
+    try {
+      const raw = localStorage.getItem(draftKey);
+      const draft = raw ? (JSON.parse(raw) as { productIdea?: unknown }) : null;
+      if (typeof draft?.productIdea === 'string') entwurfIdee = draft.productIdea;
+    } catch {
+      // unlesbarer Entwurf — dann gibt es keine sichere Zuordnung
+    }
+    const effektiveIdee = (resolveInitialIdea(initialIdea, entwurfIdee).idea ?? '').trim();
+    try {
+      const raw = localStorage.getItem(ETSY_RESULT_STORAGE);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as Partial<StoredEtsyResult>;
+      if (typeof parsed?.idea !== 'string' || parsed.idea.trim() !== effektiveIdee) return;
+      const gespeichert = parsed.result;
+      if (!gespeichert || gespeichert.contentType !== 'etsy_listing') return;
+      resultIdeeRef.current = parsed.idea.trim();
+      setResult(gespeichert);
+      const projekt =
+        typeof gespeichert.metadata?.libraryProjectId === 'string'
+          ? gespeichert.metadata.libraryProjectId
+          : null;
+      if (projekt) {
+        savedProjectRef.current = projekt;
+        setSavedProjectId(projekt);
+        setAutoSaveStatus('saved');
+      }
+    } catch {
+      // unlesbarer Eintrag: überspringen, nie löschen
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Listing mitschreiben (gebunden an die Idee, aus der es entstand).
+  useEffect(() => {
+    if (contentType !== 'etsy_listing' || !result) return;
+    try {
+      localStorage.setItem(
+        ETSY_RESULT_STORAGE,
+        JSON.stringify({ idea: resultIdeeRef.current, result }),
+      );
     } catch {
       // Speicher voll/gesperrt — die Sitzung funktioniert weiter, nur ohne Gedächtnis.
     }
@@ -466,6 +534,8 @@ function QuickGeneratorContent({
       const reusedFromLibrary = generated?.metadata?.libraryReused === true;
 
       setResult(generated);
+      // Bindung für die Wiederherstellung: dieses Ergebnis gehört zu dieser Idee.
+      resultIdeeRef.current = productIdea.trim();
       if (!reusedFromLibrary) recordGeneration(uid);
 
       // Server-gespeichertes Listing (Etsy): Das Projekt existiert schon, der

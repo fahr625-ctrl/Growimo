@@ -10,12 +10,17 @@ import {
 import {
   ImageStreamBusyError,
   ImageStreamQuotaError,
-  ImageStreamServerError,
   ImageStreamUnavailableError,
   runImageStream,
 } from '~/lib/image-studio-stream';
 import { refreshUsage } from '~/lib/usage-client';
 import { useTranslation } from '~/i18n';
+// Fix 2026-11-29 (Punkt 3): Der Mockup-Pfad schreibt eine eigene analytics-Spur
+// (Kanal `image`), damit ein Fehlschlag künftig zuordenbar ist — vorher
+// hinterließ er weder DB-Zeile noch Kategorie.
+import { trackAnalytics } from '~/lib/analytics-client';
+import { classifyGenerationError } from '~/lib/analytics-error';
+import { isProviderNotConfigured } from '~/lib/provider-not-configured';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // EIN optionales Produktbild im Etsy-Generator (Owner-Auftrag 2026-11-25)
@@ -93,6 +98,52 @@ export async function mitZeitlimit<T>(
 
 type Zustand = 'leer' | 'laeuft' | 'fertig' | 'fehler';
 
+/** Netzwerk-Abbruch auf Geräteebene (Browser-TypeError, je Browser anders benannt). */
+function istNetzAbbruch(err: unknown): boolean {
+  const m = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
+  return /failed to fetch|fetch failed|network ?error|network request failed|load failed|network connection was lost|err_internet|err_network/i.test(
+    m,
+  );
+}
+
+/**
+ * Nach Zeitlimit/Abbruch: liegt im Konto ein Bild, das WÄHREND dieses Laufs
+ * entstanden ist? Der Server bucht nur ein fertig gewordenes Bild und legt es
+ * dauerhaft ab — diese Abfrage ist deshalb die einzige belastbare Auskunft
+ * darüber, ob eine Einheit verbraucht wurde. Lesen kostet nichts.
+ *
+ * Drei Ausgänge, weil „nichts gefunden" und „nicht nachschaubar" zwei
+ * verschiedene Wahrheiten sind: `found` (Bild da), `none` (Konto geprüft, kein
+ * neues Bild), `unknown` (Abfrage selbst gescheitert — dann wird nichts
+ * behauptet).
+ */
+async function findeNeuesKontoBild(
+  seitMs: number,
+  projectId: string | null,
+): Promise<{ status: 'found'; id: string } | { status: 'none' | 'unknown' }> {
+  try {
+    const res = await fetch('/api/images', { credentials: 'same-origin' });
+    if (!res.ok) return { status: 'unknown' };
+    const body = (await res.json()) as {
+      images?: Array<{ id?: unknown; createdAt?: unknown; projectId?: unknown }>;
+    };
+    const liste = Array.isArray(body?.images) ? body.images : [];
+    const treffer = liste
+      .map((img) => ({
+        id: typeof img?.id === 'string' ? img.id : '',
+        at: Date.parse(String(img?.createdAt ?? '')),
+        projectId: typeof img?.projectId === 'string' ? img.projectId : null,
+      }))
+      .filter((img) => img.id.length > 0 && Number.isFinite(img.at) && img.at >= seitMs - 5_000)
+      .filter((img) => (projectId ? img.projectId === projectId : true))
+      .sort((a, b) => b.at - a.at);
+    const id = treffer[0]?.id;
+    return id ? { status: 'found', id } : { status: 'none' };
+  } catch {
+    return { status: 'unknown' };
+  }
+}
+
 export interface EtsyMockupBildProps {
   /** Steht in dieser Ansicht schon ein fertiges Listing? */
   hatListing: boolean;
@@ -116,6 +167,8 @@ export function EtsyMockupBild({
   const [vorschau, setVorschau] = useState<string | null>(null);
   const [gespeichert, setGespeichert] = useState<boolean | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
+  // Ehrlicher Hinweis ohne Fehlerfarbe (z. B. „Bild ist doch fertig geworden").
+  const [hinweis, setHinweis] = useState<string | null>(null);
 
   // Doppelklick-Riegel: höchstens ein Lauf gleichzeitig (je Nutzer läuft
   // serverseitig ohnehin genau ein Stream — der zweite bekäme 429).
@@ -134,15 +187,31 @@ export function EtsyMockupBild({
 
   const hatIdee = produktIdee.trim().length > 0;
   const laeuft = zustand === 'laeuft';
-  const gesperrt = !hatListing || !hatIdee || costState.blocked || laeuft;
+  // Fix 2026-11-29 (Punkt 3): Der Knopf ist NIE still gesperrt. Gesperrt wird nur
+  // während eines Laufs und bei aufgebrauchtem Kontingent (dafür steht der
+  // Kostenhinweis daneben). Fehlt Listing oder Produktidee, sagt der KLICK den
+  // Grund — statt eines grauen Knopfes ohne Erklärung.
+  const gesperrt = costState.blocked || laeuft;
 
   const erstelle = useCallback(async () => {
     if (laeuftRef.current) return;
-    const prompt = buildEtsyProduktbildPrompt(produktIdee, ETSY_MOCKUP_BILD_SZENE);
-    if (!prompt) {
-      // Ohne Produktidee gibt es keinen Prompt und damit kein Bild (fail-closed).
+    setHinweis(null);
+    // Fix 2026-11-29: Nie ein toter Knopf — fehlt etwas, sagt der Klick den Grund.
+    if (!hatIdee) {
+      setZustand('fehler');
+      setFehler(t.etsy_mockup_bild_keine_idee);
+      return;
+    }
+    if (!hatListing) {
       setZustand('fehler');
       setFehler(t.etsy_mockup_bild_no_listing);
+      return;
+    }
+    const prompt = buildEtsyProduktbildPrompt(produktIdee, ETSY_MOCKUP_BILD_SZENE);
+    if (!prompt) {
+      // Fail-closed: ohne Prompt kein Bild — aber mit lesbarer Ursache.
+      setZustand('fehler');
+      setFehler(t.etsy_mockup_bild_keine_idee);
       return;
     }
 
@@ -151,6 +220,16 @@ export function EtsyMockupBild({
     setFehler(null);
     setVorschau(null);
     setGespeichert(null);
+    setBild(null);
+
+    const start = Date.now();
+    // Spur (Fix 2026-11-29): jeder Lauf hinterlässt einen Anfang — sonst ist ein
+    // Fehlschlag im Mockup-Pfad später nicht zuordenbar.
+    try {
+      trackAnalytics('generation_started', { channel: 'image', status: 'started' });
+    } catch {
+      /* analytics must never block */
+    }
 
     const controller = new AbortController();
     abbruchRef.current = controller;
@@ -174,16 +253,34 @@ export function EtsyMockupBild({
       setBild(done.url);
       setGespeichert(done.saved === true);
       setZustand('fertig');
+      try {
+        trackAnalytics('generation_finished', {
+          channel: 'image',
+          status: 'done',
+          durationMs: Date.now() - start,
+        });
+      } catch {
+        /* analytics must never block */
+      }
     } catch (err) {
       if (timerRef.current) clearTimeout(timerRef.current);
-      if (err instanceof EtsyMockupZeitlimitError || controller.signal.aborted) {
-        // Zeitlimit oder Seitenwechsel: kein Bild angekommen. Nichts wird als
-        // Erfolg behauptet — und der Hinweis sagt, dass ein serverseitig fertig
-        // gewordenes Bild trotzdem berechnet sein kann.
-        refreshUsage();
-        setZustand('fehler');
-        setFehler(t.etsy_mockup_bild_zeitlimit);
-      } else if (err instanceof ImageStreamQuotaError) {
+      // Spur (Fix 2026-11-29): Kategorie + Code, niemals die Meldung selbst.
+      try {
+        const cls = classifyGenerationError(
+          err,
+          err instanceof EtsyMockupZeitlimitError ? 'timeout' : null,
+        );
+        trackAnalytics('generation_finished', {
+          channel: 'image',
+          status: 'error',
+          durationMs: Date.now() - start,
+          errorCategory: cls.category,
+          errorCode: cls.code,
+        });
+      } catch {
+        /* analytics must never block */
+      }
+      if (err instanceof ImageStreamQuotaError) {
         refreshUsage();
         setZustand('fehler');
         setFehler(t.cost_hint_blocked);
@@ -193,12 +290,42 @@ export function EtsyMockupBild({
       } else if (err instanceof ImageStreamUnavailableError) {
         setZustand('fehler');
         setFehler(t.pinimg_error_unavailable);
-      } else if (err instanceof ImageStreamServerError) {
+      } else if (
+        err instanceof EtsyMockupZeitlimitError ||
+        controller.signal.aborted ||
+        istNetzAbbruch(err)
+      ) {
+        // Zeitlimit, Seitenwechsel oder abgerissene Verbindung: NICHTS behaupten,
+        // sondern im Konto nachsehen und dann ehrlich sagen, was gilt —
+        // „Bild ist doch fertig geworden" oder „nichts berechnet".
+        refreshUsage();
+        const konto = await findeNeuesKontoBild(start, projectId ?? null);
+        if (konto.status === 'found') {
+          setBild(`/api/images/${konto.id}`);
+          setGespeichert(true);
+          setZustand('fertig');
+          setFehler(null);
+          setHinweis(t.etsy_mockup_bild_doch_fertig);
+        } else {
+          setZustand('fehler');
+          setFehler(
+            konto.status === 'none'
+              ? t.etsy_mockup_bild_nichts_berechnet
+              : istNetzAbbruch(err)
+                ? t.etsy_mockup_bild_netz
+                : t.etsy_mockup_bild_zeitlimit,
+          );
+        }
+      } else if (isProviderNotConfigured(err)) {
         setZustand('fehler');
-        setFehler(`${t.etsy_mockup_bild_fehler} ${err.message}`.trim());
+        setFehler(t.etsy_mockup_bild_provider_fehlt);
       } else {
+        // Fix 2026-11-29: Die echte Ursache wird NIE mehr verworfen — auch eine
+        // leere Meldung bekommt einen lesbaren deutschen Satz.
+        const roh = err instanceof Error ? err.message.trim() : typeof err === 'string' ? err.trim() : '';
         setZustand('fehler');
-        setFehler(t.etsy_mockup_bild_fehler);
+        if (!roh) setFehler(t.etsy_mockup_bild_ohne_grund);
+        else setFehler(`${t.etsy_mockup_bild_fehler} ${roh}`.trim());
       }
     } finally {
       if (timerRef.current) clearTimeout(timerRef.current);
@@ -207,7 +334,7 @@ export function EtsyMockupBild({
       setVorschau(null);
       laeuftRef.current = false;
     }
-  }, [produktIdee, projectId, t]);
+  }, [produktIdee, projectId, t, hatIdee, hatListing]);
 
   return (
     <div
@@ -272,6 +399,18 @@ export function EtsyMockupBild({
             className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-relaxed text-red-700"
           >
             {fehler}
+          </p>
+        ) : null}
+
+        {/* Ergebnis der Nachschau nach Zeitlimit/Abbruch — kein Fehler, sondern
+            die geprüfte Wahrheit („doch fertig" oder „nichts berechnet"). */}
+        {hinweis ? (
+          <p
+            data-testid="etsy-mockup-bild-hinweis-status"
+            role="status"
+            className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs leading-relaxed text-gray-700"
+          >
+            {hinweis}
           </p>
         ) : null}
       </div>

@@ -145,9 +145,12 @@ export function parseSseBlock(block: string): ImageSseEvent | null {
     };
   }
   if (ev.type === 'error') {
+    // Fix 2026-11-29: Eine LEERE Meldung darf nie durchgereicht werden — sonst
+    // bleibt in der Oberfläche nur der Präfix („Bild nicht erzeugt:") übrig.
+    const roh = typeof ev.message === 'string' ? ev.message.trim() : '';
     return {
       type: 'error',
-      message: typeof ev.message === 'string' ? ev.message : 'Unbekannter Fehler',
+      message: roh || 'Der Bilddienst hat ohne Begründung abgebrochen.',
     };
   }
   return null;

@@ -780,6 +780,25 @@ export const de = {
   // Fix 2026-11-17 (2) — 429 der Streaming-Route ehrlich benennen.
   image_studio_error_stream_busy: 'Es läuft bereits ein Bild-Auftrag. Bitte warte, bis er fertig ist — es wurde kein zweiter Auftrag gestartet.',
   image_studio_error_stream_busy_generic: 'Der Server hat den Auftrag abgelehnt (zu viele Anfragen). Bitte einen Moment warten und erneut versuchen.',
+  // Fix 2026-11-29 (Punkt 4): Jede Ursache hat einen eigenen Satz — vorher
+  // endeten „kein Bild geliefert", Referenzfehler, Anbieterfehler und der
+  // nicht eingerichtete Dienst alle in „Fehler bei der Bildgenerierung".
+  image_studio_error_provider_missing:
+    'Der Bilddienst ist hier nicht eingerichtet — es wurde nichts berechnet. Bitte den Betreiber informieren.',
+  image_studio_error_unavailable:
+    'Die Bildfunktion ist in dieser Umgebung nicht erreichbar. Es wurde nichts berechnet — bitte später erneut versuchen.',
+  image_studio_error_no_image:
+    'Der Bilddienst hat kein Bild geliefert. Es wurde nichts berechnet — bitte erneut versuchen.',
+  image_studio_error_reference:
+    'Das Referenzbild ist unlesbar (kein gültiges Bildformat). Bitte ein anderes Bild wählen — es wurde nichts berechnet.',
+  image_studio_error_network:
+    'Die Verbindung zum Bilddienst ist unterbrochen. Bitte erneut versuchen.',
+  image_studio_error_provider:
+    'Der Bilddienst hat den Auftrag abgelehnt oder ist ausgefallen. Es wurde kein Bild berechnet — bitte erneut versuchen.',
+  image_studio_error_refusal:
+    'Der Bilddienst hat die Anfrage abgelehnt (Inhaltsschutz). Bitte den Prompt ändern.',
+  image_studio_error_incomplete:
+    'Der Bilddienst hat ein unvollständiges Ergebnis geliefert. Es wurde nichts berechnet — bitte erneut versuchen.',
   // Phase 3.3d — Rückweg zur TikTok-Idee (Ergebnis bleibt erhalten).
   image_studio_back_to_tiktok: 'Zurück zur TikTok-Idee',
   // Phase 3.4 — Galerie-Begrenzung (%s = Anzahl sichtbarer Bilder).
@@ -2806,6 +2825,22 @@ export const de = {
     'Es läuft gerade schon ein Bild für dieses Konto. Bitte kurz warten und dann erneut versuchen — es wurde nichts zusätzlich gestartet.',
   etsy_mockup_bild_zeitlimit:
     'Zeitlimit erreicht — das Bild ist nicht angekommen. Prüfen Sie Ihr Kontingent, bevor Sie es erneut starten: ein serverseitig fertig gewordenes Bild wird berechnet.',
+  // Fix 2026-11-29 (Punkt 3): JEDER Fehlerpfad trägt eine lesbare Ursache —
+  // vorher blieb bei leerer Server-Meldung nur der Präfix „Bild nicht erzeugt:".
+  etsy_mockup_bild_ohne_grund:
+    'Der Bilddienst hat ohne Begründung abgebrochen. Bitte erneut versuchen — es wurde nichts berechnet.',
+  etsy_mockup_bild_netz:
+    'Die Verbindung zum Bilddienst ist unterbrochen. Bitte erneut versuchen.',
+  etsy_mockup_bild_provider_fehlt:
+    'Der Bilddienst ist in dieser Umgebung nicht eingerichtet. Es wurde nichts berechnet — bitte den Betreiber informieren.',
+  etsy_mockup_bild_keine_idee:
+    'Es fehlt die Produktidee: Tragen Sie oben Ihre Produktidee ein, dann entsteht das Bild daraus.',
+  // Nach Zeitlimit/Abbruch wird im Konto nachgesehen — beide Ausgänge sagen,
+  // was wirklich passiert ist (keine Behauptung ohne Prüfung).
+  etsy_mockup_bild_doch_fertig:
+    'Das Bild ist trotzdem fertig geworden und liegt in Ihrem Konto — Sie können es hier herunterladen.',
+  etsy_mockup_bild_nichts_berechnet:
+    'Es ist kein Bild angekommen, und im Konto liegt kein neues Bild. Es wurde nichts berechnet — bitte erneut versuchen.',
   etsy_mockup_bild_gespeichert: 'Bild fertig — dauerhaft gespeichert und herunterladbar.',
   etsy_mockup_bild_nicht_gespeichert:
     'Bild fertig — dauerhaft speichern ging nicht. Laden Sie es jetzt herunter; es bleibt nur in dieser Ansicht.',

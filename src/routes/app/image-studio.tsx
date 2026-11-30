@@ -12,7 +12,7 @@ import { getProjectsByUser, type Project } from '~/store/projects';
 import { isImageAspectRatio, type GeneratedImage, type ImageAspectRatio } from '~/ai/image-providers/types';
 import { readStrategyPrefill, type StrategyImagePayload } from '~/lib/strategy-image';
 import { getBrandProfile } from '~/store/brand';
-import { contentTypeLabel } from '~/lib/content-types';
+import { contentTypeLabel, contentTypesForRatio } from '~/lib/content-types';
 import {
   composeStrategyStudioPrompt,
   composeTextOverlayInstructions,
@@ -46,7 +46,11 @@ import { persistGallery, readGallery } from '~/lib/image-gallery';
 import { imageDownloadFilename } from '~/lib/image-download';
 // Option 1 (Bild-Latenz, Owner-Freigabe 2026-10-07) — SSE-Client: echte
 // Zwischenbilder der Route /api/image/stream (Partial Images von gpt-image-2).
-import { ImageStreamBusyError, ImageStreamQuotaError, runStudioImage } from '~/lib/image-studio-stream';
+import { ImageStreamBusyError, ImageStreamQuotaError, ImageStreamUnavailableError, runStudioImage } from '~/lib/image-studio-stream';
+// Fix 2026-11-29 (Punkt 4): Jede Ursache bekommt einen eigenen Satz — auch der
+// nicht eingerichtete Dienst und die Qualitäts-Absage des Modells.
+import { isProviderNotConfigured } from '~/lib/provider-not-configured';
+import { GenerationQualityError } from '~/lib/result-quality';
 // Owner-Regel 2026-11-23: EINE Kostenanzeige an jedem bezahlten Knopf — Preis
 // vor dem Klick, aufgebrauchtes Kontingent sperrt vor dem Lauf.
 import { CostHintView, useCostState } from '~/components/CostHint';
@@ -539,7 +543,9 @@ function ImageStudioContent() {
         id: image.id,
         message: reason === 'timeout'
           ? t.image_studio_error_timeout.replace('%s', String(IMAGE_CLIENT_TIMEOUT_MS / 1000))
-          : reason ? t.image_studio_error_aborted : t.image_studio_card_error,
+          : reason
+            ? t.image_studio_error_aborted
+            : (friendlyServerError(e) ?? t.image_studio_card_error),
       });
       try { const cls = classifyGenerationError(e, reason); trackAnalytics('generation_finished', { channel: 'image', status: 'error', durationMs: Date.now() - cardStart, errorCategory: cls.category, errorCode: cls.code }); } catch { /* never block */ }
     } finally {
@@ -551,16 +557,40 @@ function ImageStudioContent() {
   };
   // Phase 8.2 — serverseitige Nutzer-Meldungen (Limit/Drossel/Sitzung) direkt
   // anzeigen; alle anderen Fehler weiterhin mit generischem Text.
+  // Fix 2026-11-29 (Punkt 4): Jede belegte Ursache hat jetzt einen EIGENEN,
+  // verständlichen deutschen Satz — vorher endeten „kein Bild geliefert",
+  // Referenzfehler, Anbieterfehler, Qualitäts-Absage und der nicht
+  // eingerichtete Dienst alle in „Fehler bei der Bildgenerierung". Der
+  // generische Text bleibt nur als letzter Auffang für echte Unbekannte.
   const friendlyServerError = (e: unknown): string | null => {
+    // „Dienst nicht eingerichtet" hat einen eigenen Nutzertext — auch wenn die
+    // Meldung über die ServerFn-/Stream-Grenze nur als `code`/Marker ankommt.
+    if (isProviderNotConfigured(e)) return t.image_studio_error_provider_missing;
+    // Qualitäts-Gate des Modells (Absage / unvollständiges Ergebnis).
+    if (e instanceof GenerationQualityError) {
+      return e.qualityCode === 'refusal'
+        ? t.image_studio_error_refusal
+        : t.image_studio_error_incomplete;
+    }
+    // Die Streaming-Route selbst ist nicht nutzbar (und der Rückfall half nicht).
+    if (e instanceof ImageStreamUnavailableError) return t.image_studio_error_unavailable;
     const m = (e as { message?: string } | null)?.message;
     if (!m) return null;
     if (
       m.includes('Limit') || m.includes('warte') || m.includes('Sitzung') ||
-      m.includes('Too many') || m.includes('session') || m.includes('monthly') ||
-      // Schritt 3: Referenz-Fehler ehrlich anzeigen statt „Fehler bei der
-      // Bildgenerierung" — sonst sucht der Nutzer den Fehler an der falschen Stelle.
-      m.includes('Referenzbild')
+      m.includes('Too many') || m.includes('session') || m.includes('monthly')
     ) return m;
+    // Schritt 3: Referenz-Fehler ehrlich benennen statt „Fehler bei der
+    // Bildgenerierung" — sonst sucht der Nutzer den Fehler an der falschen Stelle.
+    if (m.includes('Referenzbild')) return t.image_studio_error_reference;
+    // „kein Bild geliefert" (generate.ts:165/177/323) — der häufigste echte Fall.
+    if (/no image data|kein Endbild|ohne Bilddaten/i.test(m)) return t.image_studio_error_no_image;
+    // Abgerissene Verbindung (Browser-TypeError, je Browser anders benannt).
+    if (/failed to fetch|fetch failed|network ?error|load failed|network connection was lost/i.test(m)) {
+      return t.image_studio_error_network;
+    }
+    // Anbieter-Fehler (OpenAI 4xx/5xx, abgelehnter oder ausgefallener Dienst).
+    if (/\b(4\d\d|5\d\d)\b|openai|provider|api/i.test(m)) return t.image_studio_error_provider;
     return null;
   };
   // K4-B — Vereinigung von Session-Galerie und gespeicherten Bildern: Session
@@ -570,7 +600,32 @@ function ImageStudioContent() {
   const savedOnly = galleryEntries.filter((entry) => entry.url === null);
   const savedIdSet = new Set((savedImages.report?.images ?? []).map((entry) => entry.id));
   const project = projects.find((p) => p.id === selectedProject);
-  const strategyPrompts = project ? templates.map(([, , baseKey]) => `${t[baseKey]} ${project.productIdea}, ${t.image_studio_prompt_optimized_for} ${project.contentTypes.map((ct) => contentTypeLabel(t, ct)).join(', ')}.`) : [];
+  // Punkt 5 (2026-11-29) — Basis-Text (Format) und „optimiert für"-Liste waren
+  // entkoppelt: jeder Chip trug die Kanäle des GANZEN Projekts, ein
+  // Instagram-Chip endete deshalb mit „optimiert für Pinterest-Pins". Jetzt
+  // nennt jeder Vorschlag nur die Kanäle SEINES Formats, und es erscheinen nur
+  // Formate, die das Projekt wirklich bedient.
+  const projectContentTypes = project?.contentTypes ?? [];
+  const formatEntries = templates.map(([ratio, , baseKey]) => ({
+    ratio,
+    baseKey,
+    forTypes: contentTypesForRatio(projectContentTypes, ratio),
+  }));
+  // Bedient das Projekt kein Bildformat (nur Newsletter/Strategie o. Ä.), bleiben
+  // alle Vorlagen sichtbar — dann ohne Kanal-Aussage statt mit falscher.
+  const usableFormats = formatEntries.filter((e) => e.forTypes.length > 0);
+  const strategyFormats = project ? (usableFormats.length > 0 ? usableFormats : formatEntries.map((e) => ({ ...e, forTypes: [] as string[] }))) : [];
+  const strategyPrompts = project
+    ? strategyFormats.map(({ baseKey, forTypes }) =>
+        forTypes.length > 0
+          ? `${t[baseKey]} ${project.productIdea}, ${t.image_studio_prompt_optimized_for} ${forTypes.map((ct) => contentTypeLabel(t, ct)).join(', ')}.`
+          : `${t[baseKey]} ${project.productIdea}.`)
+    : [];
+  // Schnellvorlagen: nur die Formate, die zum gewählten Projekt passen — vorher
+  // standen immer alle fünf nebeneinander, obwohl 2:3 voreingestellt war.
+  const quickTemplates = project && usableFormats.length > 0
+    ? templates.filter(([ratio]) => usableFormats.some((e) => e.ratio === ratio))
+    : templates;
   const copy = async (text: string) => { try { await navigator.clipboard.writeText(text); } catch { /* clipboard unavailable */ } };
   // K4-A (Owner-Entscheid 2026-10-18): ehrlicher Download — die Datei bekommt
   // die Endung des ECHTEN Blob-Typs. Eine wiederhergestellte Vorschau ist
@@ -690,7 +745,7 @@ function ImageStudioContent() {
       {strategyPrefill?.source === 'package' && <Link to="/app/package" className="text-sm text-blue-600 hover:underline" data-testid="studio-back-package">{t.image_studio_back_to_package}</Link>}
       {strategyPrefill?.projectId && <Link to="/app/projects/$projectId" params={{ projectId: strategyPrefill.projectId }} className="text-sm text-blue-600 hover:underline" data-testid="studio-back-project">{t.image_studio_back_to_project}</Link>}</div><h1 className="text-3xl font-bold text-gray-900">{t.image_studio_page_title}</h1><p className="mt-2 text-gray-500">{t.image_studio_page_subtitle}</p></header>
     {strategyPrefill && <StrategyStamp t={t} prefill={strategyPrefill} />}
-    <section className="rounded-2xl bg-gradient-to-r from-blue-600 to-purple-600 p-6 text-white shadow-lg"><label className="mb-2 block text-sm font-semibold">{t.image_studio_prompt_label}</label><div className="flex flex-col gap-3 sm:flex-row"><input value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={t.image_studio_prompt_placeholder} className="min-w-0 flex-1 rounded-xl border-0 px-4 py-3 text-gray-900 outline-none ring-2 ring-transparent focus:ring-white" /><button onClick={() => void generate(prompt, ratio, strategyReference)} disabled={loading || !prompt.trim() || costState.blocked} className="rounded-xl bg-white px-6 py-3 font-bold text-blue-700 transition hover:bg-blue-50 disabled:opacity-60">{loading ? <span className="inline-block animate-spin">◌</span> : '✨'} {loading ? t.image_studio_generating : t.image_studio_generate_btn}</button>{loading && <button type="button" onClick={() => runGuardRef.current?.abort('user')} className="rounded-xl border border-white/70 bg-white/10 px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/20">{t.image_studio_abort}</button>}</div><CostHintView state={costState} units={1} testId="image-studio-cost-hint" className="mt-3 text-blue-100" /><p className="mt-5 text-xs font-semibold uppercase tracking-wide text-blue-100">{t.image_studio_templates_label}</p><div className="mt-2 flex flex-wrap gap-2">{templates.map(([r, key, baseKey]) => <button key={r} onClick={() => { setRatio(r); setPrompt(`${t[baseKey]} ${prompt || t.image_studio_prompt_fallback_product}${t.image_studio_prompt_suffix}`); }} className="rounded-full bg-white/15 px-3 py-2 text-xs font-semibold transition hover:bg-white/30">{t[key]} </button>)}</div></section>
+    <section className="rounded-2xl bg-gradient-to-r from-blue-600 to-purple-600 p-6 text-white shadow-lg"><label className="mb-2 block text-sm font-semibold">{t.image_studio_prompt_label}</label><div className="flex flex-col gap-3 sm:flex-row"><input value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={t.image_studio_prompt_placeholder} className="min-w-0 flex-1 rounded-xl border-0 px-4 py-3 text-gray-900 outline-none ring-2 ring-transparent focus:ring-white" /><button onClick={() => void generate(prompt, ratio, strategyReference)} disabled={loading || !prompt.trim() || costState.blocked} className="rounded-xl bg-white px-6 py-3 font-bold text-blue-700 transition hover:bg-blue-50 disabled:opacity-60">{loading ? <span className="inline-block animate-spin">◌</span> : '✨'} {loading ? t.image_studio_generating : t.image_studio_generate_btn}</button>{loading && <button type="button" onClick={() => runGuardRef.current?.abort('user')} className="rounded-xl border border-white/70 bg-white/10 px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/20">{t.image_studio_abort}</button>}</div><CostHintView state={costState} units={1} testId="image-studio-cost-hint" className="mt-3 text-blue-100" /><p className="mt-5 text-xs font-semibold uppercase tracking-wide text-blue-100">{t.image_studio_templates_label}</p><div className="mt-2 flex flex-wrap gap-2">{quickTemplates.map(([r, key, baseKey]) => <button key={r} onClick={() => { setRatio(r); setPrompt(`${t[baseKey]} ${prompt || t.image_studio_prompt_fallback_product}${t.image_studio_prompt_suffix}`); }} className={`rounded-full px-3 py-2 text-xs font-semibold transition ${r === ratio ? 'bg-white text-blue-700' : 'bg-white/15 hover:bg-white/30'}`}>{t[key]} </button>)}</div></section>
     <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm"><h2 className="text-lg font-bold text-gray-900">{t.image_studio_from_strategy}</h2><select value={selectedProject} onChange={(e) => setSelectedProject(e.target.value)} className="mt-3 w-full rounded-xl border border-gray-200 px-4 py-3 text-sm"><option value="">{t.image_studio_select_project}</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</select>{strategyPrompts.length > 0 && <><p className="mt-4 text-sm font-semibold text-gray-700">{t.image_studio_prompts_generated}</p><div className="mt-2 flex flex-wrap gap-2">{strategyPrompts.map((p) => <button key={p} onClick={() => setPrompt(p)} className="rounded-full bg-blue-50 px-3 py-2 text-left text-xs text-blue-700 transition hover:bg-blue-100">{p}</button>)}</div></>}</section>
     {error && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{usageError ?? errorText} <button onClick={() => void generate(prompt, ratio, strategyReference)} className="ml-3 font-bold underline">{t.analysis_retry}</button></div>}
     {(strategyReference || lastRunMode === 'edit') && <p data-testid="image-studio-reference-hint" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-800">{t.image_studio_reference_sent_hint}</p>}

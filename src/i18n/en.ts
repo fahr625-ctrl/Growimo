@@ -776,6 +776,22 @@ export const en: EnShape = {
   image_studio_stream_report_late: 'The intermediate images arrived only just before the final result (first one after %s s) — the wait was in the transfer, not the image.',
   // Fix 2026-11-17 (2) — name the stream route’s 429 honestly.
   image_studio_error_stream_busy: 'An image job is already running. Please wait until it finishes — no second job was started.',
+  image_studio_error_provider_missing:
+    'The image service is not configured here — nothing was charged. Please inform the operator.',
+  image_studio_error_unavailable:
+    'The image feature is not reachable in this environment. Nothing was charged — please try again later.',
+  image_studio_error_no_image:
+    'The image service delivered no image. Nothing was charged — please try again.',
+  image_studio_error_reference:
+    'The reference image is unreadable (not a valid image format). Please choose another image — nothing was charged.',
+  image_studio_error_network:
+    'The connection to the image service was interrupted. Please try again.',
+  image_studio_error_provider:
+    'The image service rejected the request or failed. No image was charged — please try again.',
+  image_studio_error_refusal:
+    'The image service rejected the request (content policy). Please change the prompt.',
+  image_studio_error_incomplete:
+    'The image service delivered an incomplete result. Nothing was charged — please try again.',
   image_studio_error_stream_busy_generic: 'The server rejected the job (too many requests). Please wait a moment and try again.',
   // Phase 3.3d — way back to the TikTok idea (result stays).
   image_studio_back_to_tiktok: 'Back to the TikTok idea',
@@ -2775,6 +2791,18 @@ export const en: EnShape = {
     'An image is already running for this account. Please wait a moment and try again — nothing extra was started.',
   etsy_mockup_bild_zeitlimit:
     'Time limit reached — the image did not arrive. Check your quota before starting again: an image that finished on the server is still charged.',
+  etsy_mockup_bild_ohne_grund:
+    'The image service stopped without giving a reason. Please try again — nothing was charged.',
+  etsy_mockup_bild_netz:
+    'The connection to the image service was interrupted. Please try again.',
+  etsy_mockup_bild_provider_fehlt:
+    'The image service is not configured in this environment. Nothing was charged — please inform the operator.',
+  etsy_mockup_bild_keine_idee:
+    'The product idea is missing: enter your product idea above and the image is created from it.',
+  etsy_mockup_bild_doch_fertig:
+    'The image finished after all and is stored in your account — you can download it here.',
+  etsy_mockup_bild_nichts_berechnet:
+    'No image arrived and there is no new image in your account. Nothing was charged — please try again.',
   etsy_mockup_bild_gespeichert: 'Image done — stored permanently and ready to download.',
   etsy_mockup_bild_nicht_gespeichert:
     'Image done — permanent storage did not work. Download it now; it only stays in this view.',
