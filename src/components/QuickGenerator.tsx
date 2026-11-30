@@ -42,6 +42,13 @@ import { TONES, toneLabel } from '~/lib/tones';
 
 const DEFAULT_TONE_KEY = 'growimo_default_tone';
 
+// ── §1 Etsy-Vereinfachung (Owner-Auftrag 2026-11-30) ─────────────────────────
+// Im Etsy-Ablauf sind der Strategie-Brief-Block vor dem Generieren-Button und
+// der Button „🚀 Strategie öffnen" im Ergebnis-Kopf nur AUSGEBLENDET — der Code
+// bleibt vollständig erhalten. Zum Zurückholen: diese eine Konstante auf true
+// setzen. Pinterest und TikTok sind nicht betroffen.
+const ETSY_STRATEGIE_BLOECKE_ANZEIGEN = false;
+
 /**
  * Erkennt einen Netzwerk-Abbruch (Browser-TypeError, z. B. „Failed to fetch").
  * Solche Fehler heissen je Browser anders (Chrome/Safari/Firefox/Edge) — deshalb
@@ -814,15 +821,18 @@ function QuickGeneratorContent({
           </div>
         </div>
 
-        {/* F6 Strategie-Brief (optional) — vor dem Generieren-Button */}
-        <div className="mt-5">
-          <StrategyBrief
-            brief={brief}
-            onChange={setBrief}
-            locale={locale === 'en' ? 'en' : 'de'}
-            accent="from-blue-500 to-purple-600"
-          />
-        </div>
+        {/* F6 Strategie-Brief (optional) — vor dem Generieren-Button.
+            §1 (Owner-Auftrag 2026-11-30): im Etsy-Ablauf ausgeblendet. */}
+        {(!istEtsy || ETSY_STRATEGIE_BLOECKE_ANZEIGEN) && (
+          <div className="mt-5">
+            <StrategyBrief
+              brief={brief}
+              onChange={setBrief}
+              locale={locale === 'en' ? 'en' : 'de'}
+              accent="from-blue-500 to-purple-600"
+            />
+          </div>
+        )}
 
         <div className="mt-6 flex flex-col items-center gap-2">
           <button
@@ -957,13 +967,16 @@ function QuickGeneratorContent({
                   ✓ {t.results_view_project}
                 </button>
               )}
-              <Link
-                to="/app/new-project"
-                search={{ idea: productIdea }}
-                className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-5 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition-all hover:bg-gray-50"
-              >
-                🚀 {t.gen_open_strategy}
-              </Link>
+              {/* §1 (Owner-Auftrag 2026-11-30): im Etsy-Ablauf ausgeblendet. */}
+              {(!istEtsy || ETSY_STRATEGIE_BLOECKE_ANZEIGEN) && (
+                <Link
+                  to="/app/new-project"
+                  search={{ idea: productIdea }}
+                  className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-5 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition-all hover:bg-gray-50"
+                >
+                  🚀 {t.gen_open_strategy}
+                </Link>
+              )}
             </div>
           </div>
 
