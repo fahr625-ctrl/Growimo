@@ -66,8 +66,11 @@ export type ImageQuality = 'low' | 'medium' | 'high';
  * `images.generate` / `images.edit` geht. Rückwärts-Pfad: `IMAGE_QUALITY=medium`
  * stellt exakt das alte Verhalten (Kosten) wieder her — ohne Deploy.
  */
-export function resolveImageQuality(): ImageQuality {
-  const raw = process.env.IMAGE_QUALITY;
+export function resolveImageQuality(override?: string): ImageQuality {
+  // Optionale Angabe je Aufruf (2026-11-30): nur für Mess-/Vergleichsläufe
+  // gedacht. Ohne Angabe bleibt exakt der bisherige Weg (Env-Schalter, Default
+  // 'high') — kein Nutzerverhalten ändert sich.
+  const raw = override ?? process.env.IMAGE_QUALITY;
   return raw === 'low' || raw === 'medium' || raw === 'high' ? raw : 'high';
 }
 
@@ -121,6 +124,7 @@ export async function generateImage(
   prompt: string,
   aspectRatio: string,
   referenceImageData?: string,
+  qualityOverride?: ImageQuality,
 ): Promise<{ url: string }> {
   const ratio = aspectRatio as ImageAspectRatio;
   const apiKey = process.env.OPENAI_API_KEY;
@@ -135,8 +139,9 @@ export async function generateImage(
   const client = new OpenAI({ apiKey });
   const size = SIZES[ratio] ?? '1024x1024';
   const mode = imageRunMode(referenceImageData);
-  // Derselbe Env-Schalter für beide Pfade (Default 'high', siehe oben).
-  const quality = resolveImageQuality();
+  // Derselbe Env-Schalter für beide Pfade (Default 'high', siehe oben); ein
+  // ausdrücklich übergebener Wert hat Vorrang (nur für Messläufe).
+  const quality = resolveImageQuality(qualityOverride);
 
   if (mode === 'edit') {
     const parsed = parseImageDataUrl(referenceImageData);
@@ -242,6 +247,17 @@ export interface ImageStreamOutcome {
   partials: number;
   /** true = Streaming nicht möglich, klassisch generiert (fail-closed). */
   usedFallback: boolean;
+  /** Verbrauch laut API (falls geliefert) — Grundlage für echte Kosten. */
+  usage?: ImageUsage;
+}
+
+/** Token-Verbrauch eines Bildlaufs, wie ihn die API im Endereignis meldet. */
+export interface ImageUsage {
+  inputTokens?: number;
+  outputTokens?: number;
+  textInputTokens?: number;
+  imageInputTokens?: number;
+  totalTokens?: number;
 }
 
 /** Minimale, gemeinsame Sicht auf beide Streaming-Event-Familien
@@ -251,6 +267,13 @@ interface StreamEventLike {
   b64_json?: string;
   output_format?: string;
   partial_image_index?: number;
+  usage?: {
+    input_tokens?: number;
+    output_tokens?: number;
+    total_tokens?: number;
+    input_tokens_details?: { text_tokens?: number; image_tokens?: number };
+    output_tokens_details?: { text_tokens?: number; image_tokens?: number };
+  };
 }
 
 /**
@@ -277,7 +300,7 @@ export async function generateImageStreaming(
   aspectRatio: string,
   referenceImageData: string | undefined,
   onPartial: (partial: ImageStreamPartial) => void,
-  opts?: { signal?: AbortSignal; deadlineMs?: number },
+  opts?: { signal?: AbortSignal; deadlineMs?: number; quality?: ImageQuality },
 ): Promise<ImageStreamOutcome> {
   const ratio = aspectRatio as ImageAspectRatio;
   const apiKey = process.env.OPENAI_API_KEY;
@@ -292,7 +315,7 @@ export async function generateImageStreaming(
   const client = new OpenAI({ apiKey });
   const size = SIZES[ratio] ?? '1024x1024';
   const mode = imageRunMode(referenceImageData);
-  const quality = resolveImageQuality();
+  const quality = resolveImageQuality(opts?.quality);
 
   let partials = 0;
 
@@ -352,7 +375,10 @@ export async function generateImageStreaming(
     }
 
     // Box statt loser Variable: die Zuweisung passiert in einer Closure.
-    const box: { final: { b64: string; format?: string } | null } = { final: null };
+    const box: {
+      final: { b64: string; format?: string } | null;
+      usage: ImageUsage | null;
+    } = { final: null, usage: null };
     const consume = (async () => {
       for await (const event of stream) {
         const type = event?.type ?? '';
@@ -366,6 +392,17 @@ export async function generateImageStreaming(
         }
         if (type.endsWith('completed') && typeof event.b64_json === 'string') {
           box.final = { b64: event.b64_json, format: event.output_format };
+          // Verbrauch nur mitschreiben, nicht erfinden: fehlt `usage`, bleibt
+          // das Feld leer (Kosten dann aus der Doku-Tabelle, nicht aus dem Lauf).
+          if (event.usage) {
+            box.usage = {
+              inputTokens: event.usage.input_tokens,
+              outputTokens: event.usage.output_tokens,
+              textInputTokens: event.usage.input_tokens_details?.text_tokens,
+              imageInputTokens: event.usage.input_tokens_details?.image_tokens,
+              totalTokens: event.usage.total_tokens,
+            };
+          }
         }
       }
     })();
@@ -377,6 +414,7 @@ export async function generateImageStreaming(
       mode,
       partials,
       usedFallback: false,
+      ...(box.usage ? { usage: box.usage } : {}),
     };
   } catch (err) {
     // KEIN Fallback nach Abbruch oder nach einem Zwischenbild: ein zweiter
