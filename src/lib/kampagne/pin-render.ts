@@ -333,10 +333,13 @@ const LAYOUTS: Record<PinLayoutId, LayoutSpec> = {
   'editorial-serif': {
     align: 'left',
     anchor: 'bottom',
-    titleSize: 62,
-    subtitleSize: 30,
-    titleChars: 20,
-    subtitleChars: 30,
+    // 2026-11-30 (§3, Owner: „dunkle Textfläche zu groß, Produkt kaum sichtbar"):
+    // kleinere Schrift, mehr Zeichen je Zeile und ein engerer Fußabstand. Das
+    // Band ist damit ein Drittel kleiner, das Produkt behält das Bild.
+    titleSize: 50,
+    subtitleSize: 26,
+    titleChars: 26,
+    subtitleChars: 48,
     marginX: 90,
     scrim: 'editorial-slip',
     frame: 'none',
@@ -350,7 +353,7 @@ const LAYOUTS: Record<PinLayoutId, LayoutSpec> = {
     bandTopFrac: 0.6,
     // Owner-Befund an den Mustern: unter der Unterzeile blieb ein großer toter
     // Creme-Bereich. Die Fläche endet jetzt mit normalem Fußabstand.
-    bottomInset: 96,
+    bottomInset: 72,
     productCrop: true,
   },
   // ── Design 2 — „Galerie" (ruhig) ──────────────────────────────────────────
@@ -360,10 +363,12 @@ const LAYOUTS: Record<PinLayoutId, LayoutSpec> = {
   'galerie-plaque': {
     align: 'center',
     anchor: 'bottom',
-    titleSize: 56,
-    subtitleSize: 32,
-    titleChars: 24,
-    subtitleChars: 34,
+    // 2026-11-30 (§3): kleinere Schrift und eine flachere Karte — das Produkt
+    // bekommt die oberen zwei Drittel, die Karte bleibt ein Passepartout.
+    titleSize: 46,
+    subtitleSize: 26,
+    titleChars: 26,
+    subtitleChars: 48,
     marginX: 120,
     scrim: 'galerie-plaque',
     frame: 'none',
@@ -374,7 +379,7 @@ const LAYOUTS: Record<PinLayoutId, LayoutSpec> = {
     panelColor: '#FFFFFF',
     accentColor: '#A9B2B8',
     bandTopFrac: 0.58,
-    bottomInset: 150,
+    bottomInset: 96,
     productCrop: true,
   },
   // ── Design 3 — „Atelier" (ruhig) ──────────────────────────────────────────
@@ -384,10 +389,12 @@ const LAYOUTS: Record<PinLayoutId, LayoutSpec> = {
   'atelier-nord': {
     align: 'left',
     anchor: 'bottom',
-    titleSize: 56,
-    subtitleSize: 24,
-    titleChars: 19,
-    subtitleChars: 30,
+    // 2026-11-30 (§3): kleiner gesetzt und tiefer angesetzt — das Papierband
+    // nimmt dem Foto nicht mehr ein Drittel der Höhe.
+    titleSize: 48,
+    subtitleSize: 20,
+    titleChars: 24,
+    subtitleChars: 48,
     marginX: 88,
     scrim: 'atelier-band',
     frame: 'none',
@@ -399,7 +406,7 @@ const LAYOUTS: Record<PinLayoutId, LayoutSpec> = {
     panelColor: '#EEF1F2',
     accentColor: '#6B7780',
     bandTopFrac: 0.6,
-    bottomInset: 104,
+    bottomInset: 76,
     productCrop: true,
   },
   // ── Design 4 — „Signal" (auffällig, ZURÜCKGEBAUTER bold-block) ─────────────
@@ -410,10 +417,14 @@ const LAYOUTS: Record<PinLayoutId, LayoutSpec> = {
   'bold-block': {
     align: 'left',
     anchor: 'bottom',
-    titleSize: 64,
-    subtitleSize: 28,
-    titleChars: 17,
-    subtitleChars: 30,
+    // 2026-11-30 (§3, Owner: „dunkle Textfläche zu groß, Produkt kaum sichtbar"):
+    // Die Leiste war der größte dunkle Kasten von allen. Sie ist jetzt deutlich
+    // kleiner gesetzt (zwei Zeilen statt drei, eine Unterzeile), der Abstand zur
+    // Unterkante ist enger — dunkle Fläche gut ein Drittel kleiner.
+    titleSize: 50,
+    subtitleSize: 22,
+    titleChars: 24,
+    subtitleChars: 48,
     marginX: 84,
     scrim: 'signal-bar',
     frame: 'none',
@@ -424,14 +435,14 @@ const LAYOUTS: Record<PinLayoutId, LayoutSpec> = {
     panelColor: '#0E1114',
     accentColor: '#E23D28',
     uppercase: true,
-    letterSpacing: 3,
+    letterSpacing: 2,
     // 2026-11-24 (Owner: „Kasten zu wuchtig, Schrift soll führen"): Der Balken
     // ist dünner, der Innenabstand kleiner als der Abstand zum Bildrand, und die
     // Leiste ist nur noch so breit wie der Text (siehe `scrimLayerSvg`).
-    bar: { width: 96, height: 7, gap: 30, chip: 14 },
-    pad: { x: 24, y: 20 },
+    bar: { width: 72, height: 6, gap: 22, chip: 12 },
+    pad: { x: 20, y: 16 },
     bandTopFrac: 0.55,
-    bottomInset: 132,
+    bottomInset: 96,
     productCrop: true,
   },
   // ── Design 5 — „Kontrast" (auffällig) ─────────────────────────────────────
@@ -441,10 +452,12 @@ const LAYOUTS: Record<PinLayoutId, LayoutSpec> = {
   'kontrast-ribbon': {
     align: 'right',
     anchor: 'bottom',
-    titleSize: 56,
-    subtitleSize: 30,
-    titleChars: 19,
-    subtitleChars: 30,
+    // 2026-11-30 (§3): kleinere Schrift, zwei Zeilen statt drei, enger am
+    // unteren Rand — die dunkle Fläche deckt nicht mehr ein Fünftel des Pins.
+    titleSize: 46,
+    subtitleSize: 24,
+    titleChars: 26,
+    subtitleChars: 48,
     marginX: 88,
     scrim: 'kontrast-ribbon',
     frame: 'none',
@@ -463,7 +476,7 @@ const LAYOUTS: Record<PinLayoutId, LayoutSpec> = {
     // Die Deckkraft darf zurück, weil unter dem Text weiterhin volle Fläche liegt.
     scrimOpacity: 0.88,
     bandTopFrac: 0.55,
-    bottomInset: 70,
+    bottomInset: 56,
     productCrop: true,
   },
 };
@@ -1250,7 +1263,10 @@ function scrimLayerSvg(
     // vollständig ab (keine leere Ecke).
     const hairline = g.spec.hairline ?? { width: 220, height: 3, gap: 34 };
     const slipTop = Math.max(0, Math.round(panel.y));
-    const fadeFrom = Math.max(0, slipTop - 170);
+    // 2026-11-30 (§3): Der Auslauf war 170 px hoch und zählte damit als Fläche
+    // über dem Produkt. 120 px reichen für einen weichen Schnitt und halten die
+    // gemessene Textfläche kleiner.
+    const fadeFrom = Math.max(0, slipTop - 120);
     const lineY = Math.max(SAFE_MARGIN, slipTop - hairline.gap);
     const lineColor = safeHexColor(g.spec.textColor, '#22201C');
     body =
