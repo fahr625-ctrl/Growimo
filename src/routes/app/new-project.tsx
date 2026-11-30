@@ -748,11 +748,22 @@ function NewProjectContent() {
         setQuotaNotice(true);
         setErrorMessage(null);
       } else {
-        const realMessage = error instanceof Error ? error.message.trim() : '';
+        // Owner-Korrektur 2026-11-26: Die ROHE Browser-/Server-Meldung (z. B.
+        // „network error") darf nicht mehr beim Nutzer landen. Jeder der drei
+        // Fälle bekommt einen verständlichen deutschen Satz; der technische
+        // Text bleibt in der Konsole und in der Fehleranalyse
+        // (errorCategory/errorCode über classifyGenerationError).
+        const errorClass = classifyGenerationError(error);
+        const rawMessage = error instanceof Error ? error.message : '';
+        const isConnectionLost =
+          errorClass.category === 'network' ||
+          /load failed|network connection was lost|network request failed/i.test(rawMessage);
         setErrorMessage(
-          realMessage
-            ? `${t.results_generation_failed}: ${realMessage}`
-            : t.common_unknown_error,
+          isConnectionLost
+            ? t.gen_network_error
+            : errorClass.category === 'timeout'
+              ? t.gen_timeout_error
+              : t.gen_unknown_error,
         );
       }
       // Admin-Analytics MVP Phase 1 (additive): finished/error per channel.

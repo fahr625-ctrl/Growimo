@@ -125,9 +125,17 @@ export function trackAnalytics(
     // Client den Header, der serverseitig das Setzen der Besucher-Kennung
     // erlaubt. Ohne Zustimmung läuft der Request unverändert weiter (nur ohne
     // Cookie) — bestehendes Tracking wird nicht beeinflusst.
+    // `keepalive` (Owner-Auftrag 2026-11-26): Der Request überlebt einen
+    // Seitenwechsel/Reload. Ohne dieses Flag bricht der Browser den noch
+    // laufenden POST ab, sobald die Seite verlassen wird — genau bei den
+    // Fehlern, die zählen (Generierung scheitert, Nutzer navigiert weg),
+    // verschwand die Fehlerzeile dadurch still. Das Nutzlast-Limit von
+    // `keepalive` (64 KiB) ist hier unkritisch: der Body besteht aus Kurzfeldern
+    // (event/channel/status/durationMs/route/errorCategory/errorCode).
     void fetch("/api/analytics-events", {
       method: "POST",
       credentials: "include",
+      keepalive: true,
       headers: { "Content-Type": "application/json", ...analyticsConsentHeader() },
       body: JSON.stringify(payload),
     }).catch(() => {

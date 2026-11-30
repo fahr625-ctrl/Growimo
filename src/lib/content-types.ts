@@ -15,6 +15,21 @@ const CONTENT_TYPE_KEYS: Record<ContentType, keyof Translations> = {
   market_intelligence: 'ct_market_intelligence',
 };
 
+/** Which image formats (aspect ratios) actually serve which content type.
+ *  A content type without an entry (newsletter, strategy, …) has no image format. */
+const CONTENT_TYPE_RATIOS: Partial<Record<ContentType, readonly string[]>> = {
+  pinterest_pin: ['2:3'],
+  etsy_listing: ['4:3'],
+  social_post: ['1:1', '9:16'],
+  seo_blog: ['16:9'],
+};
+
+/** The project's content types that the given image format really serves.
+ *  Empty ⇒ this format belongs to none of the project's channels. */
+export function contentTypesForRatio(contentTypes: readonly string[], ratio: string): string[] {
+  return contentTypes.filter((ct) => (CONTENT_TYPE_RATIOS[ct as ContentType] ?? []).includes(ratio));
+}
+
 /** Localized display label for a content type value. */
 export function contentTypeLabel(t: Translations, contentType: string): string {
   const key = CONTENT_TYPE_KEYS[contentType as ContentType];

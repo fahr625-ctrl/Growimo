@@ -516,6 +516,13 @@ export const de = {
     'Die Verbindung zum Server wurde unterbrochen, bevor das Ergebnis ankam. Ein fertiges Ergebnis steht möglicherweise schon in der Inhaltsbibliothek — dort zuerst nachsehen. Ob eine Einheit gebucht wurde, kann der Browser nicht beurteilen; eine Einheit wird erst fällig, wenn das Ergebnis wirklich gespeichert ist.',
   gen_network_error_etsy:
     'Die Verbindung zum Server wurde unterbrochen, bevor das Ergebnis ankam. Das fertige Listing steht möglicherweise schon in der Inhaltsbibliothek — dort zuerst nachsehen. Ob eine Einheit gebucht wurde, kann der Browser nicht beurteilen; eine Einheit wird erst fällig, wenn ein Listing wirklich gespeichert ist.',
+  // Zeitüberschreitung und unbekannter Fehler (2026-11-26): statt der rohen
+  // Browser-Meldung („network error") ein verständlicher Satz. Der technische
+  // Text bleibt in der Konsole und in der Fehleranalyse.
+  gen_timeout_error:
+    'Die Anfrage hat zu lange gedauert und wurde abgebrochen. Bitte starte die Generierung noch einmal — ein bereits fertiges Ergebnis steht möglicherweise schon in der Inhaltsbibliothek, dort zuerst nachsehen.',
+  gen_unknown_error:
+    'Beim Erstellen ist etwas schiefgelaufen. Bitte versuche es noch einmal; bleibt der Fehler bestehen, lade die Seite neu und starte die Generierung erneut. Ein bereits fertiges Ergebnis steht möglicherweise schon in der Inhaltsbibliothek.',
 
   // ── Stream-Fortschritt (SSE, /app/new-project) ─────────────────────────────
   stream_elapsed: 'Generiert seit %ds',

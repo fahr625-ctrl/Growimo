@@ -517,6 +517,10 @@ export const en: EnShape = {
     'The connection to the server was interrupted before the result arrived. A finished result may already be in the content library — check there first. The browser cannot tell whether a generation was booked; a generation only becomes due once the result has really been saved.',
   gen_network_error_etsy:
     'The connection to the server was interrupted before the result arrived. The finished listing may already be in the content library — check there first. The browser cannot tell whether a generation was booked; a generation only becomes due once a listing has really been saved.',
+  gen_timeout_error:
+    'The request took too long and was cancelled. Please start the generation again — a finished result may already be in your content library, so check there first.',
+  gen_unknown_error:
+    'Something went wrong while creating your content. Please try again; if the error persists, reload the page and start the generation again. A finished result may already be in your content library.',
 
   // ── Stream progress (SSE, /app/new-project) ────────────────────────────────
   stream_elapsed: 'Generating for %ds',
