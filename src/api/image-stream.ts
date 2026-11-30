@@ -33,6 +33,27 @@ const activeStreams = new Set<string>();
 /** Heartbeat gegen Proxy-/Idle-Timeouts (die Inferenz dauert ~74–90 s). */
 const HEARTBEAT_MS = 15_000;
 
+/**
+ * 2026-11-30 — Garantie „ein Lauf endet immer mit done oder error".
+ *
+ * Befund: Es gab keine Obergrenze. Der Modell-Aufruf konnte unbegrenzt warten;
+ * dann kam weder `done` noch `error`, die Einheit blieb reserviert (die
+ * Kompensation hängt an einem geworfenen Fehler) und der Stream lebte allein
+ * vom Heartbeat weiter. Jetzt bricht ein Wächter den Lauf hart ab.
+ *   1. Zeitlimit → AbortSignal an den Modell-Aufruf (echter Abbruch, damit die
+ *      Verbindung zu OpenAI schließt und kein Geld weiterläuft),
+ *   2. danach eine Schonfrist: hat der Lauf dann noch nicht geantwortet, wird
+ *      der Stream mit einem `error`-Event geschlossen. Das ist der Rückfall für
+ *      alles, was NICHT am Modell hängt (z. B. eine hängende DB-Abfrage).
+ * Ein normaler `high`-Lauf braucht ~75–95 s (belegt: 94,7 s am 30.11.).
+ */
+const RUN_DEADLINE_MS = 180_000;
+const ABORT_GRACE_MS = 15_000;
+
+/** Notnagel-Meldung, wenn selbst der Abbruch nicht mehr durchkommt. */
+const DEADLINE_MESSAGE =
+  "Der Bilddienst hat nicht rechtzeitig geantwortet. Es wurde keine Einheit berechnet.";
+
 export type ImageSseEvent =
   | { type: "partial"; index: number; dataUrl: string }
   | {
@@ -108,6 +129,12 @@ export async function emitImageStreamEvents(args: {
   /** Test-Hook; Default = echte gpt-image-2-Streaming-Funktion. */
   generate?: (onPartial: (partial: ImageStreamPartial) => void) => Promise<ImageStreamOutcome>;
   /**
+   * 2026-11-30: Abbruch-Signal der Route. Reicht es an den Modell-Aufruf durch,
+   * damit ein Hänger das Zeitlimit als Fehler beendet (und die Einheit
+   * kompensiert wird) statt den Stream ewig offen zu halten.
+   */
+  signal?: AbortSignal;
+  /**
    * K4-B: wird NACH dem Endbild aufgerufen (dauerhafte Speicherung). Ein Fehler
    * hier darf den erfolgreichen Lauf NIE kaputtmachen — die Generierung ist
    * bezahlt, das Bild bleibt in der Sitzung (K4-A-Pfad).
@@ -123,6 +150,7 @@ export async function emitImageStreamEvents(args: {
         args.body.aspectRatio as ImageAspectRatio,
         args.body.referenceImageData,
         onPartial,
+        { signal: args.signal },
       );
     });
 
@@ -249,18 +277,42 @@ export async function handleImageStreamApi(
           closed = true;
         }
       }, HEARTBEAT_MS);
+
+      // ── Wächter: der Lauf endet IMMER mit done oder error ──────────────────
+      const abort = new AbortController();
+      let deadlineHit = false;
+      const deadlineTimer = setTimeout(() => {
+        deadlineHit = true;
+        console.warn(
+          `[image-stream] Zeitlimit ${RUN_DEADLINE_MS} ms erreicht — Lauf wird abgebrochen.`,
+        );
+        abort.abort(new Error(DEADLINE_MESSAGE));
+      }, RUN_DEADLINE_MS);
+      // Schonfrist-Rückfall: hängt etwas, das der Abbruch nicht erreicht.
+      const hardStopTimer = setTimeout(() => {
+        send({ type: "error", message: DEADLINE_MESSAGE });
+        closed = true;
+        try {
+          controller.close();
+        } catch {
+          /* schon zu */
+        }
+      }, RUN_DEADLINE_MS + ABORT_GRACE_MS);
+
       try {
         // Phase 8.2 — 1 Bild = 1 Generierung: identische Quota-Kette wie der
         // ServerFn-Pfad (withGenerationGuard reserviert atomar und kompensiert
         // bei Fehlern → netto 0 bei Fehlschlag). Owner-Override bleibt.
         const { withGenerationGuard } = await import("../lib/usage-guard");
         // FIX-BLOCK 1: Aktion + Format im usage_events-Ledger zuordnen.
+        const startedAt = Date.now();
         await withGenerationGuard(
           subject,
           () =>
             emitImageStreamEvents({
               body: parsed,
               send,
+              signal: abort.signal,
               finalize: ownerUserId
                 ? async (outcome) => {
                     const { saveGeneratedImage } = await import("../lib/generated-images-service");
@@ -278,14 +330,26 @@ export async function handleImageStreamApi(
           "de",
           { action: "image_stream", detail: parsed.aspectRatio },
         );
+        // Ein erfolgreicher Lauf hinterlässt eine Spur. Ohne diese Zeile war im
+        // Vercel-Log nach „DB schema ready" nur Stille — Erfolg und Hänger sahen
+        // identisch aus (genau daran wurde der Lauf am 30.11. verkannt).
+        console.log(
+          `[image-stream] done in ${Date.now() - startedAt} ms (${parsed.aspectRatio}).`,
+        );
       } catch (err) {
         // Ehrlicher Fehler statt Zombie-Promise: der Client bekommt ein
         // `error`-Event, danach wird der Stream geschlossen.
-        send({
-          type: "error",
-          message: err instanceof Error ? err.message : "Unbekannter Fehler",
-        });
+        const message =
+          deadlineHit || abort.signal.aborted
+            ? DEADLINE_MESSAGE
+            : err instanceof Error
+              ? err.message
+              : "Unbekannter Fehler";
+        console.warn("[image-stream] Lauf beendet mit Fehler:", message);
+        send({ type: "error", message });
       } finally {
+        clearTimeout(deadlineTimer);
+        clearTimeout(hardStopTimer);
         clearInterval(heartbeat);
         closed = true;
         activeStreams.delete(subject);

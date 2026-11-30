@@ -211,6 +211,29 @@ export interface ImageStreamPartial {
   dataUrl: string;
 }
 
+/**
+ * Harte Obergrenze für einen Streaming-Lauf (2026-11-30).
+ *
+ * Befund: der Streaming-Aufruf hatte WEDER Timeout NOCH AbortSignal. Öffnet
+ * OpenAI die Antwort und liefert dann nichts mehr, blockiert `for await` für
+ * immer — kein `done`, kein `error`, keine Kompensation der Einheit und ein
+ * Stream, den nur der Heartbeat am Leben hält. Ein normaler `high`-Lauf liegt
+ * bei ~75–95 s (belegt: 94,7 s am 30.11.); 180 s lässt reichlich Luft und
+ * beendet jeden echten Hänger.
+ */
+export const IMAGE_STREAM_DEADLINE_MS = 180_000;
+
+/** Der Lauf hat das Zeitlimit gerissen (KEIN Modell-/Qualitätsfehler). */
+export class ImageStreamDeadlineError extends Error {
+  constructor(ms: number) {
+    super(
+      `[image-generation] Zeitlimit von ${Math.round(ms / 1000)} s überschritten — ` +
+        `der Bilddienst hat nicht geantwortet.`,
+    );
+    this.name = 'ImageStreamDeadlineError';
+  }
+}
+
 export interface ImageStreamOutcome {
   /** Endbild als data-URL — identisches Format wie `generateImage`. */
   url: string;
@@ -254,6 +277,7 @@ export async function generateImageStreaming(
   aspectRatio: string,
   referenceImageData: string | undefined,
   onPartial: (partial: ImageStreamPartial) => void,
+  opts?: { signal?: AbortSignal; deadlineMs?: number },
 ): Promise<ImageStreamOutcome> {
   const ratio = aspectRatio as ImageAspectRatio;
   const apiKey = process.env.OPENAI_API_KEY;
@@ -271,6 +295,28 @@ export async function generateImageStreaming(
   const quality = resolveImageQuality();
 
   let partials = 0;
+
+  // ── Harte Obergrenze (2026-11-30) ──────────────────────────────────────────
+  // Der Aufruf hängt sonst unbegrenzt: AbortSignal an den SDK-Call, damit die
+  // HTTP-Verbindung wirklich abreißt, und ein Race gegen ein Abort-Promise,
+  // damit auch ein SDK, das den Abort nicht durchreicht, den await beendet.
+  const deadlineMs = opts?.deadlineMs ?? IMAGE_STREAM_DEADLINE_MS;
+  const deadlineController = new AbortController();
+  const deadlineTimer = setTimeout(() => {
+    deadlineController.abort(new ImageStreamDeadlineError(deadlineMs));
+  }, deadlineMs);
+  const callerSignal = opts?.signal;
+  const signal = callerSignal
+    ? AbortSignal.any([callerSignal, deadlineController.signal])
+    : deadlineController.signal;
+
+  // Wirft, sobald das Signal abbricht — egal, wo der Lauf gerade steht.
+  const aborted = new Promise<never>((_, reject) => {
+    if (signal.aborted) reject(abortReason(signal, deadlineMs));
+    signal.addEventListener('abort', () => reject(abortReason(signal, deadlineMs)), { once: true });
+  });
+  aborted.catch(() => {}); // nie eine unbehandelte Rejection erzeugen
+
   try {
     let stream: AsyncIterable<StreamEventLike>;
     if (mode === 'edit') {
@@ -292,7 +338,7 @@ export async function generateImageStreaming(
         n: 1,
         stream: true,
         partial_images: IMAGE_PARTIAL_COUNT,
-      })) as unknown as AsyncIterable<StreamEventLike>;
+      }, { signal })) as unknown as AsyncIterable<StreamEventLike>;
     } else {
       stream = (await client.images.generate({
         model: MODEL,
@@ -302,33 +348,55 @@ export async function generateImageStreaming(
         n: 1,
         stream: true,
         partial_images: IMAGE_PARTIAL_COUNT,
-      })) as unknown as AsyncIterable<StreamEventLike>;
+      }, { signal })) as unknown as AsyncIterable<StreamEventLike>;
     }
 
-    let final: { b64: string; format?: string } | null = null;
-    for await (const event of stream) {
-      const type = event?.type ?? '';
-      if (type.endsWith('partial_image') && typeof event.b64_json === 'string') {
-        partials += 1;
-        onPartial({
-          index: typeof event.partial_image_index === 'number' ? event.partial_image_index : partials - 1,
-          dataUrl: streamDataUrl(event.b64_json, event.output_format),
-        });
-        continue;
+    // Box statt loser Variable: die Zuweisung passiert in einer Closure.
+    const box: { final: { b64: string; format?: string } | null } = { final: null };
+    const consume = (async () => {
+      for await (const event of stream) {
+        const type = event?.type ?? '';
+        if (type.endsWith('partial_image') && typeof event.b64_json === 'string') {
+          partials += 1;
+          onPartial({
+            index: typeof event.partial_image_index === 'number' ? event.partial_image_index : partials - 1,
+            dataUrl: streamDataUrl(event.b64_json, event.output_format),
+          });
+          continue;
+        }
+        if (type.endsWith('completed') && typeof event.b64_json === 'string') {
+          box.final = { b64: event.b64_json, format: event.output_format };
+        }
       }
-      if (type.endsWith('completed') && typeof event.b64_json === 'string') {
-        final = { b64: event.b64_json, format: event.output_format };
-      }
-    }
-    if (!final) throw new Error('[image-generation] Streaming lieferte kein Endbild');
-    return { url: streamDataUrl(final.b64, final.format), mode, partials, usedFallback: false };
+    })();
+    // Das Race ist die Garantie: der await endet spätestens beim Signal.
+    await Promise.race([consume, aborted]);
+    if (!box.final) throw new Error('[image-generation] Streaming lieferte kein Endbild');
+    return {
+      url: streamDataUrl(box.final.b64, box.final.format),
+      mode,
+      partials,
+      usedFallback: false,
+    };
   } catch (err) {
+    // KEIN Fallback nach Abbruch oder nach einem Zwischenbild: ein zweiter
+    // Aufruf wäre ein zweiter bezahlter Modell-Call. Der Fehler geht durch,
+    // damit withGenerationGuard die Einheit kompensiert.
+    if (signal.aborted || partials > 0) throw err;
     // Fail-closed-Fallback NUR ohne vorheriges Zwischenbild (siehe Doku oben).
-    if (partials > 0) throw err;
     console.warn('[image-generation] Streaming nicht verfügbar — Fallback auf klassische Generierung:', err);
+  } finally {
+    clearTimeout(deadlineTimer);
   }
 
   // Rückwärts-Pfad: exakt der bisherige, nicht-streamende Aufruf.
   const fallback = await generateImage(prompt, aspectRatio, referenceImageData);
   return { url: fallback.url, mode, partials: 0, usedFallback: true };
+}
+
+/** Grund eines Abbruchs als Fehler — Zeitlimit bleibt als solches erkennbar. */
+function abortReason(signal: AbortSignal, deadlineMs: number): Error {
+  const reason = (signal as AbortSignal & { reason?: unknown }).reason;
+  if (reason instanceof Error) return reason;
+  return new ImageStreamDeadlineError(deadlineMs);
 }
