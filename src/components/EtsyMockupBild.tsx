@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useUser } from '@clerk/clerk-react';
 
+import { BildFortschritt } from '~/components/BildFortschritt';
 import { BildDownload } from '~/components/BildDownload';
 import { CostHintView, useCostState } from '~/components/CostHint';
 import {
@@ -169,6 +170,10 @@ export function EtsyMockupBild({
   const [fehler, setFehler] = useState<string | null>(null);
   // Ehrlicher Hinweis ohne Fehlerfarbe (z. B. „Bild ist doch fertig geworden").
   const [hinweis, setHinweis] = useState<string | null>(null);
+  // Fortschrittsanzeige (2026-11-30): Startzeitpunkt ab dem Klick und die Phase,
+  // die aus einem ECHTEN Ereignis kommt (Zwischenbild des Streams).
+  const [fortschrittStart, setFortschrittStart] = useState<number | null>(null);
+  const [fortschrittPhase, setFortschrittPhase] = useState<'modell' | 'feinschliff'>('modell');
 
   // Doppelklick-Riegel: höchstens ein Lauf gleichzeitig (je Nutzer läuft
   // serverseitig ohnehin genau ein Stream — der zweite bekäme 429).
@@ -217,6 +222,8 @@ export function EtsyMockupBild({
 
     laeuftRef.current = true;
     setZustand('laeuft');
+    setFortschrittStart(Date.now());
+    setFortschrittPhase('modell');
     setFehler(null);
     setVorschau(null);
     setGespeichert(null);
@@ -242,7 +249,10 @@ export function EtsyMockupBild({
             aspectRatio: ETSY_PRODUKTBILD_FORMAT,
             ...(projectId ? { projectId } : {}),
           },
-          onPartial: (partial) => setVorschau(partial.dataUrl),
+          onPartial: (partial) => {
+            setVorschau(partial.dataUrl);
+            setFortschrittPhase('feinschliff');
+          },
           signal: controller.signal,
         }),
         controller,
@@ -331,6 +341,7 @@ export function EtsyMockupBild({
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = null;
       abbruchRef.current = null;
+      setFortschrittStart(null);
       setVorschau(null);
       laeuftRef.current = false;
     }
@@ -378,18 +389,20 @@ export function EtsyMockupBild({
           🖼️ {laeuft ? t.etsy_mockup_bild_laeuft : t.etsy_mockup_bild_cta}
         </button>
 
-        {/* Fortschritt zeigt den tatsächlichen Stand: Anfrage läuft, oder ein
-            Zwischenbild des Modells ist da und das fertige Bild folgt. */}
+        {/* Fortschritt (2026-11-30): benannte Phasen, mitlaufende Uhr und die
+            ehrliche Erwartung — kein Prozentbalken, weil der Server keinen
+            Fortschritt in Prozent meldet. */}
         {laeuft ? (
-          <p
-            data-testid="etsy-mockup-bild-fortschritt"
-            data-stand={vorschau ? 'zwischenbild' : 'wartet'}
-            role="status"
-            aria-live="polite"
-            className="text-xs leading-relaxed text-gray-600"
-          >
-            {vorschau ? t.etsy_mockup_bild_zwischenbild : t.etsy_mockup_bild_wartet}
-          </p>
+          <BildFortschritt
+            startZeit={fortschrittStart}
+            aktivIndex={fortschrittPhase === 'feinschliff' ? 2 : 1}
+            schritte={[
+              t.bild_fortschritt_phase_auftrag,
+              t.bild_fortschritt_phase_modell,
+              t.bild_fortschritt_phase_feinschliff,
+            ]}
+            testId="etsy-mockup-bild-fortschritt"
+          />
         ) : null}
 
         {fehler ? (

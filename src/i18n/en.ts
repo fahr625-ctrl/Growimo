@@ -2782,7 +2782,8 @@ export const en: EnShape = {
     'Optional: one product image in the Etsy 1:1 format, created from your product idea. Your listing is finished without it.',
   etsy_mockup_bild_hinweis:
     'The image is an AI scene — not a photo of your product. Appearance, material and details may differ.',
-  etsy_mockup_bild_dauer: 'Duration: about 1–2 minutes for one image.',
+  etsy_mockup_bild_dauer:
+    'Duration: usually 30–40 seconds — in exceptional cases up to 2 minutes.',
   etsy_mockup_bild_cta: 'Create mockup',
   etsy_mockup_bild_laeuft: 'Image is being created …',
   etsy_mockup_bild_wartet: 'Request running — the model is drawing, the finished image follows.',
@@ -2810,5 +2811,16 @@ export const en: EnShape = {
   etsy_mockup_bild_gespeichert: 'Image done — stored permanently and ready to download.',
   etsy_mockup_bild_nicht_gespeichert:
     'Image done — permanent storage did not work. Download it now; it only stays in this view.',
+
+  // Progress display for image creation (owner brief 2026-11-30): named phases,
+  // running clock, honest expectation — no percentage bar.
+  bild_fortschritt_erwartung: 'Usually 30–40 seconds.',
+  bild_fortschritt_sekunden: 'for %d s',
+  bild_fortschritt_langsam:
+    'This is taking longer than usual — the image is still being created. Please keep this page open.',
+  bild_fortschritt_phase_auftrag: 'Request handed over',
+  bild_fortschritt_phase_modell: 'The model is drawing the image',
+  bild_fortschritt_phase_feinschliff: 'Refining the image',
+  bild_fortschritt_phase_zusammensetzen: 'Assembling the image',
 
 }

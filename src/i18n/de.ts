@@ -2819,7 +2819,8 @@ export const de = {
     'Freiwillig: Aus Ihrer Produktidee entsteht ein Produktbild im Etsy-Format 1:1. Ohne dieses Bild ist Ihr Listing fertig.',
   etsy_mockup_bild_hinweis:
     'Das Bild ist eine KI-Szene — kein Foto Ihres Produkts. Aussehen, Material und Details können abweichen.',
-  etsy_mockup_bild_dauer: 'Dauer: ca. 1–2 Minuten für ein Bild.',
+  etsy_mockup_bild_dauer:
+    'Dauer: meist 30–40 Sekunden — in Ausnahmefällen bis zu 2 Minuten.',
   etsy_mockup_bild_cta: 'Mockup erstellen',
   etsy_mockup_bild_laeuft: 'Bild entsteht …',
   etsy_mockup_bild_wartet: 'Anfrage läuft — das Modell zeichnet, das fertige Bild folgt.',
@@ -2851,5 +2852,16 @@ export const de = {
   etsy_mockup_bild_gespeichert: 'Bild fertig — dauerhaft gespeichert und herunterladbar.',
   etsy_mockup_bild_nicht_gespeichert:
     'Bild fertig — dauerhaft speichern ging nicht. Laden Sie es jetzt herunter; es bleibt nur in dieser Ansicht.',
+
+  // Fortschrittsanzeige der Bilderstellung (Owner-Auftrag 2026-11-30): benannte
+  // Phasen, mitlaufende Uhr, ehrliche Erwartung — kein Prozentbalken.
+  bild_fortschritt_erwartung: 'Meist 30–40 Sekunden.',
+  bild_fortschritt_sekunden: 'seit %d s',
+  bild_fortschritt_langsam:
+    'Es dauert länger als üblich — das Bild wird noch erzeugt. Diese Seite bitte offen lassen.',
+  bild_fortschritt_phase_auftrag: 'Auftrag übergeben',
+  bild_fortschritt_phase_modell: 'Modell zeichnet das Bild',
+  bild_fortschritt_phase_feinschliff: 'Feinschliff am Bild',
+  bild_fortschritt_phase_zusammensetzen: 'Bild wird zusammengesetzt',
 
 } as const;

@@ -31,6 +31,7 @@ import { useUser } from '@clerk/clerk-react';
 import { useTranslation } from '~/i18n';
 // Owner-Regel 2026-11-23: Kostenanzeige am bezahlten Knopf, sichtbar auch
 // wenn schon ein Bild existiert; Wiederverwenden/Bearbeiten = kostenlos.
+import { BildFortschritt } from '~/components/BildFortschritt';
 import { CostHintView, useCostState } from '~/components/CostHint';
 import {
   PIN_DESIGN_IDS,
@@ -174,6 +175,15 @@ export function PinImageFromText({ title, description, productIdea }: PinImageFr
   /** Sichtbarer Hinweis, wenn der Kontrast automatisch gerettet wurde. */
   const [contrastNotice, setContrastNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<'check' | 'image' | 'render' | null>(null);
+  /**
+   * Fortschrittsanzeige (2026-11-30): Startzeitpunkt ab dem Klick und die
+   * Phase, die aus einem ECHTEN Ereignis kommt (Zwischenbild des Streams,
+   * danach der Renderer). Kein Prozentbalken — der Server meldet keine Prozente.
+   */
+  const [fortschritt, setFortschritt] = useState<{
+    start: number;
+    phase: 'modell' | 'feinschliff' | 'zusammensetzen';
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fit, setFit] = useState<FitState>({ status: 'checking' });
   const [suggestionHidden, setSuggestionHidden] = useState(false);
@@ -423,10 +433,14 @@ export function PinImageFromText({ title, description, productIdea }: PinImageFr
     setPartial(null);
     setContrastNotice(null);
     setBusy('image');
+    setFortschritt({ start: Date.now(), phase: 'modell' });
     try {
       const done = await runImageStream({
         body: { prompt, aspectRatio: '2:3' },
-        onPartial: (p) => setPartial(p.dataUrl),
+        onPartial: (p) => {
+          setPartial(p.dataUrl);
+          setFortschritt((f) => (f ? { ...f, phase: 'feinschliff' } : f));
+        },
       });
       // Das Bild ist erzeugt und gebucht — der Zähler wird sofort nachgezogen,
       // auch wenn das Rendern danach scheitert. Das Bild bleibt erhalten.
@@ -436,6 +450,7 @@ export function PinImageFromText({ title, description, productIdea }: PinImageFr
       photoSourceRef.current = { dataUrl: done.url, imageId: done.imageId ?? null };
       setPhoto(done.url);
       setPhotoId(done.imageId ?? null);
+      setFortschritt((f) => (f ? { ...f, phase: 'zusammensetzen' } : f));
       await renderPin(draft);
     } catch (err) {
       if (err instanceof ImageStreamQuotaError) {
@@ -451,6 +466,7 @@ export function PinImageFromText({ title, description, productIdea }: PinImageFr
       }
     } finally {
       setPartial(null);
+      setFortschritt(null);
       setBusy(null);
     }
   }, [busy, headline, title, description, productIdea, draft, renderPin, t, fit, layout, checkText]);
@@ -552,6 +568,25 @@ export function PinImageFromText({ title, description, productIdea }: PinImageFr
           )
         )}
       </div>
+
+      {/* Fortschritt (2026-11-30): benannte Phasen, mitlaufende Uhr, ehrliche
+          Erwartung — sichtbar, solange das Bild entsteht oder der Pin
+          zusammengesetzt wird. */}
+      {fortschritt && (busy === 'image' || busy === 'render') && (
+        <BildFortschritt
+          startZeit={fortschritt.start}
+          aktivIndex={
+            fortschritt.phase === 'zusammensetzen' ? 3 : fortschritt.phase === 'feinschliff' ? 2 : 1
+          }
+          schritte={[
+            t.bild_fortschritt_phase_auftrag,
+            t.bild_fortschritt_phase_modell,
+            t.bild_fortschritt_phase_feinschliff,
+            t.bild_fortschritt_phase_zusammensetzen,
+          ]}
+          testId="pin-image-fortschritt"
+        />
+      )}
 
       {/* Vorabprüfung: Grund und Kürzungsvorschlag — VOR dem KI-Aufruf sichtbar. */}
       {checking && (
