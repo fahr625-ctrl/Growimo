@@ -62,6 +62,14 @@ export const PIN_FONT_STACK =
 /** Mindestkontrast Text ↔ Hintergrund (WCAG AA, normaler Text). */
 export const MIN_TEXT_CONTRAST = 4.5;
 
+/**
+ * Obergrenze der Textfläche in der Kampagne (2026-11-30, §4): ein Viertel des
+ * Pins. Die fünf Designs liegen mit kurzen Botschaften darunter; wer den Text
+ * verlängert, bekommt statt eines Pins mit halb verdecktem Produkt einen
+ * benannten Abbruch (`panel_too_large`).
+ */
+export const DESIGN_PANEL_MAX_SHARE = 0.25;
+
 /** Abstand, den Text zum Pin-Rand halten muss. */
 const SAFE_MARGIN = 40;
 
@@ -485,6 +493,27 @@ export function isPinLayoutId(v: unknown): v is PinLayoutId {
   return typeof v === 'string' && v in LAYOUTS;
 }
 
+/**
+ * Vorgaben eines Designs (2026-11-30, §4): Textfarbe, Flächenfarbe, Akzent und
+ * Ausrichtung. Die Kampagne baut ihre fünf Entwürfe aus DEMSELBEN Tisch, statt
+ * die Werte ein zweites Mal zu pflegen — ein Design sieht damit im Einzelbild
+ * und in der Kampagne gleich aus.
+ */
+export function designDefaults(layout: PinLayoutId): {
+  textColor: string;
+  panelColor: string;
+  accentColor: string;
+  align: PinAlign;
+} {
+  const spec = LAYOUTS[layout];
+  return {
+    textColor: spec.textColor ?? '#ffffff',
+    panelColor: spec.panelColor ?? PANEL_DARK,
+    accentColor: spec.accentColor ?? '#f59e0b',
+    align: spec.align,
+  };
+}
+
 // ── Bildausschnitt je Layout (2026-11-17) ────────────────────────────────────
 // BEFUND: Bis heute wurde das Foto für ALLE fünf Pins identisch zugeschnitten
 // (`position: 'centre'`). Fünf Pins aus einem Foto sahen dadurch aus wie ein
@@ -741,6 +770,13 @@ export interface PinRenderInput {
   subtitle?: string | null;
   /** Markenprofil — null/undefined ⇒ neutrale Farben. */
   brand?: PinBrand | null;
+  /**
+   * Obergrenze der Textfläche (2026-11-30, §4 Kampagne). Gesetzt ⇒ der Render
+   * bricht ab, wenn die gezeichnete Fläche mehr als `maxShare` (Anteil 0…1) der
+   * Pin-Fläche deckt oder das erkannte Produkt verdeckt. Nicht gesetzt ⇒
+   * unverändert (Einzelbild-Ablauf bleibt wie am 30.11. freigegeben).
+   */
+  panelLimit?: { maxShare: number; forbidProductCover?: boolean } | null;
 }
 
 export class PinRenderError extends Error {
@@ -753,6 +789,8 @@ export class PinRenderError extends Error {
     | 'text_truncated'
     | 'contrast_too_low'
     | 'crop_rejected'
+    | 'panel_too_large'
+    | 'product_covered'
     | 'wrong_dimensions'
     | 'render_failed';
   constructor(code: PinRenderError['code'], message: string) {
@@ -1826,6 +1864,37 @@ export async function renderPinPng(input: PinRenderInput): Promise<PinRenderResu
   // 5b) Gezeichnete Fläche messen (2026-11-24) — Beleg für „der Kasten ist
   //     kleiner geworden", unabhängig von der Textbox.
   const scrim = await measureScrimArea(sharp, scrimPng);
+
+  // 5c) Grenze der Textfläche (2026-11-30, §4): nur wenn der Aufrufer sie
+  //     setzt. Die Kampagne tut das — dort gilt fail-closed: lieber kein Bild
+  //     als ein Pin, dessen Fläche das Produkt überdeckt oder mehr als ein
+  //     Viertel des Pins einnimmt.
+  if (input.panelLimit) {
+    const rawShare = Number(input.panelLimit.maxShare);
+    const maxShare = Number.isFinite(rawShare) && rawShare > 0 ? Math.min(1, rawShare) : DESIGN_PANEL_MAX_SHARE;
+    if (scrim.share > maxShare * 100 + 1e-9) {
+      throw new PinRenderError(
+        'panel_too_large',
+        `Die Textfläche deckt ${scrim.share.toFixed(2)} % des Pins (erlaubt sind höchstens ${(maxShare * 100).toFixed(0)} %). ` +
+          `Kein Bild (fail-closed) — bitte Überschrift oder Unterzeile kürzen.`,
+      );
+    }
+    const productBox = productCropReport?.productBox ?? null;
+    if (input.panelLimit.forbidProductCover && productBox) {
+      const left = Math.max(panel.x, productBox.left);
+      const right = Math.min(panel.x + panel.width, productBox.right + 1);
+      const top = Math.max(panel.y, productBox.top);
+      const bottom = Math.min(panel.y + panel.height, productBox.bottom + 1);
+      const covered = Math.max(0, right - left) * Math.max(0, bottom - top);
+      if (covered > 0) {
+        throw new PinRenderError(
+          'product_covered',
+          `Die Textfläche liegt über dem Produkt (${covered} px²). Kein Bild (fail-closed) — bitte ein anderes Design wählen.`,
+        );
+      }
+    }
+  }
+
   const contrast = chosen.contrast;
   const textLayerUsed = chosen.layer;
   const contrastAdjusted = textColor.toLowerCase() !== requestedTextColor.toLowerCase();

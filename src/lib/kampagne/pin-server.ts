@@ -13,6 +13,7 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import {
+  DESIGN_PANEL_MAX_SHARE,
   PIN_HEIGHT,
   PIN_WIDTH,
   PinRenderError,
@@ -154,6 +155,13 @@ export interface RenderPinsInput {
   brand?: PinBrandInput | null;
   /** 1 … 5 Entwürfe; jeder wird einzeln gerendert. */
   pins: PinDraft[];
+  /**
+   * 2026-11-30 (§4): Kampagnen-Grenze für die Textfläche. Gesetzt ⇒ jeder Pin
+   * bricht fail-closed ab, wenn seine Fläche mehr als ein Viertel des Pins
+   * deckt oder das erkannte Produkt überlagert. Der Einzelbild-Ablauf setzt
+   * das Feld nicht und bleibt unverändert.
+   */
+  panelLimit?: boolean | null;
 }
 
 export interface RenderPinsResult {
@@ -370,6 +378,10 @@ export const renderPinsServer = createServerFn({ method: 'POST' })
           logo: logoBytes,
           title: draft.headline,
           subtitle: draft.subline || null,
+          // 2026-11-30 (§4): In der Kampagne gilt die Flächen-/Motivgrenze.
+          panelLimit: data.panelLimit
+            ? { maxShare: DESIGN_PANEL_MAX_SHARE, forbidProductCover: true }
+            : null,
         });
       } catch (err) {
         const code = err instanceof PinRenderError ? err.code : 'render_failed';

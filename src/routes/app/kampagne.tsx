@@ -53,7 +53,7 @@ import {
   zipFileName,
 } from '~/lib/kampagne/pin-export';
 import {
-  PIN_LAYOUT_IDS,
+  PIN_DESIGN_IDS,
   PIN_DESIGN_NAMES,
   PIN_CROP_MAX_ZOOM,
   layoutCrop,
@@ -272,7 +272,9 @@ function KampagneContent() {
         for (let attempt = 0; attempt < 2 && !res; attempt++) {
           try {
             res = await renderPinsServer({
-              data: { photoDataUrl: photoUrl, brand, pins: [pin] },
+              // 2026-11-30 (§4): In der Kampagne gilt die Grenze der Textfläche
+              // (≤ 25 % des Pins, Produkt unverdeckt) — fail-closed im Renderer.
+              data: { photoDataUrl: photoUrl, brand, pins: [pin], panelLimit: true },
             });
           } catch (err) {
             lastError = err;
@@ -1220,7 +1222,10 @@ function KampagneContent() {
                           }
                           className={FIELD_CLASS}
                         >
-                          {PIN_LAYOUT_IDS.map((id) => (
+                          {/* 2026-11-30 (§4): Die Kampagne bietet dieselben fünf
+                              Designs wie das Einzelbild — die alten Layouts bleiben
+                              im Renderer, sind hier aber nicht mehr wählbar. */}
+                          {PIN_DESIGN_IDS.map((id) => (
                             <option key={id} value={id}>
                               {layoutLabel(id)}
                             </option>
