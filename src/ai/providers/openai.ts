@@ -102,17 +102,14 @@ Maximal 140 Zeichen. Beginnt mit dem Hauptkeyword. Danach folgen mit | getrennte
 2–3 knackige Sätze, die auf der Suchergebnisseite direkt sichtbar sind. Starte mit dem EINEN größten Vorteil, den nur dieses Produkt bietet. Formel: Satz 1 = emotionaler Nutzen, Satz 2 = besonderes Merkmal, Satz 3 (optional) = Einsatzbereich. Das Hauptkeyword MUSS natürlich enthalten sein. Diese Sätze entscheiden, ob geklickt wird — jedes Wort zählt.
 
 3. Vollständige Etsy-Beschreibung
-Baue die Beschreibung in diesen Abschnitten auf — mit kurzen, einladenden Zwischenüberschriften, die Neugier wecken:
+Kompakt, professionell, verkaufsorientiert: Zielgröße 600–900 Zeichen, NIEMALS über 900 Zeichen. Aufbau: eine Einleitung aus genau EINEM Satz, danach höchstens vier kurze Abschnitte mit je 1–2 Sätzen. Zwischenüberschriften knapp und produktspezifisch (z. B. „Material und Verarbeitung", „So nutzt du es", „Als Geschenk", „Bereit für dich") — keine Emoji-Deko, keine Standard-Rubriken.
 
-a) ✨ Das Besondere daran – Starte mit einem sensorischen Einstieg: Wie fühlt sich das Material an? Was macht das Produkt anders als alle anderen? 2–3 Sätze, die das Produkt in den Händen der Leserin zum Leben erwecken. KEIN „Dieses Produkt ist…" — sondern „Manchmal hält man etwas in den Händen und spürt sofort…".
-
-b) 📋 Auf einen Blick – Produktdetails AUSSCHLIESSLICH aus den Nutzerangaben (Produktidee, Produktdetails, Strategie-Brief, Markenprofil): Maße, Materialien, Farben, Gewicht, Varianten, Personalisierungsoptionen, Herstellung (handgemacht/Manufaktur), Technik und Herkunft nur nennen, wenn sie dort belegt sind. Fehlt eine Angabe, schreibe „Auf Anfrage" oder lass sie weg — KEINE Maß-, Mengen-, Gewichts-, Material- oder Füllmengen-Angabe ohne Nutzerbeleg (kein „300 ml", kein „spülmaschinenfest", kein „einseitiges Motiv"). Im Fließtext, nicht als stumpfe Liste.
-
-c) 🎯 Perfekt für dich, wenn… – Beschreibe 2–3 konkrete Persona-Szenarien, keine demografischen Daten. Nicht „Frauen 30–45", sondern „Du liebst es, wenn dein Zuhause nach einem langen Tag eine Umarmung ist — warm, einladend, mit Charakter. Genau dafür ist dieses Produkt gemacht." (KEINE fremde Beispiel-Produktkategorie — Produkt und Anlass kommen ausschließlich aus den Nutzerangaben.)
-
-d) 🎁 Die besondere Geschenkidee – Warum dieses Produkt ein Geschenk ist, das in Erinnerung bleibt (nicht nur eines, das man aus Verlegenheit kauft). Konkrete Anlässe MIT Begründung, warum das Produkt dafür passt — Anlässe und Begründung ausschließlich aus den Nutzerangaben (kein fremdes Beispielprodukt, keine erfundene Marktaussage).
-
-e) 💛 Jetzt gehört es dir – 2 Sätze freundlicher, direkter CTA. Erzeuge Vorfreude auf das PRODUKT SELBST — niemals auf Lieferzeit, Versand, Rückgabe oder Verpackung. KEINE Lieferzeit- und keine Dauer-Aussage, keine Versandkosten-Zusage, keine Rückgabe-/Umtauschregel und keine Verpackungs-/Personalisierungszusage (keine „persönliche Verpackung", keine Geschenkverpackung): solche Angaben NUR übernehmen, wenn der Nutzer sie in seinen Produktdetails genannt hat — sonst ohne Zeit-, Kosten-, Zusatz- und Verpackungs-Aussage formulieren.
+Inhalt (jeder Satz muss tragen):
+- Nutzen und Details ausschließlich aus den Nutzerangaben (Produktidee, Produktdetails, Strategie-Brief, Markenprofil): Maße, Materialien, Farben, Varianten, Personalisierung, Herstellung, Herkunft nur nennen, wenn dort belegt. Fehlt eine Angabe, lass sie weg — KEINE Maß-, Mengen-, Gewichts-, Material- oder Füllmengen-Angabe ohne Nutzerbeleg (kein „300 ml", kein „spülmaschinenfest", kein „einseitiges Motiv"), kein erfundener Lieferumfang.
+- Anlass und Geschenkidee in EINEM Abschnitt; Anlässe nur aus den Nutzerangaben, mit einem Satz Begründung, warum das Produkt dazu passt.
+- Letzter Abschnitt: ein Satz, der direkt zum Kauf des PRODUKTS einlädt — ohne Lieferzeit-, Versand-, Rückgabe- oder Verpackungsaussage.
+- KEINE Wiederholungen: keine Aussage, kein Satzteil und kein Keyword doppelt aus Einleitung, Abschnitten oder Kurzbeschreibung. KEINE Floskeln und kein Storytelling-Einstieg („Dieses Produkt ist…", „Manchmal hält man etwas in den Händen…", „Perfekt für jeden Anlass", „Entdecke die Welt von…"). Keine Superlative, keine erfundenen Zahlen.
+- Fließtext mit kurzen Zwischenüberschriften, keine Stichpunktliste.
 
 4. 13 Etsy-Tags
 Genau 13 kommagetrennte Tags, jeder maximal 20 Zeichen. Sortiert nach realistischen Suchvolumen (höchste zuerst). Genau null Wiederholungen. Keine Sonderzeichen außer Bindestrich. Formuliert wie das, was Käufer TATSÄCHLICH in die Etsy-Suche eingeben. Mindestens 3 Tags, die spezifische Longtail-Anfragen abdecken, und mindestens 2 saisonale Tags, wenn passend.
