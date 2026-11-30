@@ -2566,6 +2566,9 @@ export const de = {
   kampagne_pins_regenerate: 'Entwürfe neu erzeugen',
   kampagne_pins_generating: 'Entwürfe werden erzeugt …',
   kampagne_pins_empty: 'Noch keine Entwürfe. Klick auf „Fünf Pin-Entwürfe erzeugen".',
+  kampagne_gallery_hint:
+    'Tippe auf einen Entwurf — seine Bearbeitungsfelder erscheinen darunter.',
+  kampagne_gallery_close: 'Zurück zur Übersicht',
   kampagne_pin_rendering: 'Wird gerendert …',
   kampagne_pin_no_preview: 'Noch keine Vorschau',
   kampagne_pin_render_failed:

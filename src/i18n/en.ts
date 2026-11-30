@@ -2543,6 +2543,9 @@ export const en: EnShape = {
   kampagne_pins_regenerate: 'Recreate drafts',
   kampagne_pins_generating: 'Creating drafts …',
   kampagne_pins_empty: 'No drafts yet. Click “Create five pin drafts”.',
+  kampagne_gallery_hint:
+    'Tap a draft — its editing fields appear below.',
+  kampagne_gallery_close: 'Back to overview',
   kampagne_pin_rendering: 'Rendering …',
   kampagne_pin_no_preview: 'No preview yet',
   kampagne_pin_render_failed:

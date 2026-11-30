@@ -145,6 +145,13 @@ function KampagneContent() {
   const pinsRef = useRef<PinDraft[]>([]);
   const [renders, setRenders] = useState<Record<string, string>>({});
   const [renderingIds, setRenderingIds] = useState<string[]>([]);
+  /**
+   * §5 (Owner 2026-11-30): Zuerst die Galerie, dann die Bearbeitung.
+   * `null` = Galerie ohne Felder; gesetzt = genau dieser Entwurf ist aufgeklappt.
+   * Bewusst NICHT in `applyPins` zurückgesetzt — das feuert bei jedem Tastendruck
+   * im Feld und würde die Bearbeitung sofort wieder zumachen.
+   */
+  const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
   const [pinError, setPinError] = useState<string | null>(null);
   const [brandName, setBrandName] = useState('');
   const [brandColors, setBrandColors] = useState('');
@@ -322,6 +329,7 @@ function KampagneContent() {
     });
     applyPins(next);
     setRenders({});
+    setSelectedPinId(null);
     const brand = brandInput;
     const photoUrl = await ensureRenderPhoto(src);
     for (const pin of next) {
@@ -659,6 +667,7 @@ function KampagneContent() {
       applyPins(record.pins);
       setRenders({});
       setPinError(null);
+      setSelectedPinId(null);
       if (record.pins.length > 0 && record.photoDataUrl) {
         const brand: PinBrandInput = {
           applied: record.brandApplied === true,
@@ -689,6 +698,7 @@ function KampagneContent() {
     applyPins([]);
     applyEtsy(null);
     setRenders({});
+    setSelectedPinId(null);
     setPinError(null);
     setCopied(null);
     setCopyFailed(false);
@@ -1156,8 +1166,51 @@ function KampagneContent() {
           {pins.length === 0 ? (
             <p className="text-sm text-gray-500">{t.kampagne_pins_empty}</p>
           ) : (
-            <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {pins.map((pin) => {
+            <>
+              {/* §5 (Owner 2026-11-30): zuerst nur die Galerie — Raster aus
+                  Vorschaubild und Überschrift, zwei Spalten bei 412 px (kein
+                  waagerechtes Scrollen). Kein Bearbeitungsfeld vor der Auswahl. */}
+              <p className="mb-3 text-xs text-gray-600">{t.kampagne_gallery_hint}</p>
+              <ul className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {pins.map((pin) => {
+                  const isRendering = renderingIds.includes(pin.id);
+                  const isSelected = selectedPinId === pin.id;
+                  return (
+                    <li key={pin.id}>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedPinId(isSelected ? null : pin.id)}
+                        aria-pressed={isSelected}
+                        className={`block w-full rounded-xl border p-2 text-left transition ${
+                          isSelected
+                            ? 'border-blue-600 bg-blue-50 ring-2 ring-blue-500'
+                            : 'border-gray-200 bg-white hover:border-gray-300'
+                        }`}
+                      >
+                        <span className="mb-2 block overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
+                          {renders[pin.id] ? (
+                            <img src={renders[pin.id]} alt={pin.headline} className="block w-full" />
+                          ) : (
+                            <span className="flex aspect-[2/3] items-center justify-center px-1 text-center text-[11px] text-gray-500">
+                              {isRendering ? t.kampagne_pin_rendering : t.kampagne_pin_no_preview}
+                            </span>
+                          )}
+                        </span>
+                        <span className="line-clamp-2 block text-xs font-semibold leading-snug text-gray-900">
+                          {pin.headline || layoutLabel(pin.layout)}
+                        </span>
+                        <span className="mt-0.5 block text-[11px] text-gray-500">
+                          {layoutLabel(pin.layout)}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+
+              {/* Erst nach Auswahl eines Entwurfs: die vorhandenen Felder. */}
+              <ul className="grid grid-cols-1 gap-4">
+                {pins.filter((pin) => pin.id === selectedPinId).map((pin) => {
                 const isRendering = renderingIds.includes(pin.id);
                 const position = pin.offsetY < -0.05 ? 'top' : pin.offsetY > 0.05 ? 'bottom' : 'middle';
                 // Ausschnitt: eigener Wert, sonst der des Layouts (dann sind die
@@ -1171,6 +1224,15 @@ function KampagneContent() {
                         {isRendering ? t.kampagne_pin_rendering : '1000 × 1500 px'}
                       </span>
                     </div>
+
+                    {/* Zurück zur Übersicht — die Felder schließen sich wieder. */}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPinId(null)}
+                      className="mb-2 text-xs text-blue-600 underline"
+                    >
+                      {t.kampagne_gallery_close}
+                    </button>
 
                     <div className="mb-3 overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
                       {renders[pin.id] ? (
@@ -1339,8 +1401,9 @@ function KampagneContent() {
                     </label>
                   </li>
                 );
-              })}
-            </ul>
+                })}
+              </ul>
+            </>
           )}
         </section>
       ) : null}
