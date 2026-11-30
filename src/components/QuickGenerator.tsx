@@ -49,6 +49,15 @@ const DEFAULT_TONE_KEY = 'growimo_default_tone';
 // setzen. Pinterest und TikTok sind nicht betroffen.
 const ETSY_STRATEGIE_BLOECKE_ANZEIGEN = false;
 
+// ── §2 Pinterest-Vereinfachung (Owner-Auftrag 2026-11-30) ────────────────────
+// Im Pinterest-Ablauf zeigt die Hauptansicht nach dem Lauf nur die SEO-Texte
+// (Titel, Beschreibung, Keywords) und danach EINE Wahl: einzelnes Pin-Bild
+// (bestehender Weg PinImageFromText) oder Kampagne (bestehende Seite
+// /app/kampagne). Score-Karte, A/B-Varianten und Verbesserungsschleife sind
+// hier nur AUSGEBLENDET — der Code bleibt vollständig erhalten. Zum
+// Zurückholen: diese eine Konstante auf false setzen.
+const PINTEREST_VEREINFACHT = true;
+
 /**
  * Erkennt einen Netzwerk-Abbruch (Browser-TypeError, z. B. „Failed to fetch").
  * Solche Fehler heissen je Browser anders (Chrome/Safari/Firefox/Edge) — deshalb
@@ -250,6 +259,8 @@ function QuickGeneratorContent({
   // Entwurf verdrängt hat, merken wir uns den Entwurf → sichtbarer Hinweis +
   // „Entwurf wiederherstellen".
   const [draftOverridden, setDraftOverridden] = useState<string | null>(null);
+  // §2: gewählter Weg für das Pin-Bild (null = noch keine Wahl getroffen).
+  const [pinBildWeg, setPinBildWeg] = useState<'einzeln' | null>(null);
   const loadingIndexRef = useRef(0);
   // F2.1: Strategie-Kontext (F6-Brief) für die bereichsgenaue Auto-Verbesserung.
   const strategyContext = useMemo(() => {
@@ -744,6 +755,8 @@ function QuickGeneratorContent({
   // — Body, Serverlogik und Einheitenbuchung bleiben unverändert. Pinterest und
   // TikTok laufen weiter über die allgemeine Sektionsansicht.
   const istEtsy = contentType === 'etsy_listing';
+  // §2 (Owner-Auftrag 2026-11-30): Pinterest zeigt Texte, dann die Wahl.
+  const istPinterest = contentType === 'pinterest_pin';
 
   return (
     <div className="mx-auto max-w-3xl animate-fadeIn">
@@ -935,7 +948,7 @@ function QuickGeneratorContent({
               )}
               {/* F7 A/B-Varianten — 3 gescorte Alternativen, die beste übernehmen */}
               {/* Teil A (A8): nur wo Varianten ein Ergebnis liefern (nicht Etsy/TikTok). */}
-              {showAbVariantsFor(result.contentType) && (
+              {!istPinterest && showAbVariantsFor(result.contentType) && (
                 <VariantPicker
                   content={result}
                   productIdea={productIdea}
@@ -946,7 +959,9 @@ function QuickGeneratorContent({
               {/* Pin-Bild aus dem fertigen Pin-Text (2026-11-17): EIN KI-Bild als
                   Hintergrund (keine Neueingabe), Text + Layout aus dem
                   deterministischen Renderer, PNG-Download. */}
-              {result.contentType === 'pinterest_pin' && (
+              {/* §2: Das Pin-Bild steht nicht mehr in der Aktionszeile — es ist
+                  die Wahl unter den SEO-Texten. */}
+              {result.contentType === 'pinterest_pin' && !PINTEREST_VEREINFACHT && (
                 <PinImageFromText
                   title={result.title}
                   description={result.body}
@@ -982,7 +997,7 @@ function QuickGeneratorContent({
 
           {/* F1 Qualitäts-Score + F2 Verbesserungsschleife — decision layer.
               Etsy (2026-11-26): das SEO-Bewertungspanel ist ausgeblendet. */}
-          {!istEtsy && (
+          {!istEtsy && !istPinterest && (
             <ScoreCard
               score={result.score}
               defaultExpanded
@@ -1016,6 +1031,51 @@ function QuickGeneratorContent({
               <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-gray-700">
                 {result.body}
               </pre>
+            </div>
+          )}
+
+          {/* §2 (Owner-Auftrag 2026-11-30): Nach den SEO-Texten genau EINE
+              Entscheidung — beide Wege bestehen schon, nichts Neues. */}
+          {istPinterest && PINTEREST_VEREINFACHT && (
+            <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+              <h3 className="text-sm font-bold text-gray-900">{t.pinwahl_titel}</h3>
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <button
+                  type="button"
+                  data-testid="pin-wahl-einzeln"
+                  onClick={() => setPinBildWeg((weg) => (weg === 'einzeln' ? null : 'einzeln'))}
+                  aria-pressed={pinBildWeg === 'einzeln'}
+                  className={`rounded-xl border p-4 text-left transition ${
+                    pinBildWeg === 'einzeln'
+                      ? 'border-purple-600 bg-purple-50 ring-2 ring-purple-500'
+                      : 'border-gray-200 bg-white hover:border-gray-300'
+                  }`}
+                >
+                  <span className="block text-sm font-semibold text-gray-900">
+                    🖼️ {t.pinwahl_einzeln}
+                  </span>
+                  <span className="mt-1 block text-xs text-gray-600">{t.pinwahl_einzeln_hint}</span>
+                </button>
+                <Link
+                  to="/app/kampagne"
+                  data-testid="pin-wahl-kampagne"
+                  className="rounded-xl border border-gray-200 bg-white p-4 text-left transition hover:border-gray-300"
+                >
+                  <span className="block text-sm font-semibold text-gray-900">
+                    🎨 {t.pinwahl_kampagne}
+                  </span>
+                  <span className="mt-1 block text-xs text-gray-600">{t.pinwahl_kampagne_hint}</span>
+                </Link>
+              </div>
+              {pinBildWeg === 'einzeln' && (
+                <div className="mt-4">
+                  <PinImageFromText
+                    title={result.title}
+                    description={result.body}
+                    productIdea={productIdea}
+                  />
+                </div>
+              )}
             </div>
           )}
         </div>

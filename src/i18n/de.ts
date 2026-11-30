@@ -2631,6 +2631,20 @@ export const de = {
   // Speicher, wird das gesagt — statt still ein leeres Feld zu zeigen.
   pinimg_restore_missing:
     'Das gespeicherte Bild ist nicht mehr abrufbar. Es wurde nichts verändert und keine Einheit verbraucht — bitte einmal neu erstellen, danach ist es wieder bearbeitbar.',
+  // §2 Pinterest-Vereinfachung (Owner-Auftrag 2026-11-30): Beim fertigen Pin
+  // stehen nur Bild, Herunterladen und „Design bearbeiten" — die Design-Optionen
+  // erscheinen erst nach diesem Klick.
+  pinimg_edit_design: 'Design bearbeiten',
+  pinimg_edit_close: 'Design schließen',
+  pinimg_finished_hint:
+    'Dein Pin ist fertig. Herunterladen oder Design bearbeiten — beides kostet keine weitere Einheit.',
+  // §2: nach den SEO-Texten genau EINE Wahl — Einzelbild (bestehender Weg über
+  // PinImageFromText) oder Kampagne (bestehende Seite /app/kampagne).
+  pinwahl_titel: 'Wie soll dein Pin-Bild entstehen?',
+  pinwahl_einzeln: 'Einzelnes Pin-Bild',
+  pinwahl_einzeln_hint: 'Ein Bild aus diesem Pin-Text — sofort fertig zum Herunterladen.',
+  pinwahl_kampagne: 'Kampagne',
+  pinwahl_kampagne_hint: 'Fünf Pin-Designs aus einem Foto — der bestehende Kampagnen-Weg.',
   pincheck_checking: 'Text wird geprüft …',
   pincheck_blocked:
     'Der Text passt nicht auf dieses Layout — es wird kein Bild erzeugt und keine Einheit verbraucht.',

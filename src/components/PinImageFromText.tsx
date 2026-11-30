@@ -187,6 +187,12 @@ export function PinImageFromText({ title, description, productIdea }: PinImageFr
   const [error, setError] = useState<string | null>(null);
   const [fit, setFit] = useState<FitState>({ status: 'checking' });
   const [suggestionHidden, setSuggestionHidden] = useState(false);
+  /**
+   * §2 (Owner-Auftrag 2026-11-30): Beim FERTIGEN Pin stehen in der Hauptansicht
+   * nur Bild, „Herunterladen" und „Design bearbeiten". Layout, Schrift, Farben
+   * und der Text auf dem Pin erscheinen erst nach diesem Klick.
+   */
+  const [designOffen, setDesignOffen] = useState(false);
   const headlineRef = useRef<HTMLInputElement | null>(null);
   /**
    * 2026-11-23: Der Zustand überlebt das Neuladen. Gespeichert wird die
@@ -545,49 +551,15 @@ export function PinImageFromText({ title, description, productIdea }: PinImageFr
   }, []);
 
   const dirty = (png !== null || photo !== null) && draft.headline !== renderedHeadline;
+  // §2: „fertig" heißt: es gibt ein gerendertes Pin-Bild (png). Vorher ist der
+  // Pin noch nicht fertig und die Design-Optionen bleiben beim Erstellen sichtbar.
+  const pinFertig = png !== null;
   const blocked = fit.status === 'blocked';
   const checking = busy === 'check' || fit.status === 'checking';
 
-  return (
-    <div className="flex w-full flex-col gap-3">
-      <div className="flex w-full flex-wrap items-center gap-3">
-        <button
-          type="button"
-          data-testid="pin-image-create"
-          onClick={() => void create()}
-          disabled={busy !== null || checking || blocked || costState.blocked}
-          className="inline-flex items-center gap-2 rounded-xl border border-purple-300 bg-white px-5 py-2.5 text-sm font-semibold text-purple-700 shadow-sm transition-all hover:bg-purple-50 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          🖼️ {busy === 'image' ? t.pinimg_working : t.pinimg_create}
-        </button>
-        {busy === null && (
-          photo || png ? (
-            <CostHintView state={costState} freeKind="reuse" testId="pin-image-cost-hint" />
-          ) : (
-            <CostHintView state={costState} units={1} testId="pin-image-cost-hint" />
-          )
-        )}
-      </div>
-
-      {/* Fortschritt (2026-11-30): benannte Phasen, mitlaufende Uhr, ehrliche
-          Erwartung — sichtbar, solange das Bild entsteht oder der Pin
-          zusammengesetzt wird. */}
-      {fortschritt && (busy === 'image' || busy === 'render') && (
-        <BildFortschritt
-          startZeit={fortschritt.start}
-          aktivIndex={
-            fortschritt.phase === 'zusammensetzen' ? 3 : fortschritt.phase === 'feinschliff' ? 2 : 1
-          }
-          schritte={[
-            t.bild_fortschritt_phase_auftrag,
-            t.bild_fortschritt_phase_modell,
-            t.bild_fortschritt_phase_feinschliff,
-            t.bild_fortschritt_phase_zusammensetzen,
-          ]}
-          testId="pin-image-fortschritt"
-        />
-      )}
-
+  /** §2: die Design-Optionen des Pins — nur sichtbar, wenn sie gebraucht werden. */
+  const designControls = (
+    <>
       {/* Vorabprüfung: Grund und Kürzungsvorschlag — VOR dem KI-Aufruf sichtbar. */}
       {checking && (
         <p data-testid="pin-text-checking" className="text-xs text-gray-500">
@@ -635,7 +607,6 @@ export function PinImageFromText({ title, description, productIdea }: PinImageFr
         </div>
       )}
 
-      {/* Text + Layout: immer bedienbar — „selbst bearbeiten" geht auch ohne Bild. */}
       <div className="flex w-full flex-wrap items-end gap-3">
         <label className="min-w-[240px] flex-1">
           <span className="mb-1 block text-xs font-semibold text-gray-700">
@@ -781,6 +752,56 @@ export function PinImageFromText({ title, description, productIdea }: PinImageFr
         </div>
       </div>
 
+    </>
+  );
+
+  return (
+    <div className="flex w-full flex-col gap-3">
+      {/* §2: Beim fertigen Pin bleibt nur Bild + Herunterladen + Bearbeiten. */}
+      {!pinFertig && (
+      <div className="flex w-full flex-wrap items-center gap-3">
+        <button
+          type="button"
+          data-testid="pin-image-create"
+          onClick={() => void create()}
+          disabled={busy !== null || checking || blocked || costState.blocked}
+          className="inline-flex items-center gap-2 rounded-xl border border-purple-300 bg-white px-5 py-2.5 text-sm font-semibold text-purple-700 shadow-sm transition-all hover:bg-purple-50 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          🖼️ {busy === 'image' ? t.pinimg_working : t.pinimg_create}
+        </button>
+        {busy === null && (
+          photo || png ? (
+            <CostHintView state={costState} freeKind="reuse" testId="pin-image-cost-hint" />
+          ) : (
+            <CostHintView state={costState} units={1} testId="pin-image-cost-hint" />
+          )
+        )}
+      </div>
+      )}
+
+      {/* Fortschritt (2026-11-30): benannte Phasen, mitlaufende Uhr, ehrliche
+          Erwartung — sichtbar, solange das Bild entsteht oder der Pin
+          zusammengesetzt wird. */}
+      {fortschritt && (busy === 'image' || busy === 'render') && (
+        <BildFortschritt
+          startZeit={fortschritt.start}
+          aktivIndex={
+            fortschritt.phase === 'zusammensetzen' ? 3 : fortschritt.phase === 'feinschliff' ? 2 : 1
+          }
+          schritte={[
+            t.bild_fortschritt_phase_auftrag,
+            t.bild_fortschritt_phase_modell,
+            t.bild_fortschritt_phase_feinschliff,
+            t.bild_fortschritt_phase_zusammensetzen,
+          ]}
+          testId="pin-image-fortschritt"
+        />
+      )}
+
+      {/* §2 (Owner-Auftrag 2026-11-30): Die Design-Optionen (Layout, Schrift,
+          Farben, Text) stehen beim fertigen Pin erst nach „Design bearbeiten". */}
+      {!pinFertig && designControls}
+
       {(partial || png || photo) && (
         <div className="w-full rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
           <div className="flex flex-wrap items-start gap-4">
@@ -829,7 +850,22 @@ export function PinImageFromText({ title, description, productIdea }: PinImageFr
                     {t.kampagne_export_png}
                   </a>
                 )}
+                {png && (
+                  <button
+                    type="button"
+                    data-testid="pin-image-edit"
+                    onClick={() => setDesignOffen((open) => !open)}
+                    aria-expanded={designOffen}
+                    className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2 text-xs font-semibold text-gray-700 shadow-sm hover:bg-gray-50"
+                  >
+                    {designOffen ? t.pinimg_edit_close : t.pinimg_edit_design}
+                  </button>
+                )}
               </div>
+
+              {png && !designOffen && (
+                <p className="text-[11px] text-gray-500">{t.pinimg_finished_hint}</p>
+              )}
 
               {error && (
                 <p
@@ -843,6 +879,9 @@ export function PinImageFromText({ title, description, productIdea }: PinImageFr
           </div>
         </div>
       )}
+
+      {/* §2: erst nach „Design bearbeiten" — unter dem fertigen Pin. */}
+      {pinFertig && designOffen && designControls}
 
       {error && !partial && !png && !photo && (
         <p

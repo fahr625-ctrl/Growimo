@@ -2603,6 +2603,19 @@ export const en: EnShape = {
     'The render request was too large: the image was sent as a data URL and exceeds the 4.5 MB limit. Nothing was changed and no unit was used \u2014 please create the image again, it then runs via the image reference.',
   pinimg_restore_missing:
     'The saved image can no longer be loaded. Nothing was changed and no credit was used — please create it once more, then it is editable again.',
+  // §2 Pinterest simplification (owner brief 2026-11-30): a finished pin shows
+  // only the image, Download and "Edit design" — design options appear after that click.
+  pinimg_edit_design: 'Edit design',
+  pinimg_edit_close: 'Close design',
+  pinimg_finished_hint:
+    'Your pin is ready. Download or edit the design — neither costs another unit.',
+  // §2: after the SEO texts exactly ONE choice — single pin image (existing path
+  // via PinImageFromText) or campaign (existing page /app/kampagne).
+  pinwahl_titel: 'How should your pin image be made?',
+  pinwahl_einzeln: 'Single pin image',
+  pinwahl_einzeln_hint: 'One image from this pin text — ready to download right away.',
+  pinwahl_kampagne: 'Campaign',
+  pinwahl_kampagne_hint: 'Five pin designs from one photo — the existing campaign path.',
   pincheck_checking: 'Checking the text …',
   pincheck_blocked:
     'The text does not fit this layout — no image is created and no unit is used.',
