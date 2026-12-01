@@ -2,8 +2,8 @@
 // Modul 2 (2026-12-01) — /app/paket: ein Feld, ein Foto, ein Knopf
 // ─────────────────────────────────────────────────────────────────────────────
 // Stufe A: ein Feld (Produkt-Idee), optional ein Foto, ein Knopf
-//          „Komplettes Paket erstellen" — 2 Einheiten und die erwartete Dauer
-//          stehen VOR dem Klick.
+//          „Komplettes Paket erstellen" — 3 Einheiten ohne Foto, 2 mit, und die
+//          erwartete Dauer stehen VOR dem Klick (dieselbe Quelle wie die Buchung).
 // Stufe B: die Grenzen (140/900/13×20/100/500) setzt der Server durch; was
 //          korrigiert wurde, steht als Hinweis über dem Ergebnis.
 // Stufe C: Etsy-Block → 3 Pins als Galerie (zwei Spalten) → Mockup → Exporte;
@@ -21,7 +21,7 @@ import { ProtectedRoute } from '~/components/ProtectedRoute';
 import { BildFortschritt } from '~/components/BildFortschritt';
 import { useTranslation } from '~/i18n';
 import { formatDateTime } from '~/lib/date';
-import { PAKET_EINHEITEN, PAKET_LIMITS, PAKET_PIN_GROESSE, tagIstGueltig } from '~/lib/kampagne/paket';
+import { PAKET_LIMITS, PAKET_PIN_GROESSE, paketEinheiten, tagIstGueltig } from '~/lib/kampagne/paket';
 import { runPaketServer, type PaketErgebnis } from '~/lib/kampagne/paket-server';
 import { loadPaketServer } from '~/lib/kampagne/paket-speicher';
 import { downscalePhoto } from '~/lib/kampagne/pin-client';
@@ -161,6 +161,10 @@ function PaketInhalt() {
     }
   }, [foto, idee, laeuft, t.paket_fehler_allgemein, uebernehmen]);
 
+  // Der Preis VOR dem Klick kommt aus derselben Funktion wie die Buchung im
+  // Server (`paketEinheiten`) — 3 Einheiten ohne Foto, 2 mit.
+  const kosten = paketEinheiten(Boolean(foto));
+
   const downloadPin = (index: number, dataUrl: string) => {
     downloadBytes(dataUrlToBytes(dataUrl), pinFileName(index - 1, `paket-${index}`), 'image/png');
   };
@@ -222,7 +226,14 @@ function PaketInhalt() {
 
         {/* Kostenpflichtiges ist VOR dem Klick sichtbar: Einheiten und Dauer. */}
         <p data-testid="paket-kosten" className="mt-3 text-sm font-semibold text-gray-900">
-          {t.paket_kosten.replace('%d', String(PAKET_EINHEITEN))}
+          {t.paket_kosten.replace('%d', String(kosten))}
+        </p>
+        {/* Warum die Zahl sich mit dem Foto ändert — ehrlich benannt. */}
+        <p data-testid="paket-kosten-grund" className="text-xs text-gray-600">
+          {(foto ? t.paket_kosten_grund_mit_foto : t.paket_kosten_grund_ohne_foto).replace(
+            '%d',
+            String(kosten),
+          )}
         </p>
         {/* Ohne Foto kommt ein KI-Bildaufruf dazu — die Dauer steht ehrlich da. */}
         <p className="text-xs text-gray-600">{foto ? t.paket_dauer : t.paket_dauer_ohne_foto}</p>

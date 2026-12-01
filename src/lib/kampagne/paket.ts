@@ -26,8 +26,16 @@ import { PIN_HEIGHT, PIN_WIDTH, designDefaults, type PinLayoutId } from './pin-r
 /** Pin-Maße für die Anzeige im Browser (kein Servercode im Client-Graphen). */
 export const PAKET_PIN_GROESSE = { breite: PIN_WIDTH, hoehe: PIN_HEIGHT };
 
-/** Ein komplettes Paket kostet 2 Einheiten (Owner-Entscheidung 2026-12-01). */
-export const PAKET_EINHEITEN = 2;
+/**
+ * Preis eines kompletten Pakets in Einheiten — EINE Quelle für die Anzeige VOR
+ * dem Klick und für die Buchung (Owner-Entscheidung 01.12.): ohne Foto 3
+ * Einheiten (das KI-Produktbild wird zusätzlich erzeugt), mit Foto 2 Einheiten.
+ * Anzeige und Buchung rufen ausschließlich diese Funktion auf, damit die Zahl
+ * vor dem Klick und die abgebuchte Zahl nicht auseinanderlaufen können.
+ */
+export function paketEinheiten(hatFoto: boolean): number {
+  return hatFoto ? 2 : 3;
+}
 
 /** Erwartete Dauer für den Hinweis vor dem Klick (gemessen: 30–40 s). */
 export const PAKET_DAUER_TEXT = 'meist 30–60 Sekunden';

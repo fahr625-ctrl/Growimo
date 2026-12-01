@@ -4,11 +4,11 @@
 // Ein Klick, EIN Vorgang, EINE Sperre:
 //   1. Identität aus der Sitzung (fail-closed)
 //   2. Eingabe prüfen (Produkt-Idee oder Foto)
-//   3. Kontingent VORHER prüfen — 2 Einheiten, ohne zu buchen
+//   3. Kontingent VORHER prüfen — 3 Einheiten ohne Foto, 2 mit (ohne zu buchen)
 //   4. EIN Textaufruf (GPT-4o) → JSON
 //   5. Grenzen im Backend durchsetzen (`normalizePaket`, Stufe B)
 //   6. 3 Pins rendern (deterministisch, 0 €) + Mockup als Komposition (0 €)
-//   7. ERST NACH ERFOLG 2 Einheiten buchen
+//   7. ERST NACH ERFOLG genau diese Zahl buchen (`paketEinheiten`)
 // Fehlschlag in 4–6 ⇒ keine Buchung. Ein einzelner Pin, der am Renderer
 // scheitert, wird benannt und bricht die anderen nicht ab.
 //
@@ -19,12 +19,14 @@
 // KI-Bild wäre kein originalgetreues Mockup. Der Hinweis darauf bleibt sichtbar
 // (`mockupHinweis`), und `kiBild` sagt, woher das Pin-Bild kommt.
 // Mit Foto bleibt alles wie bisher: Komposition aus dem Foto, kein KI-Bild.
+// Der Preis hängt am Foto: 3 Einheiten ohne, 2 mit (Owner 01.12.) — dieselbe
+// Funktion `paketEinheiten` speist Anzeige und Buchung.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { createServerFn } from '@tanstack/react-start';
 import { CAMPAIGN_LIMITS, parseImageDataUrl } from './campaign';
 import { prepareCampaignPhoto } from './campaign-server';
-import { PAKET_DESIGNS, PAKET_EINHEITEN, PAKET_LIMITS, normalizePaket, paketToPinDrafts, type PaketHinweis, type PaketText } from './paket';
+import { PAKET_DESIGNS, PAKET_LIMITS, paketEinheiten, normalizePaket, paketToPinDrafts, type PaketHinweis, type PaketText } from './paket';
 import { generatePaketText, paketChatOpenAI, type PaketChat } from './paket-text';
 import { buildPinImagePrompt } from './pin-image-prompt';
 import { PIN_DESIGN_NAMES, renderPinPng, type PinBrand } from './pin-render';
@@ -246,7 +248,7 @@ export async function runPaket(
     brandProfile: BrandProfile | null;
     chat: PaketChat;
     /**
-     * Speichert das fertige Paket und bucht danach `PAKET_EINHEITEN`; gibt den
+     * Speichert das fertige Paket und bucht danach die Kosten (`paketEinheiten`); gibt den
      * neuen Stand zurück. Der Aufruf kommt ERST, wenn Text, Pins und Mockup
      * fertig sind — ein Abbruch ruft ihn nie auf (kein Schreiben, keine Buchung).
      */
@@ -255,7 +257,7 @@ export async function runPaket(
       verbleibend: number;
       limit: number;
     }>;
-    /** Prüft VORHER, ob 2 Einheiten verfügbar sind (ohne Buchung). */
+    /** Prüft VORHER, ob die Kosten (3 ohne Foto / 2 mit) verfügbar sind. */
     vorpruefen: () => Promise<void>;
     /** Stellt die eingebettete Schrift bereit (`pin-font.ts`, `node:fs`). */
     schriftenBereitstellen: () => Promise<void>;
@@ -311,7 +313,7 @@ export async function runPaket(
   // Der Renderer braucht ein Bild. Ohne Foto wird EIN Bild erzeugt (gpt-image-2,
   // `medium`, 2:3) und für alle drei Pins verwendet — ein Aufruf, nicht drei.
   // Scheitert der Bildaufruf, bricht der Lauf VOR Speichern und Buchung ab:
-  // für reine Texte wären 2 Einheiten nicht ehrlich.
+  // für reine Texte wären die Einheiten nicht ehrlich.
   let kiBild = false;
   let pinBildBytes = photoBytes;
   if (!pinBildBytes) {
@@ -424,12 +426,16 @@ export const runPaketServer = createServerFn({ method: 'POST' })
       console.warn('[paket] Brand Kit nicht lesbar:', (err as Error).message);
     }
 
+    // Eine Quelle für Anzeige und Buchung: die Kosten hängen nur am Foto.
+    const hatFoto = Boolean(data.photoDataUrl);
+    const kosten = paketEinheiten(hatFoto);
+
     const info = await guard.getUsageInfo(clerkId);
     const istOwner = guard.isAdminOverride(clerkId);
-    if (!istOwner && info.remaining < PAKET_EINHEITEN) {
+    if (!istOwner && info.remaining < kosten) {
       throw new PaketError(
         'usage_limit',
-        `Ein komplettes Paket kostet ${PAKET_EINHEITEN} Einheiten — verfügbar sind ${info.remaining}.`,
+        `Ein komplettes Paket kostet ${kosten} Einheiten — verfügbar sind ${info.remaining}.`,
         ['einheiten'],
         info.remaining,
       );
@@ -463,10 +469,10 @@ export const runPaketServer = createServerFn({ method: 'POST' })
         vorpruefen: async () => {
           if (istOwner) return;
           const jetzt = await guard.getUsageInfo(clerkId);
-          if (jetzt.remaining < PAKET_EINHEITEN) {
+          if (jetzt.remaining < kosten) {
             throw new PaketError(
               'usage_limit',
-              `Ein komplettes Paket kostet ${PAKET_EINHEITEN} Einheiten — verfügbar sind ${jetzt.remaining}.`,
+              `Ein komplettes Paket kostet ${kosten} Einheiten — verfügbar sind ${jetzt.remaining}.`,
               ['einheiten'],
               jetzt.remaining,
             );
@@ -495,11 +501,11 @@ export const runPaketServer = createServerFn({ method: 'POST' })
             return { verbraucht: 0, verbleibend: Number.MAX_SAFE_INTEGER, limit: Number.MAX_SAFE_INTEGER };
           }
           const { qIncrementUsageBy, qInsertUsageEvent } = await import('~/db/queries');
-          const neu = await qIncrementUsageBy(clerkId, info.period, info.limit, PAKET_EINHEITEN);
+          const neu = await qIncrementUsageBy(clerkId, info.period, info.limit, kosten);
           if (neu == null) {
             throw new PaketError(
               'usage_limit',
-              `Ein komplettes Paket kostet ${PAKET_EINHEITEN} Einheiten — verfügbar sind zu wenige.`,
+              `Ein komplettes Paket kostet ${kosten} Einheiten — verfügbar sind zu wenige.`,
               ['einheiten'],
               0,
             );
@@ -512,7 +518,7 @@ export const runPaketServer = createServerFn({ method: 'POST' })
             countAfter: neu,
             limit: info.limit,
           });
-          return { verbraucht: PAKET_EINHEITEN, verbleibend: Math.max(info.limit - neu, 0), limit: info.limit };
+          return { verbraucht: kosten, verbleibend: Math.max(info.limit - neu, 0), limit: info.limit };
         },
       },
     );

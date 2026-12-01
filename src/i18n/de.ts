@@ -2916,6 +2916,10 @@ export const de = {
   paket_foto_optional:
     'Ohne Foto erzeugt die KI ein Produktbild zu deiner Idee und die drei Pins entstehen daraus — nur das Mockup braucht dein echtes Produktfoto.',
   paket_kosten: 'Kostet %d Einheiten — gebucht wird erst, wenn das Paket fertig ist.',
+  paket_kosten_grund_mit_foto:
+    'Mit deinem Foto: kein KI-Bild nötig, deshalb %d Einheiten.',
+  paket_kosten_grund_ohne_foto:
+    'Ohne Foto: darin enthalten ist die Erzeugung eines Produktbildes, deshalb %d Einheiten.',
   paket_dauer: 'Dauer: meist 30 bis 60 Sekunden.',
   paket_dauer_ohne_foto:
     'Dauer: meist 60 bis 90 Sekunden — ohne Foto wird zusätzlich ein Produktbild erzeugt.',

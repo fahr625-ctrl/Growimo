@@ -2874,6 +2874,10 @@ export const en: EnShape = {
   paket_foto_optional:
     'Without a photo the AI creates a product image from your idea and the three pins are built from it — only the mockup needs your real product photo.',
   paket_kosten: 'Costs %d units — charged only when the package is finished.',
+  paket_kosten_grund_mit_foto:
+    'With your photo: no AI image needed, which is why it is %d units.',
+  paket_kosten_grund_ohne_foto:
+    'Without a photo: this includes creating a product image, which is why it is %d units.',
   paket_dauer: 'Takes about 30 to 60 seconds.',
   paket_dauer_ohne_foto:
     'Takes about 60 to 90 seconds — without a photo a product image is created as well.',

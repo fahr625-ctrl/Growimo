@@ -1669,7 +1669,8 @@ export async function qGetLatestCheckoutConsent(clerkUserId: string): Promise<{
 
 /**
  * Zähler um MEHRERE Einheiten atomar erhöhen (Modul 2, 2026-12-01): ein
- * Kampagnen-Paket kostet 2 Einheiten in EINEM Vorgang. Die Bedingung
+ * Kampagnen-Paket kostet 2 Einheiten mit Foto, 3 ohne (`paketEinheiten`),
+ * in EINEM Vorgang. Die Bedingung
  * `count + n <= limit` hält auch parallele Läufe exakt unter dem Limit —
  * es gibt weiterhin genau eine Sperre. Rückgabe null = nicht genug übrig.
  */

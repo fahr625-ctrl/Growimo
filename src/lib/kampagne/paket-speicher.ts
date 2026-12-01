@@ -2,7 +2,7 @@
 // Modul 2, Nachbesserung (2026-12-02) — Paket dauerhaft speichern und laden
 // ─────────────────────────────────────────────────────────────────────────────
 // Warum: das Ergebnis von `/app/paket` lag nur im Browser-State. Ein bezahltes
-// Paket (2 Einheiten) war nach einem Neuladen weg. Hier liegt es jetzt je Lauf
+// Paket (2 Einheiten mit Foto, 3 ohne) war nach einem Neuladen weg. Hier liegt es jetzt je Lauf
 // in `paket_runs` (Tabelle in `src/db/schema-paket.ts`).
 //
 // Regeln:
