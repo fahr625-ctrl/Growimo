@@ -33,8 +33,19 @@ import {
 } from '~/lib/kampagne/paket-export';
 import { sanitizeEtsyTags } from '~/lib/etsy-tags';
 
+// Modul 4 (2026-12-01): Das Trend-Widget schickt die Produktidee als
+// `?idee=…` mit („Jetzt Kampagne dazu erstellen"). Der Parameter füllt NUR das
+// Feld vor — gestartet wird wie immer per Klick, und ein Lauf kostet wie immer
+// Einheiten. Ohne Parameter bleibt die Seite unverändert.
+export interface PaketSearch {
+  idee?: string;
+}
+
 export const Route = createFileRoute('/app/paket')({
   head: () => seoHead({ titleKey: 'meta_app_paket_title' }),
+  validateSearch: (search: Record<string, unknown>): PaketSearch => ({
+    idee: typeof search.idee === 'string' ? search.idee : undefined,
+  }),
   component: PaketPage,
 });
 
@@ -53,7 +64,11 @@ function PaketPage() {
 
 function PaketInhalt() {
   const { t, locale } = useTranslation();
-  const [idee, setIdee] = useState('');
+  // Vorbelegung aus dem Trend-Widget (Modul 4) — nur die Produkt-Idee.
+  const search = Route.useSearch();
+  const [idee, setIdee] = useState(() =>
+    (search.idee ?? '').slice(0, PAKET_LIMITS.produktIdeeMax),
+  );
   const [foto, setFoto] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
   const [startZeit, setStartZeit] = useState<number | null>(null);

@@ -1,5 +1,6 @@
 import { BRAND_KIT_SCHEMA_SQL } from './schema-brand-kit';
 import { PAKET_SCHEMA_SQL } from './schema-paket';
+import { TRENDS_SCHEMA_SQL } from './schema-trends';
 
 const CORE_SCHEMA_SQL = `
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
@@ -412,4 +413,6 @@ CREATE INDEX IF NOT EXISTS idx_campaigns_user
 
 // Modul 1 (2026-12-01): das Brand-Kit-Schema liegt in einer eigenen Datei und
 // wird hier nur angehängt — der Kern-Schematext bleibt unverändert.
-export const schemaSQL = `${CORE_SCHEMA_SQL}\n${BRAND_KIT_SCHEMA_SQL}\n${PAKET_SCHEMA_SQL}`;
+// Modul 4 (2026-12-01): die Tabelle `trends` liegt ebenfalls in einer eigenen
+// Datei (`schema-trends.ts`) und wird hier nur angehängt.
+export const schemaSQL = `${CORE_SCHEMA_SQL}\n${BRAND_KIT_SCHEMA_SQL}\n${PAKET_SCHEMA_SQL}\n${TRENDS_SCHEMA_SQL}`;

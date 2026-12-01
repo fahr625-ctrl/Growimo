@@ -6,6 +6,8 @@ import { useUser } from "@clerk/clerk-react";
 import { ProtectedRoute } from "~/components/ProtectedRoute";
 import { useTranslation } from "~/i18n";
 import OnboardingTour from "~/components/OnboardingTour";
+// Modul 4 (2026-12-01): Widget „Aktuelle DACH-Trends & Saison-Sniper".
+import TrendWidget from "~/components/TrendWidget";
 import { trackEvent } from "~/store/analytics";
 import { track } from "~/lib/tracking-client";
 import {
@@ -595,6 +597,9 @@ function DashboardContent() {
           {/* Teil A (A6): die drei Kernfunktionen, direkt vom Dashboard */}
           <CoreEntries t={t} />
 
+          {/* Modul 4: belegte DACH-Saisonanlässe mit 1-Klick-Übernahme */}
+          <TrendWidget />
+
           {/* Getting Started checklist */}
           <GettingStartedCard steps={gsSteps} onToggle={toggleGsStep} t={t} />
 
@@ -710,6 +715,9 @@ function DashboardContent() {
 
         {/* ── Teil A (A6): die drei Kernfunktionen, direkt vom Dashboard ──── */}
         <CoreEntries t={t} />
+
+        {/* ── Modul 4: DACH-Trends & Saison-Sniper ─────────────────────────── */}
+        <TrendWidget />
 
         <section className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
