@@ -21,7 +21,7 @@ import { CAMPAIGN_LIMITS, parseImageDataUrl } from './campaign';
 import { prepareCampaignPhoto } from './campaign-server';
 import { PAKET_DESIGNS, PAKET_EINHEITEN, PAKET_LIMITS, normalizePaket, paketToPinDrafts, type PaketHinweis, type PaketText } from './paket';
 import { generatePaketText, paketChatOpenAI, type PaketChat } from './paket-text';
-import { PIN_DESIGN_NAMES, PIN_HEIGHT, PIN_WIDTH, renderPinPng, type PinBrand } from './pin-render';
+import { PIN_DESIGN_NAMES, renderPinPng, type PinBrand } from './pin-render';
 import type { PinBrandInput } from './pin-server';
 import { sanitizePinDrafts } from './pin-drafts';
 import { fontStyleToFontId, isHexColor, type BrandProfile } from '~/store/brand';
@@ -153,10 +153,21 @@ function pinBrandFor(input: PinBrandInput): { brand: PinBrand | null; brandLine:
   };
 }
 
-/** Mockup: Komposition aus dem Produktfoto (0 €, kein KI-Aufruf). */
-async function composePaketMockup(photoBytes: Uint8Array): Promise<PaketMockup | null> {
+/**
+ * Mockup: Komposition aus dem Produktfoto (0 €, kein KI-Aufruf).
+ *
+ * `composeMockup` wird HEREINGEREICHT statt hier geladen: `compose.ts` zieht
+ * `sharp` (natives Modul). Ein dynamischer Import auf Modul-Ebene landet im
+ * Client-Bundle und bricht `vite build` mit
+ * `"spawnSync" is not exported by "__vite-browser-external"` ab. Nur der
+ * Handler-Koerper von `runPaketServer` wird aus dem Client-Bundle entfernt —
+ * dort steht der Import.
+ */
+async function composePaketMockup(
+  photoBytes: Uint8Array,
+  composeMockup: typeof import('~/lib/mockup/compose').composeMockup,
+): Promise<PaketMockup | null> {
   try {
-    const { composeMockup } = await import('~/lib/mockup/compose');
     const ergebnis = await composeMockup({
       vorlage: 'poster-schwarz-passepartout',
       design: photoBytes,
@@ -191,6 +202,10 @@ export async function runPaket(
     buchen: () => Promise<{ verbraucht: number; verbleibend: number; limit: number }>;
     /** Prüft VORHER, ob 2 Einheiten verfügbar sind (ohne Buchung). */
     vorpruefen: () => Promise<void>;
+    /** Stellt die eingebettete Schrift bereit (`pin-font.ts`, `node:fs`). */
+    schriftenBereitstellen: () => Promise<void>;
+    /** Baut das Mockup (`compose.ts`, `sharp`) — im Handler geladen. */
+    mockupKomponieren: (foto: Uint8Array) => Promise<PaketMockup | null>;
   },
 ): Promise<PaketErgebnis> {
   const start = Date.now();
@@ -246,8 +261,7 @@ export async function runPaket(
   // Ohne Foto gibt es keine Pins (der Renderer braucht ein Bild) — das wird
   // benannt, nicht verschluckt.
   if (photoBytes) {
-    const { ensurePinFonts } = await import('./pin-font');
-    await ensurePinFonts();
+    await deps.schriftenBereitstellen();
     for (let i = 0; i < drafts.length && i < pins.length; i++) {
       const draft = drafts[i];
       try {
@@ -281,7 +295,7 @@ export async function runPaket(
   }
 
   // Mockup nur mit Foto — Komposition, kein KI-Bild.
-  const mockup = photoBytes ? await composePaketMockup(photoBytes) : null;
+  const mockup = photoBytes ? await deps.mockupKomponieren(photoBytes) : null;
 
   // 7) ERST JETZT buchen (nach Erfolg).
   const einheiten = await deps.buchen();
@@ -338,12 +352,20 @@ export const runPaketServer = createServerFn({ method: 'POST' })
       photoDataUrl = `data:${prepared.mime};base64,${prepared.base64}`;
     }
 
+    // Server-only Module werden HIER geladen: nur der Handler-Koerper wird aus
+    // dem Client-Bundle entfernt. `pin-font` (`node:fs`) und `compose`
+    // (`sharp`) duerfen nie in den Client-Graphen geraten (2026-12-02).
+    const { ensurePinFonts } = await import('./pin-font');
+    const { composeMockup } = await import('~/lib/mockup/compose');
+
     return runPaket(
       { produktIdee: data.produktIdee, photoDataUrl },
       {
         clerkId,
         brandProfile: profile,
         chat: paketChatOpenAI,
+        schriftenBereitstellen: ensurePinFonts,
+        mockupKomponieren: (foto) => composePaketMockup(foto, composeMockup),
         vorpruefen: async () => {
           if (istOwner) return;
           const jetzt = await guard.getUsageInfo(clerkId);
@@ -384,5 +406,4 @@ export const runPaketServer = createServerFn({ method: 'POST' })
     );
   });
 
-export const PAKET_PIN_GROESSE = { breite: PIN_WIDTH, hoehe: PIN_HEIGHT };
 export const PAKET_DESIGN_ANZAHL = PAKET_DESIGNS.length;

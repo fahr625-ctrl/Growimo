@@ -21,7 +21,10 @@
 
 import { ETSY_TAG_COUNT, ETSY_TAG_MAX_CHARS, normalizeEtsyTag, sanitizeEtsyTags } from '~/lib/etsy-tags';
 import { PIN_DESCRIPTION_MAX, PIN_HEADLINE_MAX, PIN_SUBLINE_MAX, PIN_TITLE_MAX, clip, clean, type PinDraft } from './pin-drafts';
-import { designDefaults, type PinLayoutId } from './pin-render';
+import { PIN_HEIGHT, PIN_WIDTH, designDefaults, type PinLayoutId } from './pin-render';
+
+/** Pin-Maße für die Anzeige im Browser (kein Servercode im Client-Graphen). */
+export const PAKET_PIN_GROESSE = { breite: PIN_WIDTH, hoehe: PIN_HEIGHT };
 
 /** Ein komplettes Paket kostet 2 Einheiten (Owner-Entscheidung 2026-12-01). */
 export const PAKET_EINHEITEN = 2;
