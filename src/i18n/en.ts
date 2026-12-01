@@ -2932,6 +2932,12 @@ export const en: EnShape = {
   meta_app_paket_title: 'Complete campaign package — Growimo',
   // ── Module 4 (2026-12-01): DACH trend sniper ────────────────────────────────
   trend_widget_titel: 'Current DACH trends & season sniper',
+  trend_herkunft_toggle: 'Where does this data come from?',
+  trend_herkunft_hinweis:
+    'What is measured is the daily views of the German Wikipedia article (Wikimedia API, €0) — search interest, not purchase intent. Purchase intent is not evidenced for any occasion.',
+  trend_peak_in_tagen: 'Peak in %d days',
+  trend_peak_heute: 'Peak today',
+  trend_peak_unbekannt: 'Date to follow',
   trend_widget_intro:
     'Documented seasonal occasions for the coming months — each with source, metric and retrieval date. What is measured is search interest (Wikipedia page views), not purchase intent. One click moves the occasion and its product idea into the campaign.',
   trend_peak: 'Peak',
@@ -2976,4 +2982,30 @@ export const en: EnShape = {
   trend_admin_feld_zielgruppe: 'Audience',
   trend_admin_feld_hinweis: 'Note — what is NOT evidenced',
   trend_admin_feld_aktiv: 'Show in the widget',
+
+  // ── Tidied main menu (owner 2026-12-01) ────────────────────────────────────
+  sidebar_dashboard_trends: 'Dashboard & trends',
+  sidebar_paket_klick: 'One-click package',
+  sidebar_brand_kit: 'Brand Kit',
+  sidebar_einzel_tools: 'Single tools',
+  sidebar_more: 'More',
+
+  // ── Landing page: one-click package and trend sniper up front ──────────────
+  home_adv_headline: 'One input. One complete package.',
+  home_adv_sub:
+    'You give an idea or a photo — Growimo delivers the mockup, three pins, Etsy copy and the Pinterest planning file. The trend sniper tells you which occasion comes next.',
+  home_adv_paket_title: 'One-click package',
+  home_adv_paket_desc: 'One idea or one photo, one button — the finished campaign package.',
+  home_adv_paket_point1: 'Etsy mockup from our own composition, €0 per mockup (with photo)',
+  home_adv_paket_point2: 'Three pins as PNG, 1000 × 1500 px, each with SEO title and description',
+  home_adv_paket_point3: 'Etsy title, description and exactly 13 tags, plus the Pinterest CSV',
+  home_adv_paket_note: '3 units without a photo, 2 with a photo — visible before the click.',
+  home_adv_paket_cta: 'Go to the one-click package',
+  home_adv_trend_title: 'DACH trend sniper',
+  home_adv_trend_desc:
+    'Seasonal occasions with peak date, countdown and product idea — one click starts the matching package.',
+  home_adv_trend_point1: 'Christmas, New Year, Valentine’s Day, Easter and Mother’s Day',
+  home_adv_trend_point2: 'Countdown to the peak, one click fills the package with the product idea',
+  home_adv_trend_point3: 'Measured on Wikipedia page views — purchase intent is not evidenced',
+  home_adv_trend_cta: 'See the trends',
 }

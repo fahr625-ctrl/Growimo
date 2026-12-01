@@ -79,27 +79,6 @@ function StatusBadge({ tone, children }: { tone: "ready" | "partial" | "soon"; c
   );
 }
 
-// ── Statusmarke: genau eine der drei Stufen ─────────────────────────────────────
-// Wortlaut kommt aus den i18n-Keys home_stage_* — dieselbe Quelle wie der
-// Statusblock am Seitenende, damit sich nichts widersprechen kann.
-function StageBadge({ stage }: { stage: FeatureStage }) {
-  const { t } = useTranslation();
-  const styles =
-    stage === "live"
-      ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
-      : stage === "preview"
-        ? "bg-blue-50 text-blue-700 ring-blue-200"
-        : "bg-gray-100 text-gray-600 ring-gray-200";
-  return (
-    <span
-      className={"inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset " + styles}
-    >
-      {stage === "dev" && <ClockIcon className="h-3 w-3" />}
-      {t[STAGE_LABEL_KEY[stage]]}
-    </span>
-  );
-}
-
 // ── NAV ─────────────────────────────────────────────────────────────────────────
 
 function NavBar() {
@@ -844,6 +823,85 @@ function HomeHero() {
   );
 }
 
+// ── HAUPTVORTEIL: 1-Klick-Paket und Trend-Sniper (Owner 2026-12-01) ────────────
+// Die zwei Wege, die Growimo von einem Textgenerator unterscheiden, stehen
+// direkt unter dem Hero: ein Eingang -> ein komplettes Paket, und der Anlass,
+// der als Nächstes läuft. Keine erfundenen Zahlen, kein Social Proof.
+function AdvantageSection() {
+  const { t } = useTranslation();
+
+  const paketPoints = [t.home_adv_paket_point1, t.home_adv_paket_point2, t.home_adv_paket_point3];
+  const trendPoints = [t.home_adv_trend_point1, t.home_adv_trend_point2, t.home_adv_trend_point3];
+
+  return (
+    <section id="hauptvorteil" className="pb-14 sm:pb-20">
+      <SectionContainer>
+        <div className="mx-auto max-w-2xl text-center">
+          <SectionHeading>{t.home_adv_headline}</SectionHeading>
+          <p className="mt-4 text-base text-gray-500 sm:text-lg">{t.home_adv_sub}</p>
+        </div>
+
+        <div className="mt-10 grid gap-5 sm:mt-12 lg:grid-cols-2">
+          {/* 1-Klick-Paket — der Hauptweg */}
+          <div className="flex flex-col rounded-3xl border border-blue-200 bg-gradient-to-br from-blue-50 via-white to-purple-50 p-6 shadow-lg shadow-blue-900/5 sm:p-8">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-purple-600 text-2xl shadow-sm">
+              📦
+            </div>
+            <h3 className="mt-4 text-xl font-extrabold tracking-tight text-gray-900 sm:text-2xl">
+              {t.home_adv_paket_title}
+            </h3>
+            <p className="mt-2 text-sm leading-relaxed text-gray-600 sm:text-base">
+              {t.home_adv_paket_desc}
+            </p>
+            <ul className="mt-5 flex-1 space-y-2.5">
+              {paketPoints.map((point) => (
+                <li key={point} className="flex items-start gap-2.5">
+                  <CheckIcon className="mt-0.5 h-4 w-4 flex-shrink-0 text-emerald-500" />
+                  <span className="text-sm leading-relaxed text-gray-700">{point}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-4 text-xs font-medium text-gray-500">{t.home_adv_paket_note}</p>
+            <a
+              href="/app/paket"
+              className="mt-5 inline-flex min-h-[48px] items-center justify-center rounded-xl bg-gray-900 px-6 py-3 text-sm font-semibold text-white shadow-md transition-colors hover:bg-gray-800"
+            >
+              {t.home_adv_paket_cta}
+            </a>
+          </div>
+
+          {/* Trend-Sniper — der Anlass, der als Nächstes läuft */}
+          <div className="flex flex-col rounded-3xl border border-emerald-200 bg-gradient-to-br from-emerald-50 via-white to-white p-6 shadow-lg shadow-emerald-900/5 sm:p-8">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 text-2xl shadow-sm">
+              📈
+            </div>
+            <h3 className="mt-4 text-xl font-extrabold tracking-tight text-gray-900 sm:text-2xl">
+              {t.home_adv_trend_title}
+            </h3>
+            <p className="mt-2 text-sm leading-relaxed text-gray-600 sm:text-base">
+              {t.home_adv_trend_desc}
+            </p>
+            <ul className="mt-5 flex-1 space-y-2.5">
+              {trendPoints.map((point) => (
+                <li key={point} className="flex items-start gap-2.5">
+                  <CheckIcon className="mt-0.5 h-4 w-4 flex-shrink-0 text-emerald-500" />
+                  <span className="text-sm leading-relaxed text-gray-700">{point}</span>
+                </li>
+              ))}
+            </ul>
+            <a
+              href="/app"
+              className="mt-5 inline-flex min-h-[48px] items-center justify-center rounded-xl border border-emerald-300 bg-white px-6 py-3 text-sm font-semibold text-emerald-900 shadow-sm transition-colors hover:bg-emerald-50"
+            >
+              {t.home_adv_trend_cta}
+            </a>
+          </div>
+        </div>
+      </SectionContainer>
+    </section>
+  );
+}
+
 function GallerySection() {
   const { t } = useTranslation();
 
@@ -874,25 +932,17 @@ function GallerySection() {
                   {t[pin.design]}
                   <span className="font-normal text-gray-400"> · {t[pin.produkt]}</span>
                 </span>
-                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">
-                  {t.home_gallery_badge}
-                </span>
               </figcaption>
             </figure>
           ))}
         </div>
-
-        <p className="mx-auto mt-6 max-w-xl text-center text-xs leading-relaxed text-gray-400">
-          {t.home_gallery_note}
-        </p>
       </SectionContainer>
     </section>
   );
 }
 
-// Drei Werkzeug-Karten; jede Funktion darin trägt genau eine Statusmarke aus
-// der Datenliste (src/lib/feature-status.ts) — kein Fließtext, keine zweite
-// Wahrheit in den Übersetzungen.
+// Drei Werkzeug-Karten für den Einzelweg. Keine Statusmarken mehr (Owner
+// 2026-12-01) — den ehrlichen Stand zeigt weiterhin der Statusblock unten.
 const TOOL_CARDS: { channel: FeatureChannel; icon: string; tile: string }[] = [
   { channel: "pinterest", icon: "📌", tile: "from-rose-500 to-red-500" },
   { channel: "etsy", icon: "🛍️", tile: "from-amber-500 to-orange-500" },
@@ -944,9 +994,14 @@ function ToolsSection() {
               <p className="mt-2 text-sm leading-relaxed text-gray-500">{tool.desc}</p>
               <ul className="mt-4 flex-1 space-y-2">
                 {tool.features.map((feature) => (
-                  <li key={feature.id} className="flex flex-col gap-1.5 rounded-xl bg-gray-50 px-3 py-2.5">
-                    <span className="min-w-0 text-sm leading-snug text-gray-700">{t[feature.titleKey]}</span>
-                    <StageBadge stage={feature.stage} />
+                  <li
+                    key={feature.id}
+                    className="flex items-start gap-2 rounded-xl bg-gray-50 px-3 py-2.5"
+                  >
+                    <CheckIcon className="mt-0.5 h-4 w-4 flex-shrink-0 text-emerald-500" />
+                    <span className="min-w-0 text-sm leading-snug text-gray-700">
+                      {t[feature.titleKey]}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -1065,6 +1120,7 @@ export default function LandingPage() {
     <div className="min-h-dvh overflow-x-hidden bg-white bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] bg-[length:24px_24px]">
       <NavBar />
       <HomeHero />
+      <AdvantageSection />
       <GallerySection />
       <ToolsSection />
       <HonestStatusSection />

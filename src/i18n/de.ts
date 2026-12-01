@@ -2975,7 +2975,13 @@ export const de = {
   // ── Modul 4 (2026-12-01): DACH-Trend-Sniper ─────────────────────────────────
   trend_widget_titel: 'Aktuelle DACH-Trends & Saison-Sniper',
   trend_widget_intro:
-    'Belegte Saisonanlässe der nächsten Monate — je mit Quelle, Messgröße und Abrufdatum. Gemessen wird Suchinteresse (Wikipedia-Aufrufe), nicht Kaufinteresse. Ein Klick schiebt den Anlass mit seiner Produktidee in die Kampagne.',
+    'Belegte Saisonanlässe der nächsten Monate. Ein Klick schiebt den Anlass mit seiner Produktidee ins 1-Klick-Paket.',
+  trend_herkunft_toggle: 'Woher kommen diese Daten?',
+  trend_herkunft_hinweis:
+    'Gemessen werden tägliche Aufrufe des deutschen Wikipedia-Artikels (Wikimedia-API, 0 €) — Suchinteresse, nicht Kaufinteresse. Für keinen Anlass ist Kaufinteresse belegt.',
+  trend_peak_in_tagen: 'Peak in %d Tagen',
+  trend_peak_heute: 'Peak heute',
+  trend_peak_unbekannt: 'Termin folgt',
   trend_peak: 'Peak',
   trend_peak_gemessen: 'gemessen',
   trend_peak_abgeleitet: 'abgeleitet, nicht gemessen',
@@ -3018,4 +3024,33 @@ export const de = {
   trend_admin_feld_zielgruppe: 'Zielgruppe',
   trend_admin_feld_hinweis: 'Hinweis — was NICHT belegt ist',
   trend_admin_feld_aktiv: 'Im Widget anzeigen',
+
+  // ── Aufgeräumtes Hauptmenü (Owner 2026-12-01) ──────────────────────────────
+  // Vier Punkte: Dashboard & Trends, 1-Klick-Paket (hervorgehoben), Brand Kit,
+  // Einzel-Tools als Gruppe. „Kampagne" bleibt als Route erhalten, steht aber
+  // nicht mehr im Menü (ausblenden statt löschen).
+  sidebar_dashboard_trends: 'Dashboard & Trends',
+  sidebar_paket_klick: '1-Klick-Paket',
+  sidebar_brand_kit: 'Brand Kit',
+  sidebar_einzel_tools: 'Einzel-Tools',
+  sidebar_more: 'Mehr',
+
+  // ── Startseite: 1-Klick-Paket und Trend-Sniper als Hauptvorteil ────────────
+  home_adv_headline: 'Ein Eingang. Ein komplettes Paket.',
+  home_adv_sub:
+    'Du gibst eine Idee oder ein Foto — Growimo liefert Mockup, drei Pins, Etsy-Texte und die Pinterest-Planungsdatei. Der Trend-Sniper sagt dir, welcher Anlass als Nächstes läuft.',
+  home_adv_paket_title: '1-Klick-Paket',
+  home_adv_paket_desc: 'Eine Idee oder ein Foto, ein Knopf — das fertige Kampagnen-Paket.',
+  home_adv_paket_point1: 'Etsy-Mockup aus eigener Komposition, 0 € je Mockup (mit Foto)',
+  home_adv_paket_point2: 'Drei Pins als PNG, 1000 × 1500 px, je mit SEO-Titel und Beschreibung',
+  home_adv_paket_point3: 'Etsy-Titel, Beschreibung und exakt 13 Tags, dazu die Pinterest-CSV',
+  home_adv_paket_note: '3 Einheiten ohne Foto, 2 mit Foto — vor dem Klick sichtbar.',
+  home_adv_paket_cta: 'Zum 1-Klick-Paket',
+  home_adv_trend_title: 'DACH-Trend-Sniper',
+  home_adv_trend_desc:
+    'Saisonanlässe mit Peak-Datum, Countdown und Produktidee — ein Klick startet das Paket dazu.',
+  home_adv_trend_point1: 'Weihnachten, Silvester, Valentinstag, Ostern und Muttertag',
+  home_adv_trend_point2: 'Countdown bis zum Peak, ein Klick füllt das Paket mit der Produktidee',
+  home_adv_trend_point3: 'Gemessen an Wikipedia-Aufrufen — Kaufinteresse ist nicht belegt',
+  home_adv_trend_cta: 'Trends ansehen',
 } as const;

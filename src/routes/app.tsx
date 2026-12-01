@@ -170,6 +170,34 @@ function AppLayout() {
   );
 }
 
+// ── Menü-Symbole ─────────────────────────────────────────────────────────────
+// Ein gemeinsames Icon-Bauteil: ein oder zwei SVG-Pfade, Farbe folgt dem
+// Aktivzustand. So bleibt die Navigation unten lesbar.
+function NavIcon({
+  active,
+  d,
+  extra,
+  color,
+}: {
+  active: boolean;
+  d: string;
+  extra?: string;
+  color?: string;
+}) {
+  return (
+    <svg
+      className={`h-5 w-5 ${color ?? (active ? "text-blue-600" : "text-gray-400")}`}
+      fill="none"
+      viewBox="0 0 24 24"
+      stroke="currentColor"
+      strokeWidth={1.5}
+    >
+      <path strokeLinecap="round" strokeLinejoin="round" d={d} />
+      {extra ? <path strokeLinecap="round" strokeLinejoin="round" d={extra} /> : null}
+    </svg>
+  );
+}
+
 function AppSidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
   const routerState = useRouterState();
   const currentPath = routerState.location.pathname;
@@ -183,237 +211,161 @@ function AppSidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
     { label: t.sidebar_owner_admin_analytics, to: "/app/admin-analytics", icon: (active: boolean) => <svg className={`h-5 w-5 ${active ? "text-blue-600" : "text-gray-400"}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M4 20V11m5 9V4m5 16v-6m5 6V8" /></svg> },
   ];
 
-  // Navigation items — defined inside component to access t
-  const navItems = [
+  // ── Hauptmenü: vier Punkte (Owner 2026-12-01) ──────────────────────────────
+  // 1) Dashboard & Trends, 2) 1-Klick-Paket (hervorgehoben), 3) Brand Kit,
+  // 4) Einzel-Tools als Gruppe. „Kampagne" ist aus der Navigation genommen —
+  // die Route /app/kampagne bleibt bestehen (ausblenden statt löschen).
+  const mainItems = [
     {
-      label: t.sidebar_dashboard,
+      label: t.sidebar_dashboard_trends,
       to: "/app",
       icon: (active: boolean) => (
-        <svg
-          className={`h-5 w-5 ${active ? "text-blue-600" : "text-gray-400"}`}
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth={1.5}
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
-          />
-        </svg>
+        <NavIcon
+          active={active}
+          d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
+        />
       ),
     },
+    {
+      // Modul 2 (2026-12-01): ein Feld, ein Foto, ein Knopf — das komplette Paket.
+      // Immer hervorgehoben, weil es der Hauptweg ist.
+      label: t.sidebar_paket_klick,
+      to: "/app/paket",
+      highlight: true,
+      icon: (active: boolean) => (
+        <NavIcon
+          active={active}
+          color="text-white"
+          d="M21 7.5l-9-4.5-9 4.5 9 4.5 9-4.5z"
+          extra="M3 7.5v9l9 4.5 9-4.5v-9M12 12v9"
+        />
+      ),
+    },
+    {
+      label: t.sidebar_brand_kit,
+      to: "/app/brand",
+      icon: (active: boolean) => (
+        <NavIcon
+          active={active}
+          d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A2 2 0 013 12V7a4 4 0 014-4z"
+        />
+      ),
+    },
+  ];
+
+  // Einzel-Tools: die Kanäle für ein einzelnes Ergebnis.
+  const toolItems = [
     {
       label: t.sidebar_pinterest,
       to: "/app/generate/pinterest",
       icon: (active: boolean) => (
-        <svg className={`h-5 w-5 ${active ? "text-blue-600" : "text-gray-400"}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M15 4.5a4.5 4.5 0 00-6.9 3.8c0 1.6.6 2.9 1.6 3.7l-.8 3.3-2.4.9.9 2.4 3-1.1 1-4.2" />
-          <path strokeLinecap="round" strokeLinejoin="round" d="M12 21a9 9 0 100-18 9 9 0 000 18z" />
-        </svg>
+        <NavIcon
+          active={active}
+          d="M15 4.5a4.5 4.5 0 00-6.9 3.8c0 1.6.6 2.9 1.6 3.7l-.8 3.3-2.4.9.9 2.4 3-1.1 1-4.2"
+          extra="M12 21a9 9 0 100-18 9 9 0 000 18z"
+        />
       ),
     },
     {
       label: t.sidebar_etsy,
       to: "/app/generate/etsy",
       icon: (active: boolean) => (
-        <svg className={`h-5 w-5 ${active ? "text-blue-600" : "text-gray-400"}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 10.5V6a3.75 3.75 0 10-7.5 0v4.5m11.356-1.993l1.263 12A1.125 1.125 0 0119.745 21.75H4.255a1.125 1.125 0 01-1.124-1.243l1.263-12A1.125 1.125 0 015.518 7.5h12.964a1.125 1.125 0 011.124 1.007z" />
-        </svg>
+        <NavIcon
+          active={active}
+          d="M15.75 10.5V6a3.75 3.75 0 10-7.5 0v4.5m11.356-1.993l1.263 12A1.125 1.125 0 0119.745 21.75H4.255a1.125 1.125 0 01-1.124-1.243l1.263-12A1.125 1.125 0 015.518 7.5h12.964a1.125 1.125 0 011.124 1.007z"
+        />
       ),
     },
     {
       label: t.sidebar_tiktok,
       to: "/app/tiktok",
       icon: (active: boolean) => (
-        <svg className={`h-5 w-5 ${active ? "text-blue-600" : "text-gray-400"}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h3m6-6.5V15a6 6 0 01-6 6H9a6 6 0 01-6-6V9a6 6 0 016-6h1.5M18 4v.01M21 6v3a3 3 0 01-3 3h-3a3 3 0 01-3-3V6a3 3 0 013-3h3a3 3 0 013 3z" />
-        </svg>
-      ),
-    },
-    {
-      // Phase 2 (2026-11-15): Kampagnen-Gerüst — drei Optionen, gemeinsame Angaben.
-      label: t.sidebar_kampagne,
-      to: "/app/kampagne",
-      icon: (active: boolean) => (
-        <svg className={`h-5 w-5 ${active ? "text-blue-600" : "text-gray-400"}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75A2.25 2.25 0 016 4.5h3.879a2.25 2.25 0 011.591.659l1.06 1.06a2.25 2.25 0 001.591.659H18a2.25 2.25 0 012.25 2.25v7.5A2.25 2.25 0 0118 18.75H6a2.25 2.25 0 01-2.25-2.25V6.75z" />
-          <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 12.75h7.5M8.25 15.75h4.5" />
-        </svg>
-      ),
-    },
-    {
-      // Modul 2 (2026-12-01): ein Feld, ein Foto, ein Knopf - das komplette Paket.
-      label: t.sidebar_paket,
-      to: "/app/paket",
-      icon: (active: boolean) => (
-        <svg className={`h-5 w-5 ${active ? "text-blue-600" : "text-gray-400"}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M21 7.5l-9-4.5-9 4.5 9 4.5 9-4.5z" />
-          <path strokeLinecap="round" strokeLinejoin="round" d="M3 7.5v9l9 4.5 9-4.5v-9M12 12v9" />
-        </svg>
+        <NavIcon
+          active={active}
+          d="M9 12h6m-6 4h3m6-6.5V15a6 6 0 01-6 6H9a6 6 0 01-6-6V9a6 6 0 016-6h1.5M18 4v.01M21 6v3a3 3 0 01-3 3h-3a3 3 0 01-3-3V6a3 3 0 013-3h3a3 3 0 013 3z"
+        />
       ),
     },
     {
       label: t.sidebar_image_studio,
       to: "/app/image-studio",
       icon: (active: boolean) => (
-        <svg className={`h-5 w-5 ${active ? "text-blue-600" : "text-gray-400"}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536M4 20l4.586-1.586a2 2 0 00.707-.464L19 8.243a2 2 0 000-2.828l-.415-.415a2 2 0 00-2.828 0L6.05 14.707a2 2 0 00-.464.707L4 20z" />
-        </svg>
+        <NavIcon
+          active={active}
+          d="M15.232 5.232l3.536 3.536M4 20l4.586-1.586a2 2 0 00.707-.464L19 8.243a2 2 0 000-2.828l-.415-.415a2 2 0 00-2.828 0L6.05 14.707a2 2 0 00-.464.707L4 20z"
+        />
       ),
     },
+  ];
+
+  // Alles Weitere bleibt erreichbar, aber klein unter „Mehr" — nichts entfernt.
+  const moreItems = [
     {
       label: t.sidebar_content_library,
       to: "/app/content-library",
       icon: (active: boolean) => (
-        <svg
-          className={`h-5 w-5 ${active ? "text-blue-600" : "text-gray-400"}`}
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth={1.5}
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
-          />
-        </svg>
-      ),
-    },
-    {
-      label: t.sidebar_pricing,
-      to: "/app/pricing",
-      icon: (active: boolean) => (
-        <svg
-          className={`h-5 w-5 ${active ? "text-blue-600" : "text-gray-400"}`}
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth={1.5}
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-          />
-        </svg>
-      ),
-    },
-    {
-      label: t.sidebar_billing,
-      to: "/app/billing",
-      icon: (active: boolean) => (
-        <svg
-          className={`h-5 w-5 ${active ? "text-blue-600" : "text-gray-400"}`}
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth={1.5}
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-          />
-        </svg>
-      ),
-    },
-    {
-      label: t.brand_nav,
-      to: "/app/brand",
-      icon: (active: boolean) => (
-        <svg
-          className={`h-5 w-5 ${active ? "text-blue-600" : "text-gray-400"}`}
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth={1.5}
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A2 2 0 013 12V7a4 4 0 014-4z"
-          />
-        </svg>
+        <NavIcon
+          active={active}
+          d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
+        />
       ),
     },
     {
       label: t.analytics_nav,
       to: "/app/analytics",
       icon: (active: boolean) => (
-        <svg
-          className={`h-5 w-5 ${active ? "text-blue-600" : "text-gray-400"}`}
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth={1.5}
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
-          />
-        </svg>
+        <NavIcon
+          active={active}
+          d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
+        />
       ),
     },
     {
       label: t.perf_nav,
       to: "/app/performance",
       icon: (active: boolean) => (
-        <svg
-          className={`h-5 w-5 ${active ? "text-blue-600" : "text-gray-400"}`}
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth={1.5}
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"
-          />
-        </svg>
+        <NavIcon active={active} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+      ),
+    },
+    {
+      label: t.sidebar_pricing,
+      to: "/app/pricing",
+      icon: (active: boolean) => (
+        <NavIcon
+          active={active}
+          d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+        />
+      ),
+    },
+    {
+      label: t.sidebar_billing,
+      to: "/app/billing",
+      icon: (active: boolean) => (
+        <NavIcon
+          active={active}
+          d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+        />
       ),
     },
     {
       label: t.fh_nav,
       to: "/app/feedback",
       icon: (active: boolean) => (
-        <svg
-          className={`h-5 w-5 ${active ? "text-blue-600" : "text-gray-400"}`}
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth={1.5}
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
-          />
-        </svg>
+        <NavIcon
+          active={active}
+          d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
+        />
       ),
     },
     {
       label: t.sidebar_settings,
       to: "/app/settings",
       icon: (active: boolean) => (
-        <svg
-          className={`h-5 w-5 ${active ? "text-blue-600" : "text-gray-400"}`}
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth={1.5}
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
-          />
-          <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-        </svg>
+        <NavIcon
+          active={active}
+          d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
+          extra="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+        />
       ),
     },
   ];
@@ -423,34 +375,63 @@ function AppSidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
     return currentPath === to;
   }
 
+  function renderItem(
+    item: {
+      label: string;
+      to: string;
+      icon: (active: boolean) => React.ReactNode;
+      highlight?: boolean;
+    },
+    klein = false,
+  ) {
+    const active = isActive(item.to);
+    const base = klein
+      ? 'flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors'
+      : 'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors';
+    const tone = item.highlight
+      ? 'bg-gradient-to-r from-blue-600 to-purple-600 font-semibold text-white shadow-sm hover:from-blue-700 hover:to-purple-700'
+      : active
+        ? 'bg-blue-50 text-blue-700'
+        : klein
+          ? 'text-gray-500 hover:bg-gray-50 hover:text-gray-900'
+          : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900';
+    return (
+      <li key={item.to}>
+        <Link
+          to={item.to}
+          data-testid={item.highlight ? 'nav-paket' : undefined}
+          className={`${base} ${tone}`}
+        >
+          {item.icon(active)}
+          <span className="min-w-0 truncate">{item.label}</span>
+        </Link>
+      </li>
+    );
+  }
+
+  const navContent = (
+    <nav className="flex-1 overflow-y-auto px-3 py-4">
+      <ul className="space-y-1">{mainItems.map((item) => renderItem(item))}</ul>
+
+      <p className="px-3 pb-1 pt-5 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+        {t.sidebar_einzel_tools}
+      </p>
+      <ul className="space-y-0.5">{toolItems.map((item) => renderItem(item, true))}</ul>
+
+      <p className="px-3 pb-1 pt-5 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+        {t.sidebar_more}
+      </p>
+      <ul className="space-y-0.5">{moreItems.map((item) => renderItem(item, true))}</ul>
+    </nav>
+  );
+
   // Check Clerk config before calling any Clerk hooks
   if (!isClerkConfigured()) {
     return (
       <aside id="app-sidebar" data-testid="app-sidebar" className={sidebarClass(open)}>
         <SidebarHeader onClose={onClose} />
         {/* Render nav without auth features */}
-        <nav className="flex-1 overflow-y-auto px-3 py-4">
-          <ul className="space-y-1">
-            {navItems.map((item) => {
-              const active = isActive(item.to);
-              return (
-                <li key={item.label}>
-                  <Link
-                    to={item.to}
-                    className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
-                      active
-                        ? 'bg-blue-50 text-blue-700'
-                        : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-                    }`}
-                  >
-                    {item.icon(active)}
-                    {item.label}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
+        {navContent}
         <SidebarFooter>
           <div className="flex flex-col gap-2">
             <LanguageSwitcher />
@@ -471,28 +452,7 @@ function AppSidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
       <SidebarHeader onClose={onClose} />
 
       {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto px-3 py-4">
-        <ul className="space-y-1">
-          {navItems.map((item) => {
-            const active = isActive(item.to);
-            return (
-              <li key={item.label}>
-                <Link
-                  to={item.to}
-                  className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
-                    active
-                      ? "bg-blue-50 text-blue-700"
-                      : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
-                  }`}
-                >
-                  {item.icon(active)}
-                  {item.label}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
+      {navContent}
 
       {/* Owner / Administration - nur fuer das Owner-Konto sichtbar.
           Ausserhalb des scrollbaren <nav>, damit der Block auf dem Handy

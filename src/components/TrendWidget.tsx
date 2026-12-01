@@ -24,7 +24,6 @@ import {
   TREND_MESSGROESSE,
   tageBisPeak,
   trendDatumAnzeige,
-  trendKeywords,
   type TrendInput,
   type TrendRecord,
 } from '~/lib/trends/trends-core';
@@ -186,6 +185,58 @@ export default function TrendWidget() {
         />
       )}
 
+      {/* Aufgeklappte Herkunft: Messgröße, Quelle, Abrufdatum und der Satz zum
+          Kaufinteresse stehen EINMAL hier — nicht auf jeder Karte (Owner 2026-12-01). */}
+      {sichtbar.length > 0 && (
+        <details
+          data-testid="trend-herkunft"
+          className="mt-3 rounded-xl border border-emerald-200 bg-white/70 px-3 py-2"
+        >
+          <summary className="cursor-pointer text-xs font-semibold text-emerald-900">
+            {t.trend_herkunft_toggle}
+          </summary>
+          <p className="mt-2 text-xs leading-relaxed text-gray-700">
+            {t.trend_herkunft_hinweis}
+          </p>
+          <ul className="mt-2 space-y-2">
+            {sichtbar.map((trend) => (
+              <li key={`herkunft-${trend.id}`} className="text-xs leading-relaxed text-gray-600">
+                <p className="font-semibold text-gray-800">
+                  {trend.anlass} ·{' '}
+                  {trend.peakBelegt ? t.trend_peak_gemessen : t.trend_peak_abgeleitet}
+                </p>
+                <p>
+                  {t.trend_messgroesse}: {trend.messgroesse} · {t.trend_herkunft}:{' '}
+                  {trend.herkunft}
+                </p>
+                {trend.gemessenerPeak && (
+                  <p>
+                    {t.trend_gemessener_peak}: {trend.gemessenerPeak}
+                  </p>
+                )}
+                <p className="break-all">
+                  {t.trend_quelle}:{' '}
+                  <a
+                    href={trend.quelleUrl}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="text-blue-700 underline"
+                  >
+                    {trend.quelleUrl}
+                  </a>
+                  {trend.abrufdatum && (
+                    <span className="ml-1 text-gray-500">
+                      ({t.trend_abgerufen} {trendDatumAnzeige(trend.abrufdatum)})
+                    </span>
+                  )}
+                </p>
+                {trend.hinweis && <p className="text-amber-900">{trend.hinweis}</p>}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         {sichtbar.map((trend) => {
           const tage = tageBisPeak(trend.peakDatum);
@@ -195,78 +246,27 @@ export default function TrendWidget() {
               data-testid={`trend-karte-${trend.id}`}
               className="flex flex-col rounded-xl border border-gray-200 bg-white p-4 shadow-sm"
             >
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-base font-bold text-gray-900">{trend.anlass}</h3>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                    trend.peakBelegt
-                      ? 'bg-emerald-100 text-emerald-800'
-                      : 'bg-amber-100 text-amber-900'
-                  }`}
-                >
-                  {trend.peakBelegt ? t.trend_peak_gemessen : t.trend_peak_abgeleitet}
-                </span>
-                {!trend.aktiv && (
+                {isOwner && !trend.aktiv && (
                   <span className="rounded-full bg-gray-200 px-2 py-0.5 text-[11px] font-semibold text-gray-700">
                     {t.trend_inaktiv}
                   </span>
                 )}
               </div>
 
-              <p className="mt-1 text-sm font-semibold text-gray-800">
-                {t.trend_peak}: {trendDatumAnzeige(trend.peakDatum)}
-                {tage !== null && (
-                  <span className="ml-2 text-xs font-normal text-gray-500">
-                    {tage > 0
-                      ? t.trend_tage_bis.replace('%d', String(tage))
-                      : tage === 0
-                        ? t.trend_heute
-                        : t.trend_tage_vorbei}
-                  </span>
-                )}
+              {/* Nur der Countdown — das Datum steht im Aufklapper oben. */}
+              <p className="mt-1 text-sm font-semibold text-emerald-700">
+                {tage === null
+                  ? t.trend_peak_unbekannt
+                  : tage > 0
+                    ? t.trend_peak_in_tagen.replace('%d', String(tage))
+                    : tage === 0
+                      ? t.trend_peak_heute
+                      : t.trend_tage_vorbei}
               </p>
 
-              {/* Herkunft und Messgröße stehen in JEDEM Eintrag sichtbar. */}
-              <dl className="mt-2 space-y-1 text-xs text-gray-600">
-                <div>
-                  <dt className="inline font-semibold text-gray-700">
-                    {t.trend_messgroesse}:
-                  </dt>{' '}
-                  <dd className="inline">{trend.messgroesse}</dd>
-                </div>
-                <div>
-                  <dt className="inline font-semibold text-gray-700">{t.trend_herkunft}:</dt>{' '}
-                  <dd className="inline">{trend.herkunft}</dd>
-                </div>
-                {trend.gemessenerPeak && (
-                  <div>
-                    <dt className="inline font-semibold text-gray-700">
-                      {t.trend_gemessener_peak}:
-                    </dt>{' '}
-                    <dd className="inline">{trend.gemessenerPeak}</dd>
-                  </div>
-                )}
-                <div>
-                  <dt className="inline font-semibold text-gray-700">{t.trend_quelle}:</dt>{' '}
-                  <dd className="inline break-all">
-                    <a
-                      href={trend.quelleUrl}
-                      target="_blank"
-                      rel="noreferrer noopener"
-                      className="text-blue-700 underline"
-                    >
-                      {trend.quelleUrl}
-                    </a>
-                    {trend.abrufdatum && (
-                      <span className="ml-1 text-gray-500">
-                        ({t.trend_abgerufen} {trendDatumAnzeige(trend.abrufdatum)})
-                      </span>
-                    )}
-                  </dd>
-                </div>
-              </dl>
-
-              <p className="mt-2 text-sm leading-relaxed text-gray-800">
+              <p className="mt-2 flex-1 text-sm leading-relaxed text-gray-800">
                 <span className="font-semibold">{t.trend_produktidee}: </span>
                 {trend.produktIdee}
               </p>
@@ -274,23 +274,6 @@ export default function TrendWidget() {
                 <p className="mt-1 text-xs text-gray-600">
                   <span className="font-semibold">{t.trend_zielgruppe}: </span>
                   {trend.zielgruppe}
-                </p>
-              )}
-              {trendKeywords(trend.keywords).length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {trendKeywords(trend.keywords).map((keyword) => (
-                    <span
-                      key={keyword}
-                      className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-700"
-                    >
-                      {keyword}
-                    </span>
-                  ))}
-                </div>
-              )}
-              {trend.hinweis && (
-                <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-900">
-                  {trend.hinweis}
                 </p>
               )}
 
