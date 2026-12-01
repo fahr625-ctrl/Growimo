@@ -645,7 +645,6 @@ function BrandContent() {
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-              <div>
                 <label className="mb-1.5 block text-xs font-semibold text-gray-600">
                   {t.brand_competitors}
                 </label>
