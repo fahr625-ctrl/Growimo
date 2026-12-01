@@ -1,14 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "~/i18n";
 import LanguageSwitcher from "~/components/LanguageSwitcher";
-import {
-  STAGES,
-  STAGE_LABEL_KEY,
-  featuresOfChannel,
-  featuresOfStage,
-  type FeatureChannel,
-  type FeatureStage,
-} from "~/lib/feature-status";
+import { featuresOfChannel, type FeatureChannel } from "~/lib/feature-status";
 // ── Teil B der Neuausrichtung (Owner-Vorgabe 2026-11-12) ───────────────────────
 // Die Startseite verspricht nur, was gebaut ist: Pinterest-Texte, Etsy-Texte und
 // TikTok-Skript sind fertig; Pin-Bild und Etsy-Mockup sind ausdrücklich als
@@ -88,7 +81,6 @@ function NavBar() {
   const navLinks = [
     { label: t.home_nav_gallery, href: "#beispiele" },
     { label: t.home_nav_tools, href: "#werkzeuge" },
-    { label: t.home_nav_status, href: "#status" },
   ];
 
   return (
@@ -646,7 +638,6 @@ function Footer() {
   const featureLinks = [
     { label: t.home_nav_gallery, href: "#beispiele" },
     { label: t.home_nav_tools, href: "#werkzeuge" },
-    { label: t.home_nav_status, href: "#status" },
   ];
 
   const legalLinks = [
@@ -942,7 +933,7 @@ function GallerySection() {
 }
 
 // Drei Werkzeug-Karten für den Einzelweg. Keine Statusmarken mehr (Owner
-// 2026-12-01) — den ehrlichen Stand zeigt weiterhin der Statusblock unten.
+// 2026-12-01) — der Drei-Stufen-Statusblock ist von der Startseite entfernt.
 const TOOL_CARDS: { channel: FeatureChannel; icon: string; tile: string }[] = [
   { channel: "pinterest", icon: "📌", tile: "from-rose-500 to-red-500" },
   { channel: "etsy", icon: "🛍️", tile: "from-amber-500 to-orange-500" },
@@ -1013,62 +1004,6 @@ function ToolsSection() {
   );
 }
 
-// Drei Spalten A/B/C — dieselbe Datenliste wie die Werkzeug-Karten.
-const STAGE_COLUMN_STYLE: Record<FeatureStage, { box: string; heading: string; dot: string }> = {
-  live: { box: "border-emerald-200 bg-emerald-50/60", heading: "text-emerald-800", dot: "bg-emerald-500" },
-  preview: { box: "border-blue-200 bg-blue-50/60", heading: "text-blue-800", dot: "bg-blue-500" },
-  dev: { box: "border-gray-200 bg-white", heading: "text-gray-600", dot: "bg-gray-400" },
-};
-
-function HonestStatusSection() {
-  const { t } = useTranslation();
-
-  return (
-    <section id="status" className="bg-gray-50 py-16 sm:py-24">
-      <SectionContainer>
-        <div className="mx-auto max-w-5xl">
-          <div className="mx-auto max-w-2xl text-center">
-            <SectionHeading>{t.home_status_headline}</SectionHeading>
-            {/* Pflichtzeile — nicht als Werbeversprechen umformulieren */}
-            <p className="mt-4 text-sm font-semibold leading-relaxed text-gray-700 sm:text-base">
-              {t.home_status_required}
-            </p>
-          </div>
-
-          <div className="mt-8 grid gap-4 sm:mt-10 sm:grid-cols-3 sm:gap-5">
-            {STAGES.map((stage) => {
-              const style = STAGE_COLUMN_STYLE[stage];
-              const entries = featuresOfStage(stage);
-              return (
-                <div key={stage} className={"rounded-2xl border p-4 sm:p-5 " + style.box}>
-                  <div className="flex items-center gap-2">
-                    <span className={"h-2 w-2 flex-shrink-0 rounded-full " + style.dot} />
-                    <h3 className={"text-[11px] font-bold uppercase tracking-wider " + style.heading}>
-                      {t[STAGE_LABEL_KEY[stage]]}
-                    </h3>
-                  </div>
-                  <ul className="mt-4 space-y-3">
-                    {entries.map((feature) => (
-                      <li key={feature.id}>
-                        <p className="text-sm leading-snug text-gray-800">{t[feature.titleKey]}</p>
-                        {feature.channel && (
-                          <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-gray-400">
-                            {t[TOOL_TITLE_KEY[feature.channel]]}
-                          </p>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </SectionContainer>
-    </section>
-  );
-}
-
 // Frühere Abschnitte: nicht gelöscht, sondern hinter einem Schalter.
 function PreviousVersionSection() {
   const { t } = useTranslation();
@@ -1123,7 +1058,6 @@ export default function LandingPage() {
       <AdvantageSection />
       <GallerySection />
       <ToolsSection />
-      <HonestStatusSection />
       <FinalCtaSection />
       <PreviousVersionSection />
       <Footer />
