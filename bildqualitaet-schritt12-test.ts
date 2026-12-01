@@ -12,7 +12,8 @@
  *      der neue nicht; die Auswahl der Sätze ist in beiden Varianten identisch.
  *
  * SCHRITT 2 (Env-Schalter für quality, src/ai/image-providers/generate.ts):
- *   Default 'high' (fail-closed), nur low|medium|high werden durchgelassen,
+ *   Default 'medium' (Owner 2026-12-01, fail-closed), nur low|medium|high
+ *   werden durchgelassen,
  *   beide Pfade (generate + edit/Variation) nutzen denselben Wert,
  *   input_fidelity/Referenz-Mechanik unverändert.
  */
@@ -217,15 +218,15 @@ function withEnv(value: string | undefined, fn: () => void) {
     else process.env[ENV_KEY] = prevEnv;
   }
 }
-withEnv(undefined, () => check("(2) Default ohne Env-Variable = 'high'", resolveImageQuality() === 'high', resolveImageQuality()));
-withEnv('high', () => check("(2) IMAGE_QUALITY=high = 'high'", resolveImageQuality() === 'high'));
-withEnv('medium', () => check("(2) IMAGE_QUALITY=medium = 'medium' (Rückweg zur alten Stufe)", resolveImageQuality() === 'medium'));
+withEnv(undefined, () => check("(2) Default ohne Env-Variable = 'medium' (Owner 2026-12-01)", resolveImageQuality() === 'medium', resolveImageQuality()));
+withEnv('high', () => check("(2) IMAGE_QUALITY=high = 'high' (Rückweg zur alten Stufe)", resolveImageQuality() === 'high'));
+withEnv('medium', () => check("(2) IMAGE_QUALITY=medium = 'medium'", resolveImageQuality() === 'medium'));
 withEnv('low', () => check("(2) IMAGE_QUALITY=low = 'low'", resolveImageQuality() === 'low'));
 for (const bad of ['auto', 'xhigh', 'max', 'x-high', 'HIGH', 'Medium', '', ' ', 'true', '2']) {
   withEnv(bad, () =>
     check(
-      `(2) ungültiger Wert ${JSON.stringify(bad)} fällt fail-closed auf 'high'`,
-      resolveImageQuality() === 'high',
+      `(2) ungültiger Wert ${JSON.stringify(bad)} fällt fail-closed auf 'medium'`,
+      resolveImageQuality() === 'medium',
       resolveImageQuality(),
     ),
   );

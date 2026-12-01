@@ -58,20 +58,25 @@ export type ImageQuality = 'low' | 'medium' | 'high';
 /**
  * Qualitätsstufe für BEIDE Bild-Pfade (Schritt 2, Owner-Freigabe 2026-10-07).
  *
- * Vorgabe: Default `'high'` — **fail-closed**. Nur die drei von der SDK
- * akzeptierten Werte (`low` | `medium` | `high`, siehe
- * node_modules/openai/resources/images.d.ts) werden durchgelassen; JEDER andere
- * Wert (unset, Tippfehler, oder Qualitätsstufen neuerer Modelle wie `auto` /
- * `xhigh` / `max`) fällt auf `'high'` zurück, damit nie ein ungültiger Wert an
- * `images.generate` / `images.edit` geht. Rückwärts-Pfad: `IMAGE_QUALITY=medium`
- * stellt exakt das alte Verhalten (Kosten) wieder her — ohne Deploy.
+ * Vorgabe: Default `'medium'` (Owner-Entscheidung 2026-12-01, Modul 2). Grund:
+ * die 2-Einheiten-Rechnung des Kampagnen-Pakets trägt nur mit `medium`
+ * (≈ 0,09–0,13 € Materialkosten gegen 0,19 € Erlös auf Pro); mit `high` wäre
+ * ein Lauf ≈ 0,48–0,61 € — deutlich negativ.
+ *
+ * **fail-closed bleibt:** Nur die drei von der SDK akzeptierten Werte (`low` |
+ * `medium` | `high`, siehe node_modules/openai/resources/images.d.ts) werden
+ * durchgelassen; JEDER andere Wert (unset, Tippfehler, oder Qualitätsstufen
+ * neuerer Modelle wie `auto` / `xhigh` / `max`) fällt auf `'medium'` zurück,
+ * damit nie ein ungültiger Wert an `images.generate` / `images.edit` geht.
+ * `IMAGE_QUALITY=high` stellt das alte Verhalten (Qualität/Kosten) wieder her —
+ * ohne Deploy. Keine UI-Auswahl.
  */
 export function resolveImageQuality(override?: string): ImageQuality {
   // Optionale Angabe je Aufruf (2026-11-30): nur für Mess-/Vergleichsläufe
-  // gedacht. Ohne Angabe bleibt exakt der bisherige Weg (Env-Schalter, Default
-  // 'high') — kein Nutzerverhalten ändert sich.
+  // gedacht. Ohne Angabe gilt der Env-Schalter, sonst der Code-Standard
+  // 'medium' (Owner 2026-12-01).
   const raw = override ?? process.env.IMAGE_QUALITY;
-  return raw === 'low' || raw === 'medium' || raw === 'high' ? raw : 'high';
+  return raw === 'low' || raw === 'medium' || raw === 'high' ? raw : 'medium';
 }
 
 // ── Modellabhängige Edit-/Variations-Optionen (Launch-Fix 2026-10-08) ─────────
@@ -139,7 +144,7 @@ export async function generateImage(
   const client = new OpenAI({ apiKey });
   const size = SIZES[ratio] ?? '1024x1024';
   const mode = imageRunMode(referenceImageData);
-  // Derselbe Env-Schalter für beide Pfade (Default 'high', siehe oben); ein
+  // Derselbe Env-Schalter für beide Pfade (Default 'medium', siehe oben); ein
   // ausdrücklich übergebener Wert hat Vorrang (nur für Messläufe).
   const quality = resolveImageQuality(qualityOverride);
 
@@ -192,7 +197,7 @@ export async function generateImage(
 // verfeinern.
 //
 // WICHTIG — hier wird NICHTS an der Qualität gedreht: derselbe Modellname
-// (`MODEL`), dieselbe Quality (`resolveImageQuality()`, Default `high`),
+// (`MODEL`), dieselbe Quality (`resolveImageQuality()`, Default `medium`),
 // dieselbe exakte Größe (`SIZES`), derselbe Prompt, dasselbe PNG-Ausgabeformat
 // (`data:image/png;base64,…` wie bei `generateImage`). Die Zwischenbilder sind
 // reine Vorschau-Stände; das ERSTE gelieferte Bild ist nicht das Endergebnis.

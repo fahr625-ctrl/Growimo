@@ -35,6 +35,28 @@ export const PIN_DESCRIPTION_MAX = 800;
 export const PIN_HEADLINE_MAX = 90;
 export const PIN_SUBLINE_MAX = 120;
 
+/** Relevante Keywords je Pin (Modul 2, 2026-12-01): höchstens 8, je ≤ 40 Zeichen. */
+export const PIN_KEYWORDS_MAX = 8;
+export const PIN_KEYWORD_MAX = 40;
+
+/** Rohliste → geprüfte Keyword-Liste (ohne Duplikate, ohne Erfindung). */
+function keywordList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of value) {
+    if (typeof item !== 'string') continue;
+    const kw = clean(item).slice(0, PIN_KEYWORD_MAX).trim();
+    if (!kw) continue;
+    const key = kw.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(kw);
+    if (out.length >= PIN_KEYWORDS_MAX) break;
+  }
+  return out;
+}
+
 export interface PinDraft {
   /** Stabile Kennung ('pin-1' … 'pin-5'). */
   id: string;
@@ -62,6 +84,11 @@ export interface PinDraft {
   title: string;
   /** Pinterest-Beschreibung (≤ 800 Zeichen). */
   description: string;
+  /**
+   * Relevante Keywords (Modul 2, 2026-12-01): höchstens 8, je ≤ 40 Zeichen.
+   * Fehlt/leer = keine Keywords (Alt-Entwürfe bleiben unverändert).
+   */
+  keywords?: string[];
   /**
    * Eigener Bildausschnitt (2026-11-17). `null`/fehlt = der Zuschnitt des
    * Layouts (`PIN_LAYOUT_CROPS`) gilt. So sind die fünf Pins von sich aus
@@ -581,6 +608,8 @@ export function sanitizePinDrafts(input: unknown, source?: PinSource): PinDraft[
       // Zuschnitt: nur prüfen, nie erfinden. Fehlt/ungültig ⇒ null ⇒ der
       // Zuschnitt des (ggf. neu gewählten) Layouts gilt.
       crop: raw.crop ? normalizeCrop(raw.crop, layoutCrop(layout)) : null,
+      // Keywords (Modul 2): nur geprüfte Zeichenketten, keine Erfindung.
+      keywords: keywordList(raw.keywords),
     });
   }
   return out;

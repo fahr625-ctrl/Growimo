@@ -1666,3 +1666,29 @@ export async function qGetLatestCheckoutConsent(clerkUserId: string): Promise<{
   };
 }
 
+
+/**
+ * Zähler um MEHRERE Einheiten atomar erhöhen (Modul 2, 2026-12-01): ein
+ * Kampagnen-Paket kostet 2 Einheiten in EINEM Vorgang. Die Bedingung
+ * `count + n <= limit` hält auch parallele Läufe exakt unter dem Limit —
+ * es gibt weiterhin genau eine Sperre. Rückgabe null = nicht genug übrig.
+ */
+export async function qIncrementUsageBy(
+  userId: string,
+  period: string,
+  limit: number,
+  units: number,
+): Promise<number | null> {
+  const uid = await ensureUserRow(userId);
+  const n = Math.max(1, Math.min(Math.trunc(Number(units) || 1), 10));
+  const sql = getDb();
+  const rows = await sql`
+    INSERT INTO usage_monthly (user_id, period, count)
+    VALUES (${uid}, ${period}, ${n})
+    ON CONFLICT (user_id, period) DO UPDATE
+      SET count = usage_monthly.count + ${n}, updated_at = NOW()
+      WHERE usage_monthly.count + ${n} <= ${limit}
+    RETURNING count
+  `;
+  return rows.length > 0 ? Number(rows[0].count) : null;
+}

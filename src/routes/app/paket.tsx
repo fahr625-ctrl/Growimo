@@ -1,0 +1,437 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Modul 2 (2026-12-01) — /app/paket: ein Feld, ein Foto, ein Knopf
+// ─────────────────────────────────────────────────────────────────────────────
+// Stufe A: ein Feld (Produkt-Idee), optional ein Foto, ein Knopf
+//          „Komplettes Paket erstellen" — 2 Einheiten und die erwartete Dauer
+//          stehen VOR dem Klick.
+// Stufe B: die Grenzen (140/900/13×20/100/500) setzt der Server durch; was
+//          korrigiert wurde, steht als Hinweis über dem Ergebnis.
+// Stufe C: Etsy-Block → 3 Pins als Galerie (zwei Spalten) → Mockup → Exporte;
+//          alles einzeln kopierbar, Bearbeiten kostet KEINE Einheit und löst
+//          keinen KI-Aufruf aus (reine Anzeige-Änderung im Browser).
+// ─────────────────────────────────────────────────────────────────────────────
+
+import { seoHead } from '~/lib/seo';
+import { createFileRoute } from '@tanstack/react-router';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { ProtectedRoute } from '~/components/ProtectedRoute';
+import { BildFortschritt } from '~/components/BildFortschritt';
+import { useTranslation } from '~/i18n';
+import { PAKET_EINHEITEN, PAKET_LIMITS, tagIstGueltig } from '~/lib/kampagne/paket';
+import { PAKET_PIN_GROESSE, runPaketServer, type PaketErgebnis } from '~/lib/kampagne/paket-server';
+import { downscalePhoto } from '~/lib/kampagne/pin-client';
+import { dataUrlToBytes, downloadBytes, pinFileName } from '~/lib/kampagne/pin-export';
+import { sanitizeEtsyTags } from '~/lib/etsy-tags';
+
+export const Route = createFileRoute('/app/paket')({
+  head: () => seoHead({ titleKey: 'meta_app_paket_title' }),
+  component: PaketPage,
+});
+
+const FIELD_CLASS =
+  'w-full min-h-11 rounded-lg border border-gray-300 bg-white px-3 py-2 text-base text-gray-900 ' +
+  'placeholder:text-gray-500 [color-scheme:light] focus:border-blue-500 focus:outline-none ' +
+  'focus:ring-1 focus:ring-blue-500 sm:text-sm';
+
+function PaketPage() {
+  return (
+    <ProtectedRoute>
+      <PaketInhalt />
+    </ProtectedRoute>
+  );
+}
+
+function PaketInhalt() {
+  const { t } = useTranslation();
+  const [idee, setIdee] = useState('');
+  const [foto, setFoto] = useState<string | null>(null);
+  const [laeuft, setLaeuft] = useState(false);
+  const [startZeit, setStartZeit] = useState<number | null>(null);
+  const [ergebnis, setErgebnis] = useState<PaketErgebnis | null>(null);
+  const [fehler, setFehler] = useState<string | null>(null);
+  const [kopiert, setKopiert] = useState<string | null>(null);
+  // Bearbeitung im Browser: kein Serveraufruf, keine Einheit, kein KI-Aufruf.
+  const [titel, setTitel] = useState('');
+  const [beschreibung, setBeschreibung] = useState('');
+  const [tagText, setTagText] = useState('');
+  const [pinTitel, setPinTitel] = useState<Record<number, string>>({});
+  const [pinBeschreibung, setPinBeschreibung] = useState<Record<number, string>>({});
+  const fotoRef = useRef<HTMLInputElement>(null);
+
+  const tags = useMemo(() => sanitizeEtsyTags(tagText.split(/[\n,]/), []), [tagText]);
+  const tagFehler = useMemo(
+    () => tagText.split(/[\n,]/).map((tag) => tag.trim()).filter((tag) => tag.length > 0 && !tagIstGueltig(tag)),
+    [tagText],
+  );
+
+  const onFoto = useCallback(async (file: File | null) => {
+    if (!file) return;
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error('read_failed'));
+      reader.readAsDataURL(file);
+    });
+    setFoto(await downscalePhoto(dataUrl));
+  }, []);
+
+  const kopieren = useCallback(async (key: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setKopiert(key);
+      setTimeout(() => setKopiert((aktuell) => (aktuell === key ? null : aktuell)), 2000);
+    } catch {
+      setKopiert(null);
+    }
+  }, []);
+
+  const starten = useCallback(async () => {
+    if (laeuft) return;
+    setFehler(null);
+    setLaeuft(true);
+    setStartZeit(Date.now());
+    try {
+      const res = await runPaketServer({
+        data: { produktIdee: idee.trim(), photoDataUrl: foto },
+      });
+      setErgebnis(res);
+      setTitel(res.etsy.titel);
+      setBeschreibung(res.etsy.beschreibung);
+      setTagText(res.etsy.tags.join('\n'));
+      const titelMap: Record<number, string> = {};
+      const textMap: Record<number, string> = {};
+      for (const pin of res.pins) {
+        titelMap[pin.index] = pin.titel;
+        textMap[pin.index] = pin.beschreibung;
+      }
+      setPinTitel(titelMap);
+      setPinBeschreibung(textMap);
+    } catch (err) {
+      const message = (err as Error)?.message ?? '';
+      setFehler(message || t.paket_fehler_allgemein);
+      setErgebnis(null);
+    } finally {
+      setLaeuft(false);
+      setStartZeit(null);
+    }
+  }, [foto, idee, laeuft, t.paket_fehler_allgemein]);
+
+  const downloadPin = (index: number, dataUrl: string) => {
+    downloadBytes(dataUrlToBytes(dataUrl), pinFileName(index - 1, `paket-${index}`), 'image/png');
+  };
+
+  return (
+    <div className="mx-auto w-full max-w-3xl px-4 py-6">
+      <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">{t.paket_title}</h1>
+      <p className="mt-1 text-sm text-gray-600">{t.paket_intro}</p>
+
+      {/* ── Stufe A: Eingabe ───────────────────────────────────────────────── */}
+      <section className="mt-5 rounded-xl border border-gray-200 bg-white p-4">
+        <label className="mb-1 block text-xs font-semibold text-gray-700" htmlFor="paket-idee">
+          {t.paket_feld_idee}
+        </label>
+        <textarea
+          id="paket-idee"
+          data-testid="paket-idee"
+          className={`${FIELD_CLASS} min-h-24`}
+          placeholder={t.paket_feld_idee_placeholder}
+          maxLength={PAKET_LIMITS.produktIdeeMax}
+          value={idee}
+          onChange={(event) => setIdee(event.target.value)}
+        />
+
+        <div className="mt-3">
+          <span className="mb-1 block text-xs font-semibold text-gray-700">{t.paket_feld_foto}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-testid="paket-foto-waehlen"
+              className="min-h-11 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-800"
+              onClick={() => fotoRef.current?.click()}
+            >
+              {foto ? t.paket_foto_wechseln : t.paket_foto_waehlen}
+            </button>
+            {foto && (
+              <button
+                type="button"
+                className="min-h-11 rounded-lg px-3 py-2 text-sm font-semibold text-gray-600 underline"
+                onClick={() => setFoto(null)}
+              >
+                {t.paket_foto_entfernen}
+              </button>
+            )}
+            <input
+              ref={fotoRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              data-testid="paket-foto-input"
+              onChange={(event) => void onFoto(event.target.files?.[0] ?? null)}
+            />
+          </div>
+          <p className="mt-1 text-xs text-gray-500">{t.paket_foto_optional}</p>
+          {foto && (
+            <img src={foto} alt="" className="mt-2 h-24 w-auto rounded-lg border border-gray-200 object-cover" />
+          )}
+        </div>
+
+        {/* Kostenpflichtiges ist VOR dem Klick sichtbar: Einheiten und Dauer. */}
+        <p data-testid="paket-kosten" className="mt-3 text-sm font-semibold text-gray-900">
+          {t.paket_kosten.replace('%d', String(PAKET_EINHEITEN))}
+        </p>
+        <p className="text-xs text-gray-600">{t.paket_dauer}</p>
+
+        <button
+          type="button"
+          data-testid="paket-starten"
+          disabled={laeuft || (!idee.trim() && !foto)}
+          className="mt-3 w-full min-h-11 rounded-lg bg-purple-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+          onClick={() => void starten()}
+        >
+          {laeuft ? t.paket_laeuft : t.paket_knopf}
+        </button>
+
+        {laeuft && (
+          <div className="mt-3">
+            <BildFortschritt
+              startZeit={startZeit}
+              schritte={[t.paket_phase_laeuft]}
+              aktivIndex={0}
+              testId="paket-fortschritt"
+            />
+          </div>
+        )}
+
+        {fehler && (
+          <p data-testid="paket-fehler" className="mt-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900">
+            {fehler}
+          </p>
+        )}
+      </section>
+
+      {ergebnis && (
+        <>
+          {/* Was korrigiert wurde, wird nicht verschwiegen. */}
+          {ergebnis.hinweise.length > 0 && (
+            <section data-testid="paket-hinweise" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+              <p className="font-semibold">{t.paket_hinweise_titel}</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                {ergebnis.hinweise.map((hinweis, i) => (
+                  <li key={`${hinweis.feld}-${hinweis.code}-${hinweis.pin ?? 0}-${i}`}>
+                    {hinweisText(t, hinweis)}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {/* ── Stufe C: Etsy-Block ──────────────────────────────────────────── */}
+          <section data-testid="paket-etsy" className="mt-4 rounded-xl border border-gray-200 bg-white p-4">
+            <h2 className="text-base font-bold text-gray-900">{t.paket_etsy_block}</h2>
+
+            <label className="mt-3 block text-xs font-semibold text-gray-700" htmlFor="paket-titel">
+              {t.paket_titel} · {titel.length}/{PAKET_LIMITS.titel}
+            </label>
+            <input
+              id="paket-titel"
+              data-testid="paket-etsy-titel"
+              className={FIELD_CLASS}
+              maxLength={PAKET_LIMITS.titel}
+              value={titel}
+              onChange={(event) => setTitel(event.target.value)}
+            />
+            <button
+              type="button"
+              className="mt-1 text-xs font-semibold text-purple-700 underline"
+              onClick={() => void kopieren('titel', titel)}
+            >
+              {kopiert === 'titel' ? t.paket_kopiert : t.paket_kopieren}
+            </button>
+
+            <label className="mt-3 block text-xs font-semibold text-gray-700" htmlFor="paket-beschreibung">
+              {t.paket_beschreibung} · {beschreibung.length}/{PAKET_LIMITS.beschreibung}
+            </label>
+            <textarea
+              id="paket-beschreibung"
+              data-testid="paket-etsy-beschreibung"
+              className={`${FIELD_CLASS} min-h-40`}
+              maxLength={PAKET_LIMITS.beschreibung}
+              value={beschreibung}
+              onChange={(event) => setBeschreibung(event.target.value)}
+            />
+            <button
+              type="button"
+              className="mt-1 text-xs font-semibold text-purple-700 underline"
+              onClick={() => void kopieren('beschreibung', beschreibung)}
+            >
+              {kopiert === 'beschreibung' ? t.paket_kopiert : t.paket_kopieren}
+            </button>
+
+            <label className="mt-3 block text-xs font-semibold text-gray-700" htmlFor="paket-tags">
+              {t.paket_tags
+                .replace('%d', String(tags.length))
+                .replace('%s', String(PAKET_LIMITS.tags))}
+            </label>
+            <textarea
+              id="paket-tags"
+              data-testid="paket-etsy-tags"
+              className={`${FIELD_CLASS} min-h-24`}
+              value={tagText}
+              onChange={(event) => setTagText(event.target.value)}
+            />
+            {tagFehler.length > 0 && (
+              <p className="mt-1 text-xs text-red-700">
+                {t.paket_tags_zu_lang.replace('%s', tagFehler.join(', '))}
+              </p>
+            )}
+            <button
+              type="button"
+              className="mt-1 text-xs font-semibold text-purple-700 underline"
+              onClick={() => void kopieren('tags', tags.join(', '))}
+            >
+              {kopiert === 'tags' ? t.paket_kopiert : t.paket_kopieren}
+            </button>
+          </section>
+
+          {/* ── Stufe C: 3 Pins als Galerie (zwei Spalten) ───────────────────── */}
+          <section data-testid="paket-pins" className="mt-4">
+            <h2 className="text-base font-bold text-gray-900">{t.paket_pins_block}</h2>
+            <div className="mt-2 grid grid-cols-2 gap-3">
+              {ergebnis.pins.map((pin) => (
+                <div
+                  key={pin.index}
+                  data-testid={`paket-pin-${pin.index}`}
+                  className="rounded-xl border border-gray-200 bg-white p-2"
+                >
+                  <p className="text-xs font-semibold text-gray-500">
+                    {t.paket_pin.replace('%d', String(pin.index))} · {pin.designName}
+                  </p>
+                  {pin.dataUrl ? (
+                    <img
+                      src={pin.dataUrl}
+                      alt=""
+                      className="mt-1 w-full rounded-lg border border-gray-200"
+                      width={PAKET_PIN_GROESSE.breite}
+                      height={PAKET_PIN_GROESSE.hoehe}
+                    />
+                  ) : (
+                    <p className="mt-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
+                      {pin.fehler === 'kein_foto'
+                        ? t.paket_pin_kein_foto
+                        : t.paket_pin_fehler.replace('%d', String(pin.index))}
+                    </p>
+                  )}
+
+                  <input
+                    className={`${FIELD_CLASS} mt-2 text-xs`}
+                    maxLength={PAKET_LIMITS.pinTitel}
+                    value={pinTitel[pin.index] ?? ''}
+                    onChange={(event) =>
+                      setPinTitel((alt) => ({ ...alt, [pin.index]: event.target.value }))
+                    }
+                  />
+                  <textarea
+                    className={`${FIELD_CLASS} mt-1 min-h-20 text-xs`}
+                    maxLength={PAKET_LIMITS.pinBeschreibung}
+                    value={pinBeschreibung[pin.index] ?? ''}
+                    onChange={(event) =>
+                      setPinBeschreibung((alt) => ({ ...alt, [pin.index]: event.target.value }))
+                    }
+                  />
+                  {pin.keywords.length > 0 && (
+                    <p className="mt-1 text-[11px] text-gray-500">
+                      {t.paket_keywords}: {pin.keywords.join(', ')}
+                    </p>
+                  )}
+                  <div className="mt-1 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      className="text-xs font-semibold text-purple-700 underline"
+                      onClick={() =>
+                        void kopieren(
+                          `pin-${pin.index}`,
+                          `${pinTitel[pin.index] ?? ''}\n\n${pinBeschreibung[pin.index] ?? ''}`,
+                        )
+                      }
+                    >
+                      {kopiert === `pin-${pin.index}` ? t.paket_kopiert : t.paket_kopieren}
+                    </button>
+                    {pin.dataUrl && (
+                      <button
+                        type="button"
+                        className="text-xs font-semibold text-purple-700 underline"
+                        onClick={() => downloadPin(pin.index, pin.dataUrl as string)}
+                      >
+                        {t.paket_download_png}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* ── Stufe C: Mockup (nur mit Foto) ───────────────────────────────── */}
+          <section data-testid="paket-mockup" className="mt-4 rounded-xl border border-gray-200 bg-white p-4">
+            <h2 className="text-base font-bold text-gray-900">{t.paket_mockup_block}</h2>
+            {ergebnis.mockup ? (
+              <>
+                <img src={ergebnis.mockup.dataUrl} alt="" className="mt-2 w-full max-w-sm rounded-lg border border-gray-200" />
+                <button
+                  type="button"
+                  className="mt-2 text-xs font-semibold text-purple-700 underline"
+                  onClick={() =>
+                    downloadBytes(
+                      dataUrlToBytes(ergebnis.mockup!.dataUrl),
+                      pinFileName(0, 'mockup'),
+                      'image/png',
+                    )
+                  }
+                >
+                  {t.paket_download_png}
+                </button>
+              </>
+            ) : (
+              <p data-testid="paket-mockup-hinweis" className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                {t.paket_mockup_ohne_foto}
+              </p>
+            )}
+          </section>
+
+          <p data-testid="paket-einheiten" className="mt-4 text-xs text-gray-600">
+            {t.paket_verbleibend.replace('%d', String(ergebnis.einheiten.verbleibend))}
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Hinweis-Text (Feld + Grund) — übersetzt, nie roh aus dem Server. */
+function hinweisText(
+  t: ReturnType<typeof useTranslation>['t'],
+  hinweis: { feld: string; code: string; pin: number | null; anzahl: number | null },
+): string {
+  const feld =
+    hinweis.feld === 'etsy.titel'
+      ? t.paket_feldname_etsy_titel
+      : hinweis.feld === 'etsy.beschreibung'
+        ? t.paket_feldname_etsy_beschreibung
+        : hinweis.feld === 'etsy.tags'
+          ? t.paket_feldname_etsy_tags
+          : hinweis.feld === 'pin.titel'
+            ? t.paket_feldname_pin_titel
+            : hinweis.feld === 'pin.beschreibung'
+              ? t.paket_feldname_pin_beschreibung
+              : hinweis.feld === 'pin.keywords'
+                ? t.paket_feldname_pin_keywords
+                : t.paket_feldname_pin_overlay;
+  const wo = hinweis.pin ? ` (${t.paket_pin.replace('%d', String(hinweis.pin))})` : '';
+  if (hinweis.code === 'gekuerzt') return t.paket_hinweis_gekuerzt.replace('%s', feld).replace('%s', wo);
+  if (hinweis.code === 'ergaenzt') return t.paket_hinweis_ergaenzt.replace('%s', feld).replace('%s', wo);
+  if (hinweis.code === 'ersetzt') return t.paket_hinweis_ersetzt.replace('%s', feld).replace('%s', wo);
+  return t.paket_hinweis_unvollstaendig
+    .replace('%s', feld)
+    .replace('%s', wo)
+    .replace('%d', String(hinweis.anzahl ?? 0));
+}

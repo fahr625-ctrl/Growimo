@@ -244,6 +244,17 @@ function AppSidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
       ),
     },
     {
+      // Modul 2 (2026-12-01): ein Feld, ein Foto, ein Knopf - das komplette Paket.
+      label: t.sidebar_paket,
+      to: "/app/paket",
+      icon: (active: boolean) => (
+        <svg className={`h-5 w-5 ${active ? "text-blue-600" : "text-gray-400"}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M21 7.5l-9-4.5-9 4.5 9 4.5 9-4.5z" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M3 7.5v9l9 4.5 9-4.5v-9M12 12v9" />
+        </svg>
+      ),
+    },
+    {
       label: t.sidebar_image_studio,
       to: "/app/image-studio",
       icon: (active: boolean) => (
