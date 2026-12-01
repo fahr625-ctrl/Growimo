@@ -133,13 +133,38 @@ function cut(text: string, max: number): { text: string; gekuerzt: boolean } {
   return { text: clip(value, max), gekuerzt: true };
 }
 
+// ── Plattformname raus aus Produkttexten (Owner-Test 2026-12-03) ──────────────
+// Der System-Prompt verbietet „Growimo" in den Texten — Prompt ist aber Bitte,
+// das Backend ist Pflicht. Deshalb wird der Plattformname HIER entfernt: „von
+// Growimo" verschwindet samt Präposition, danach werden doppelte Leerzeichen und
+// verwaiste Satzzeichen aufgeräumt. Jede Entfernung wird als Hinweis gemeldet
+// (nichts wird still verändert).
+const PLATTFORM_MUSTER = /growimo(?:\.app)?/gi;
+const PLATTFORM_PRUEFUNG = /growimo(?:\.app)?/i;
+
+export function ohnePlattformName(wert: string): { text: string; ersetzt: boolean } {
+  const value = wert ?? '';
+  if (!PLATTFORM_PRUEFUNG.test(value)) return { text: value, ersetzt: false };
+  let out = value.replace(PLATTFORM_MUSTER, ' ');
+  // Zurückbleibende Präposition („von ", „bei ", „by ") fällt mit weg.
+  out = out.replace(/\b(von|bei|für|fuer|durch|mit|by|from|at)\s+(?=[\s,.;:!?–—-]|$)/gi, ' ');
+  out = out
+    .replace(/\s+([,.;:!?])/g, '$1')
+    .replace(/([,;:])(\s*[,;:])+/g, '$1')
+    .replace(/^[\s,;:–—-]+/, '')
+    .replace(/[\s,;:–—-]+$/, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  return { text: out, ersetzt: out !== value.trim() };
+}
+
 function keywordList(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   const seen = new Set<string>();
   const out: string[] = [];
   for (const item of value) {
     if (typeof item !== 'string') continue;
-    const kw = clean(item).slice(0, PAKET_LIMITS.keywordZeichen).trim();
+    const kw = ohnePlattformName(clean(item)).text.slice(0, PAKET_LIMITS.keywordZeichen).trim();
     if (!kw) continue;
     const key = kw.toLowerCase();
     if (seen.has(key)) continue;
@@ -170,12 +195,16 @@ export function normalizePaket(raw: unknown): PaketPruefung {
 
   // ── Etsy ───────────────────────────────────────────────────────────────────
   const etsyRaw = (source.etsy ?? {}) as Record<string, unknown>;
-  const titelCut = cut(str(etsyRaw.titel), PAKET_LIMITS.titel);
+  const titelOhnePlattform = ohnePlattformName(str(etsyRaw.titel));
+  const titelCut = cut(titelOhnePlattform.text, PAKET_LIMITS.titel);
   if (!titelCut.text) fehler.push('etsy_titel');
+  else if (titelOhnePlattform.ersetzt) hinweise.push(hinweis('etsy.titel', 'ersetzt'));
   else if (titelCut.gekuerzt) hinweise.push(hinweis('etsy.titel', 'gekuerzt'));
 
-  const beschreibungCut = cut(str(etsyRaw.beschreibung), PAKET_LIMITS.beschreibung);
+  const beschreibungOhnePlattform = ohnePlattformName(str(etsyRaw.beschreibung));
+  const beschreibungCut = cut(beschreibungOhnePlattform.text, PAKET_LIMITS.beschreibung);
   if (!beschreibungCut.text) fehler.push('etsy_beschreibung');
+  else if (beschreibungOhnePlattform.ersetzt) hinweise.push(hinweis('etsy.beschreibung', 'ersetzt'));
   else if (beschreibungCut.gekuerzt) hinweise.push(hinweis('etsy.beschreibung', 'gekuerzt'));
 
   // ── Pins (genau 3) ─────────────────────────────────────────────────────────
@@ -184,21 +213,25 @@ export function normalizePaket(raw: unknown): PaketPruefung {
   for (let i = 0; i < PAKET_DESIGNS.length; i++) {
     const pinRaw = (pinsRaw[i] ?? {}) as Record<string, unknown>;
     const nr = i + 1;
-    const titel = cut(str(pinRaw.titel), PAKET_LIMITS.pinTitel);
+    const titelOhnePlattform = ohnePlattformName(str(pinRaw.titel));
+    const titel = cut(titelOhnePlattform.text, PAKET_LIMITS.pinTitel);
     if (!titel.text) {
       fehler.push(`pin_${nr}_titel`);
       continue;
     }
-    if (titel.gekuerzt) hinweise.push(hinweis('pin.titel', 'gekuerzt', nr));
+    if (titelOhnePlattform.ersetzt) hinweise.push(hinweis('pin.titel', 'ersetzt', nr));
+    else if (titel.gekuerzt) hinweise.push(hinweis('pin.titel', 'gekuerzt', nr));
 
-    const beschreibung = cut(str(pinRaw.beschreibung), PAKET_LIMITS.pinBeschreibung);
+    const beschreibungOhnePlattform = ohnePlattformName(str(pinRaw.beschreibung));
+    const beschreibung = cut(beschreibungOhnePlattform.text, PAKET_LIMITS.pinBeschreibung);
     if (!beschreibung.text) fehler.push(`pin_${nr}_beschreibung`);
+    else if (beschreibungOhnePlattform.ersetzt) hinweise.push(hinweis('pin.beschreibung', 'ersetzt', nr));
     else if (beschreibung.gekuerzt) hinweise.push(hinweis('pin.beschreibung', 'gekuerzt', nr));
 
     const keywords = keywordList(pinRaw.keywords);
     if (keywords.length === 0) hinweise.push(hinweis('pin.keywords', 'unvollstaendig', nr));
 
-    const overlayRaw = cut(str(pinRaw.overlay), PAKET_LIMITS.overlay);
+    const overlayRaw = cut(ohnePlattformName(str(pinRaw.overlay)).text, PAKET_LIMITS.overlay);
     let overlay = overlayRaw.text;
     if (!overlay) {
       // Kein erfundenes Overlay: nur der gelieferte Pin-Titel, gekürzt.
@@ -207,7 +240,7 @@ export function normalizePaket(raw: unknown): PaketPruefung {
     } else if (overlayRaw.gekuerzt) {
       hinweise.push(hinweis('pin.overlay', 'gekuerzt', nr));
     }
-    const unterzeile = cut(str(pinRaw.unterzeile), PAKET_LIMITS.unterzeile);
+    const unterzeile = cut(ohnePlattformName(str(pinRaw.unterzeile)).text, PAKET_LIMITS.unterzeile);
 
     pins.push({
       index: nr,
@@ -221,7 +254,10 @@ export function normalizePaket(raw: unknown): PaketPruefung {
   }
 
   // ── Tags: genau 13, jeder ≤ 20 Zeichen, nie aufgefüllt ─────────────────────
-  const tagsRaw = Array.isArray(etsyRaw.tags) ? etsyRaw.tags.filter((t): t is string => typeof t === 'string') : [];
+  const tagsRawRoh = Array.isArray(etsyRaw.tags) ? etsyRaw.tags.filter((t): t is string => typeof t === 'string') : [];
+  // Auch in den Tags hat der Plattformname nichts verloren (`#growimo` & Co.).
+  const tagsRaw = tagsRawRoh.map((tag) => ohnePlattformName(tag).text).filter((tag) => tag.length > 0);
+  if (tagsRaw.length !== tagsRawRoh.length) hinweise.push(hinweis('etsy.tags', 'ersetzt'));
   const zuLang = tagsRaw.some((t) => clean(t).length > PAKET_LIMITS.tagZeichen);
   // Auffüllen NUR aus Begriffen desselben Laufs (Titel-Segmente, Pin-Keywords).
   const fallbacks: string[] = [

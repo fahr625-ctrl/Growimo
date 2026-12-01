@@ -224,7 +224,8 @@ function PaketInhalt() {
         <p data-testid="paket-kosten" className="mt-3 text-sm font-semibold text-gray-900">
           {t.paket_kosten.replace('%d', String(PAKET_EINHEITEN))}
         </p>
-        <p className="text-xs text-gray-600">{t.paket_dauer}</p>
+        {/* Ohne Foto kommt ein KI-Bildaufruf dazu — die Dauer steht ehrlich da. */}
+        <p className="text-xs text-gray-600">{foto ? t.paket_dauer : t.paket_dauer_ohne_foto}</p>
 
         <button
           type="button"
@@ -353,6 +354,15 @@ function PaketInhalt() {
           {/* ── Stufe C: 3 Pins als Galerie (zwei Spalten) ───────────────────── */}
           <section data-testid="paket-pins" className="mt-4">
             <h2 className="text-base font-bold text-gray-900">{t.paket_pins_block}</h2>
+            {/* Ohne Foto: das Pin-Bild kommt von der KI — gesagt, nicht verschwiegen. */}
+            {ergebnis.kiBild && (
+              <p
+                data-testid="paket-ki-bild-hinweis"
+                className="mt-2 rounded-lg border border-blue-300 bg-blue-50 px-3 py-2 text-xs text-blue-900"
+              >
+                {t.paket_ki_bild_hinweis}
+              </p>
+            )}
             <div className="mt-2 grid grid-cols-2 gap-3">
               {ergebnis.pins.map((pin) => (
                 <div

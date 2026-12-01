@@ -12,8 +12,13 @@
 // Fehlschlag in 4–6 ⇒ keine Buchung. Ein einzelner Pin, der am Renderer
 // scheitert, wird benannt und bricht die anderen nicht ab.
 //
-// Kein KI-Bild: das Mockup ist `composeMockup` aus dem hochgeladenen Foto,
-// die Pins sind `renderPinPng` aus demselben Foto. Keine neuen Fixkosten.
+// Ohne Foto (Owner-Test 2026-12-03): der Renderer braucht ein Bild, deshalb
+// erzeugt `generateImage` (gpt-image-2, `medium`) EIN Produktbild zur
+// Produkt-Idee und die drei Pins entstehen daraus. Das Etsy-Mockup bleibt in
+// diesem Fall AUS — eine Komposition braucht das echte Produktfoto, ein
+// KI-Bild wäre kein originalgetreues Mockup. Der Hinweis darauf bleibt sichtbar
+// (`mockupHinweis`), und `kiBild` sagt, woher das Pin-Bild kommt.
+// Mit Foto bleibt alles wie bisher: Komposition aus dem Foto, kein KI-Bild.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { createServerFn } from '@tanstack/react-start';
@@ -21,6 +26,7 @@ import { CAMPAIGN_LIMITS, parseImageDataUrl } from './campaign';
 import { prepareCampaignPhoto } from './campaign-server';
 import { PAKET_DESIGNS, PAKET_EINHEITEN, PAKET_LIMITS, normalizePaket, paketToPinDrafts, type PaketHinweis, type PaketText } from './paket';
 import { generatePaketText, paketChatOpenAI, type PaketChat } from './paket-text';
+import { buildPinImagePrompt } from './pin-image-prompt';
 import { PIN_DESIGN_NAMES, renderPinPng, type PinBrand } from './pin-render';
 import type { PinBrandInput } from './pin-server';
 import { sanitizePinDrafts } from './pin-drafts';
@@ -57,6 +63,11 @@ export interface PaketErgebnis {
   mockup: PaketMockup | null;
   /** 'kein_foto' = ehrlicher Hinweis statt eines erfundenen Mockups. */
   mockupHinweis: 'kein_foto' | null;
+  /**
+   * true = die Pins zeigen ein KI-erzeugtes Produktbild zur Produkt-Idee
+   * (kein Foto hochgeladen). Wird angezeigt, nicht verschwiegen.
+   */
+  kiBild: boolean;
   hinweise: PaketHinweis[];
   /**
    * Kontingent-Stand NACH dem Lauf. Fehlt im aus der Datenbank geladenen Paket:
@@ -74,6 +85,7 @@ export class PaketError extends Error {
     | 'usage_limit'
     | 'rate_limit'
     | 'text_failed'
+    | 'bild_failed'
     | 'unvollstaendig'
     | 'render_failed'
     | 'speichern_fehler';
@@ -140,6 +152,36 @@ function brandContextFor(profile: BrandProfile | null): string {
       ? 'ANREDE (verbindlich): durchgehend Sie-Form, professionell.'
       : 'ANREDE (verbindlich): durchgehend Du-Form, locker und nahbar.',
   ].join('\n');
+}
+
+/**
+ * Bildprompt für das KI-Produktbild OHNE Foto (2026-12-03).
+ *
+ * Genutzt wird `buildPinImagePrompt` — derselbe Baustein wie beim „Pin-Bild aus
+ * Text": 2:3-Hochformat, untere Bildhälfte ruhig (dort sitzt später die
+ * Textfläche des Renderers), KEIN Text und KEIN Logo im Bild. Das Motiv besteht
+ * ausschließlich aus der Produkt-Idee; Markenfarben fließen als Farbstimmung ein.
+ * `null` = nichts zu beschreiben, dann gibt es kein Bild (fail-closed).
+ */
+function kiBildPromptFor(
+  produktIdee: string,
+  profile: BrandProfile | null,
+  pinTitel: string,
+  pinBeschreibung: string,
+): string | null {
+  const aktiv = profile && profile.enabled !== false ? profile : null;
+  return buildPinImagePrompt({
+    productIdea: produktIdee,
+    title: pinTitel,
+    description: pinBeschreibung,
+    brand: aktiv
+      ? {
+          primaryColor: isHexColor(aktiv.primaryColor) ? aktiv.primaryColor : null,
+          secondaryColor: isHexColor(aktiv.secondaryColor) ? aktiv.secondaryColor : null,
+          tonality: aktiv.tonality ?? null,
+        }
+      : null,
+  });
 }
 
 /** Marke für den Renderer: Farben/Schrift/Logo aus dem Profil, sonst neutral. */
@@ -219,6 +261,11 @@ export async function runPaket(
     schriftenBereitstellen: () => Promise<void>;
     /** Baut das Mockup (`compose.ts`, `sharp`) — im Handler geladen. */
     mockupKomponieren: (foto: Uint8Array) => Promise<PaketMockup | null>;
+    /**
+     * EIN KI-Produktbild zur Produkt-Idee (gpt-image-2, `medium`, 2:3) — nur
+     * ohne Foto. Im Handler geladen (`generate.ts` zieht `openai`).
+     */
+    bildErzeugen: (prompt: string) => Promise<{ url: string }>;
   },
 ): Promise<PaketErgebnis> {
   const start = Date.now();
@@ -260,6 +307,39 @@ export async function runPaket(
     ? new Uint8Array(Buffer.from(parseImageDataUrl(photoDataUrl)!.base64, 'base64'))
     : null;
 
+  // ── Pin-Bild: Foto ODER (ohne Foto) EIN KI-Produktbild zur Idee ────────────
+  // Der Renderer braucht ein Bild. Ohne Foto wird EIN Bild erzeugt (gpt-image-2,
+  // `medium`, 2:3) und für alle drei Pins verwendet — ein Aufruf, nicht drei.
+  // Scheitert der Bildaufruf, bricht der Lauf VOR Speichern und Buchung ab:
+  // für reine Texte wären 2 Einheiten nicht ehrlich.
+  let kiBild = false;
+  let pinBildBytes = photoBytes;
+  if (!pinBildBytes) {
+    const prompt = kiBildPromptFor(
+      produktIdee,
+      deps.brandProfile,
+      paket.pins[0]?.titel ?? '',
+      paket.pins[0]?.beschreibung ?? '',
+    );
+    if (!prompt) throw new PaketError('invalid_input', 'Eingabe unvollständig.', ['produkt_idee_required']);
+    let bildUrl: string;
+    try {
+      bildUrl = (await deps.bildErzeugen(prompt)).url;
+    } catch (err) {
+      console.error('[paket] KI-Produktbild fehlgeschlagen:', (err as Error).message);
+      throw new PaketError(
+        'bild_failed',
+        'Das Produktbild konnte nicht erzeugt werden. Es wurde nichts gebucht.',
+      );
+    }
+    const parsedBild = parseImageDataUrl(bildUrl);
+    if (!parsedBild) {
+      throw new PaketError('bild_failed', 'Das Produktbild war unlesbar. Es wurde nichts gebucht.');
+    }
+    pinBildBytes = new Uint8Array(Buffer.from(parsedBild.base64, 'base64'));
+    kiBild = true;
+  }
+
   const pins: PaketPinErgebnis[] = paket.pins.map((pin) => ({
     index: pin.index,
     design: pin.design,
@@ -271,43 +351,39 @@ export async function runPaket(
     fehler: null,
   }));
 
-  // Ohne Foto gibt es keine Pins (der Renderer braucht ein Bild) — das wird
-  // benannt, nicht verschluckt.
-  if (photoBytes) {
-    await deps.schriftenBereitstellen();
-    for (let i = 0; i < drafts.length && i < pins.length; i++) {
-      const draft = drafts[i];
-      try {
-        const result = await renderPinPng({
-          photo: photoBytes,
-          layout: draft.layout,
-          crop: draft.crop ?? null,
-          overlay: {
-            textColor: draft.textColor,
-            align: draft.align,
-            offsetY: draft.offsetY,
-            fontId: draft.fontId ?? null,
-            panelColor: draft.panelColor ?? null,
-            accentColor: draft.accentColor ?? null,
-          },
-          brandLine,
-          brand,
-          logo: logoBytes,
-          title: draft.headline,
-          subtitle: draft.subline || null,
-          // Kampagnen-Grenze (2026-11-30 §4): Textfläche ≤ 25 %, Produkt frei.
-          panelLimit: { maxShare: 0.25, forbidProductCover: true },
-        });
-        pins[i].dataUrl = `data:image/png;base64,${result.png.toString('base64')}`;
-      } catch (err) {
-        pins[i].fehler = (err as Error).message;
-      }
+  // Drei Pins aus demselben Bild; ein gescheiterter Pin wird benannt.
+  await deps.schriftenBereitstellen();
+  for (let i = 0; i < drafts.length && i < pins.length; i++) {
+    const draft = drafts[i];
+    try {
+      const result = await renderPinPng({
+        photo: pinBildBytes,
+        layout: draft.layout,
+        crop: draft.crop ?? null,
+        overlay: {
+          textColor: draft.textColor,
+          align: draft.align,
+          offsetY: draft.offsetY,
+          fontId: draft.fontId ?? null,
+          panelColor: draft.panelColor ?? null,
+          accentColor: draft.accentColor ?? null,
+        },
+        brandLine,
+        brand,
+        logo: logoBytes,
+        title: draft.headline,
+        subtitle: draft.subline || null,
+        // Kampagnen-Grenze (2026-11-30 §4): Textfläche ≤ 25 %, Produkt frei.
+        panelLimit: { maxShare: 0.25, forbidProductCover: true },
+      });
+      pins[i].dataUrl = `data:image/png;base64,${result.png.toString('base64')}`;
+    } catch (err) {
+      pins[i].fehler = (err as Error).message;
     }
-  } else {
-    for (const pin of pins) pin.fehler = 'kein_foto';
   }
 
-  // Mockup nur mit Foto — Komposition, kein KI-Bild.
+  // Mockup NUR mit echtem Foto — Komposition, kein KI-Bild. Ohne Foto bleibt es
+  // aus und der ehrliche Hinweis steht in der Oberfläche (`mockupHinweis`).
   const mockup = photoBytes ? await deps.mockupKomponieren(photoBytes) : null;
 
   // 7) ERST speichern (in der Hülle), DANN buchen — und nur, wenn alles fertig ist.
@@ -316,6 +392,7 @@ export async function runPaket(
     pins,
     mockup,
     mockupHinweis: mockup ? null : 'kein_foto',
+    kiBild,
     hinweise: paket.hinweise,
     dauerSekunden: Math.max(0, Math.round((Date.now() - start) / 1000)),
     brandAngewendet: brandInput.applied === true,
@@ -370,6 +447,8 @@ export const runPaketServer = createServerFn({ method: 'POST' })
     // (`sharp`) duerfen nie in den Client-Graphen geraten (2026-12-02).
     const { ensurePinFonts } = await import('./pin-font');
     const { composeMockup } = await import('~/lib/mockup/compose');
+    // gpt-image-2 (medium ist der Code-Standard, `resolveImageQuality`).
+    const { generateImage } = await import('~/ai/image-providers/generate');
 
     return runPaket(
       { produktIdee: data.produktIdee, photoDataUrl },
@@ -379,6 +458,8 @@ export const runPaketServer = createServerFn({ method: 'POST' })
         chat: paketChatOpenAI,
         schriftenBereitstellen: ensurePinFonts,
         mockupKomponieren: (foto) => composePaketMockup(foto, composeMockup),
+        // 2:3 = 1024 × 1536, dasselbe Hochformat wie die Pins.
+        bildErzeugen: (prompt) => generateImage(prompt, '2:3'),
         vorpruefen: async () => {
           if (istOwner) return;
           const jetzt = await guard.getUsageInfo(clerkId);
