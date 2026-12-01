@@ -2945,6 +2945,14 @@ export const de = {
   paket_mockup_ohne_foto:
     'Ohne dein Produktfoto bleibt das Mockup aus: eine originalgetreue Komposition braucht das echte Produkt, ein KI-Bild wäre keine.',
   paket_verbleibend: 'Verbleibende Einheiten: %d',
+  paket_export_block: 'Alles mitnehmen',
+  paket_export_zip: 'Alle Grafiken als ZIP',
+  paket_export_zip_anzahl: 'Enthält alle fertigen Grafiken: %d.',
+  paket_export_zip_keine: 'Es ist noch keine Grafik fertig — es gibt nichts zu zippen.',
+  paket_export_csv: 'Pinterest-Planungsdatei (.csv)',
+  paket_export_csv_hinweis:
+    'Die Spalte „Media URL“ bleibt leer: Pinterest verlangt dort eine öffentlich erreichbare Bild-URL, und Growimo stellt keine Bilder ins Netz. Lade die Pin-Dateien aus dem ZIP bei Pinterest hoch und trage die URL dort ein — der Rest der Zeile steht schon drin.',
+  paket_export_fehler: 'Der Export hat nicht geklappt. Bitte noch einmal versuchen.',
   paket_hinweise_titel: 'Angepasst, damit es den Grenzen entspricht:',
   paket_hinweis_gekuerzt: '%s%s wurde an der Wortgrenze gekürzt.',
   paket_hinweis_ergaenzt: '%s%s wurde aus dem gelieferten Text ergänzt.',

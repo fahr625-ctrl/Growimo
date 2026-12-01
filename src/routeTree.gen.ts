@@ -35,6 +35,7 @@ import { Route as AppKampagneRouteImport } from './routes/app/kampagne'
 import { Route as AppKontoLoeschenRouteImport } from './routes/app/konto-loeschen'
 import { Route as AppNewProjectRouteImport } from './routes/app/new-project'
 import { Route as AppPackageRouteImport } from './routes/app/package'
+import { Route as AppPaketRouteImport } from './routes/app/paket'
 import { Route as AppPerformanceRouteImport } from './routes/app/performance'
 import { Route as AppPricingRouteImport } from './routes/app/pricing'
 import { Route as AppSettingsRouteImport } from './routes/app/settings'
@@ -178,6 +179,11 @@ const AppPackageRoute = AppPackageRouteImport.update({
   path: '/package',
   getParentRoute: () => AppRoute,
 } as any)
+const AppPaketRoute = AppPaketRouteImport.update({
+  id: '/paket',
+  path: '/paket',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppPerformanceRoute = AppPerformanceRouteImport.update({
   id: '/performance',
   path: '/performance',
@@ -265,6 +271,7 @@ export interface FileRoutesByFullPath {
   '/app/konto-loeschen': typeof AppKontoLoeschenRoute
   '/app/new-project': typeof AppNewProjectRoute
   '/app/package': typeof AppPackageRoute
+  '/app/paket': typeof AppPaketRoute
   '/app/performance': typeof AppPerformanceRoute
   '/app/pricing': typeof AppPricingRoute
   '/app/settings': typeof AppSettingsRoute
@@ -304,6 +311,7 @@ export interface FileRoutesByTo {
   '/app/konto-loeschen': typeof AppKontoLoeschenRoute
   '/app/new-project': typeof AppNewProjectRoute
   '/app/package': typeof AppPackageRoute
+  '/app/paket': typeof AppPaketRoute
   '/app/performance': typeof AppPerformanceRoute
   '/app/pricing': typeof AppPricingRoute
   '/app/settings': typeof AppSettingsRoute
@@ -345,6 +353,7 @@ export interface FileRoutesById {
   '/app/konto-loeschen': typeof AppKontoLoeschenRoute
   '/app/new-project': typeof AppNewProjectRoute
   '/app/package': typeof AppPackageRoute
+  '/app/paket': typeof AppPaketRoute
   '/app/performance': typeof AppPerformanceRoute
   '/app/pricing': typeof AppPricingRoute
   '/app/settings': typeof AppSettingsRoute
@@ -387,6 +396,7 @@ export interface FileRouteTypes {
     | '/app/konto-loeschen'
     | '/app/new-project'
     | '/app/package'
+    | '/app/paket'
     | '/app/performance'
     | '/app/pricing'
     | '/app/settings'
@@ -426,6 +436,7 @@ export interface FileRouteTypes {
     | '/app/konto-loeschen'
     | '/app/new-project'
     | '/app/package'
+    | '/app/paket'
     | '/app/performance'
     | '/app/pricing'
     | '/app/settings'
@@ -466,6 +477,7 @@ export interface FileRouteTypes {
     | '/app/konto-loeschen'
     | '/app/new-project'
     | '/app/package'
+    | '/app/paket'
     | '/app/performance'
     | '/app/pricing'
     | '/app/settings'
@@ -678,6 +690,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPackageRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/paket': {
+      id: '/app/paket'
+      path: '/paket'
+      fullPath: '/app/paket'
+      preLoaderRoute: typeof AppPaketRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/performance': {
       id: '/app/performance'
       path: '/performance'
@@ -781,6 +800,7 @@ interface AppRouteChildren {
   AppKontoLoeschenRoute: typeof AppKontoLoeschenRoute
   AppNewProjectRoute: typeof AppNewProjectRoute
   AppPackageRoute: typeof AppPackageRoute
+  AppPaketRoute: typeof AppPaketRoute
   AppPerformanceRoute: typeof AppPerformanceRoute
   AppPricingRoute: typeof AppPricingRoute
   AppSettingsRoute: typeof AppSettingsRoute
@@ -812,6 +832,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppKontoLoeschenRoute: AppKontoLoeschenRoute,
   AppNewProjectRoute: AppNewProjectRoute,
   AppPackageRoute: AppPackageRoute,
+  AppPaketRoute: AppPaketRoute,
   AppPerformanceRoute: AppPerformanceRoute,
   AppPricingRoute: AppPricingRoute,
   AppSettingsRoute: AppSettingsRoute,

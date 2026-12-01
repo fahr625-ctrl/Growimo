@@ -25,7 +25,12 @@ import { PAKET_LIMITS, PAKET_PIN_GROESSE, paketEinheiten, tagIstGueltig } from '
 import { runPaketServer, type PaketErgebnis } from '~/lib/kampagne/paket-server';
 import { loadPaketServer } from '~/lib/kampagne/paket-speicher';
 import { downscalePhoto } from '~/lib/kampagne/pin-client';
-import { dataUrlToBytes, downloadBytes, pinFileName } from '~/lib/kampagne/pin-export';
+import { buildZip, dataUrlToBytes, downloadBytes, pinFileName } from '~/lib/kampagne/pin-export';
+import {
+  buildPinterestCsv,
+  paketZipDateiname,
+  pinterestCsvDateiname,
+} from '~/lib/kampagne/paket-export';
 import { sanitizeEtsyTags } from '~/lib/etsy-tags';
 
 export const Route = createFileRoute('/app/paket')({
@@ -55,6 +60,8 @@ function PaketInhalt() {
   const [ergebnis, setErgebnis] = useState<PaketErgebnis | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [kopiert, setKopiert] = useState<string | null>(null);
+  // Export (Modul 3): reines Rechnen im Browser — kein KI-Aufruf, keine Einheit.
+  const [exportFehler, setExportFehler] = useState(false);
   // Zeitpunkt der Wiederherstellung aus der Datenbank (null = frischer Lauf).
   const [wiederhergestellt, setWiederhergestellt] = useState<string | null>(null);
   // Bearbeitung im Browser: kein Serveraufruf, keine Einheit, kein KI-Aufruf.
@@ -168,6 +175,56 @@ function PaketInhalt() {
   const downloadPin = (index: number, dataUrl: string) => {
     downloadBytes(dataUrlToBytes(dataUrl), pinFileName(index - 1, `paket-${index}`), 'image/png');
   };
+
+  // Was wirklich fertig ist: das Mockup (nur mit Foto) und jeder gelungene Pin.
+  const grafiken = useMemo(() => {
+    const liste: { name: string; dataUrl: string }[] = [];
+    if (ergebnis?.mockup) liste.push({ name: 'mockup.png', dataUrl: ergebnis.mockup.dataUrl });
+    for (const pin of ergebnis?.pins ?? []) {
+      if (pin.dataUrl) liste.push({ name: pinFileName(pin.index - 1, pin.design), dataUrl: pin.dataUrl });
+    }
+    return liste;
+  }, [ergebnis]);
+
+  /** Alle fertigen Grafiken in einem Archiv — dieselben Bytes wie im Bild. */
+  const zipLaden = useCallback(() => {
+    if (grafiken.length === 0) return;
+    setExportFehler(false);
+    try {
+      const entries = grafiken.map((grafik) => ({
+        name: grafik.name,
+        bytes: dataUrlToBytes(grafik.dataUrl),
+      }));
+      downloadBytes(buildZip(entries), paketZipDateiname(titel || idee), 'application/zip');
+    } catch {
+      setExportFehler(true);
+    }
+  }, [grafiken, idee, titel]);
+
+  /**
+   * Pinterests Bulk-Upload-Datei: die acht Spalten in Pinterests Reihenfolge,
+   * Media URL bleibt LEER (Growimo hostet keine Bilder) — der Hinweis dazu steht
+   * sichtbar neben dem Knopf. Titel/Beschreibung sind der bearbeitete Stand.
+   */
+  const csvLaden = useCallback(() => {
+    if (!ergebnis) return;
+    setExportFehler(false);
+    try {
+      const zeilen = ergebnis.pins.map((pin) => ({
+        titel: pinTitel[pin.index] ?? pin.titel,
+        beschreibung: pinBeschreibung[pin.index] ?? pin.beschreibung,
+        keywords: pin.keywords,
+      }));
+      const csv = buildPinterestCsv(zeilen);
+      downloadBytes(
+        new TextEncoder().encode(csv),
+        pinterestCsvDateiname(titel || idee),
+        'text/csv;charset=utf-8',
+      );
+    } catch {
+      setExportFehler(true);
+    }
+  }, [ergebnis, idee, pinTitel, pinBeschreibung, titel]);
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6">
@@ -311,7 +368,8 @@ function PaketInhalt() {
             />
             <button
               type="button"
-              className="mt-1 text-xs font-semibold text-purple-700 underline"
+              data-testid="paket-kopieren-titel"
+              className="mt-1 min-h-11 rounded-lg border border-purple-300 bg-purple-50 px-3 py-2 text-xs font-semibold text-purple-800"
               onClick={() => void kopieren('titel', titel)}
             >
               {kopiert === 'titel' ? t.paket_kopiert : t.paket_kopieren}
@@ -330,7 +388,8 @@ function PaketInhalt() {
             />
             <button
               type="button"
-              className="mt-1 text-xs font-semibold text-purple-700 underline"
+              data-testid="paket-kopieren-beschreibung"
+              className="mt-1 min-h-11 rounded-lg border border-purple-300 bg-purple-50 px-3 py-2 text-xs font-semibold text-purple-800"
               onClick={() => void kopieren('beschreibung', beschreibung)}
             >
               {kopiert === 'beschreibung' ? t.paket_kopiert : t.paket_kopieren}
@@ -355,7 +414,8 @@ function PaketInhalt() {
             )}
             <button
               type="button"
-              className="mt-1 text-xs font-semibold text-purple-700 underline"
+              data-testid="paket-kopieren-tags"
+              className="mt-1 min-h-11 rounded-lg border border-purple-300 bg-purple-50 px-3 py-2 text-xs font-semibold text-purple-800"
               onClick={() => void kopieren('tags', tags.join(', '))}
             >
               {kopiert === 'tags' ? t.paket_kopiert : t.paket_kopieren}
@@ -472,6 +532,51 @@ function PaketInhalt() {
             ) : (
               <p data-testid="paket-mockup-hinweis" className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
                 {t.paket_mockup_ohne_foto}
+              </p>
+            )}
+          </section>
+
+          {/* ── Modul 3: Export — ZIP und Pinterest-Planungsdatei ────────────── */}
+          <section data-testid="paket-export" className="mt-4 rounded-xl border border-gray-200 bg-white p-4">
+            <h2 className="text-base font-bold text-gray-900">{t.paket_export_block}</h2>
+
+            <button
+              type="button"
+              data-testid="paket-zip"
+              disabled={grafiken.length === 0}
+              className="mt-3 w-full min-h-11 rounded-lg bg-purple-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+              onClick={zipLaden}
+            >
+              {t.paket_export_zip}
+            </button>
+            <p data-testid="paket-zip-anzahl" className="mt-1 text-xs text-gray-600">
+              {grafiken.length > 0
+                ? t.paket_export_zip_anzahl.replace('%d', String(grafiken.length))
+                : t.paket_export_zip_keine}
+            </p>
+
+            <button
+              type="button"
+              data-testid="paket-csv"
+              className="mt-3 w-full min-h-11 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-800"
+              onClick={csvLaden}
+            >
+              {t.paket_export_csv}
+            </button>
+            {/* Ehrlich statt erfunden: die Media URL ist leer, weil Growimo keine Bilder hostet. */}
+            <p
+              data-testid="paket-csv-hinweis"
+              className="mt-1 rounded-lg border border-blue-300 bg-blue-50 px-3 py-2 text-xs text-blue-900"
+            >
+              {t.paket_export_csv_hinweis}
+            </p>
+
+            {exportFehler && (
+              <p
+                data-testid="paket-export-fehler"
+                className="mt-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900"
+              >
+                {t.paket_export_fehler}
               </p>
             )}
           </section>

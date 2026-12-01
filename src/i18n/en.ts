@@ -2903,6 +2903,14 @@ export const en: EnShape = {
   paket_mockup_ohne_foto:
     'Without your product photo there is no mockup: a faithful composition needs the real product, an AI image would not be one.',
   paket_verbleibend: 'Remaining units: %d',
+  paket_export_block: 'Take everything with you',
+  paket_export_zip: 'All graphics as ZIP',
+  paket_export_zip_anzahl: 'Contains every finished graphic: %d.',
+  paket_export_zip_keine: 'No graphic is finished yet — there is nothing to zip.',
+  paket_export_csv: 'Pinterest planning file (.csv)',
+  paket_export_csv_hinweis:
+    'The "Media URL" column stays empty: Pinterest requires a publicly reachable image URL there, and Growimo does not host images. Upload the pin files from the ZIP to Pinterest and paste the URL there — the rest of the row is already filled in.',
+  paket_export_fehler: 'The export did not work. Please try again.',
   paket_hinweise_titel: 'Adjusted to fit the limits:',
   paket_hinweis_gekuerzt: '%s%s was shortened at a word boundary.',
   paket_hinweis_ergaenzt: '%s%s was completed from the generated text.',
