@@ -2905,6 +2905,10 @@ export const en: EnShape = {
   paket_feldname_pin_beschreibung: 'Pin description',
   paket_feldname_pin_keywords: 'Keywords',
   paket_feldname_pin_overlay: 'Pin text',
+  paket_wiederhergestellt:
+    'Your last package from %s is back — loaded from your account, with no new AI request and no new unit.',
+  paket_wiederhergestellt_ohne_datum:
+    'Your last package is back — loaded from your account, with no new AI request and no new unit.',
   paket_fehler_allgemein: 'The package could not be created. Nothing was charged.',
   sidebar_paket: 'Complete package',
   meta_app_paket_title: 'Complete campaign package — Growimo',

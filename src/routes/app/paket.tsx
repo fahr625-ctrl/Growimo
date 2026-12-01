@@ -9,16 +9,21 @@
 // Stufe C: Etsy-Block → 3 Pins als Galerie (zwei Spalten) → Mockup → Exporte;
 //          alles einzeln kopierbar, Bearbeiten kostet KEINE Einheit und löst
 //          keinen KI-Aufruf aus (reine Anzeige-Änderung im Browser).
+// Nachbesserung (2026-12-02): das letzte gespeicherte Paket wird beim Öffnen
+//          der Seite aus der Datenbank geladen und wieder angezeigt — ohne
+//          KI-Aufruf, ohne Einheit (`paket-speicher.ts`).
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { seoHead } from '~/lib/seo';
 import { createFileRoute } from '@tanstack/react-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ProtectedRoute } from '~/components/ProtectedRoute';
 import { BildFortschritt } from '~/components/BildFortschritt';
 import { useTranslation } from '~/i18n';
+import { formatDateTime } from '~/lib/date';
 import { PAKET_EINHEITEN, PAKET_LIMITS, PAKET_PIN_GROESSE, tagIstGueltig } from '~/lib/kampagne/paket';
 import { runPaketServer, type PaketErgebnis } from '~/lib/kampagne/paket-server';
+import { loadPaketServer } from '~/lib/kampagne/paket-speicher';
 import { downscalePhoto } from '~/lib/kampagne/pin-client';
 import { dataUrlToBytes, downloadBytes, pinFileName } from '~/lib/kampagne/pin-export';
 import { sanitizeEtsyTags } from '~/lib/etsy-tags';
@@ -42,7 +47,7 @@ function PaketPage() {
 }
 
 function PaketInhalt() {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const [idee, setIdee] = useState('');
   const [foto, setFoto] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
@@ -50,6 +55,8 @@ function PaketInhalt() {
   const [ergebnis, setErgebnis] = useState<PaketErgebnis | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [kopiert, setKopiert] = useState<string | null>(null);
+  // Zeitpunkt der Wiederherstellung aus der Datenbank (null = frischer Lauf).
+  const [wiederhergestellt, setWiederhergestellt] = useState<string | null>(null);
   // Bearbeitung im Browser: kein Serveraufruf, keine Einheit, kein KI-Aufruf.
   const [titel, setTitel] = useState('');
   const [beschreibung, setBeschreibung] = useState('');
@@ -57,6 +64,8 @@ function PaketInhalt() {
   const [pinTitel, setPinTitel] = useState<Record<number, string>>({});
   const [pinBeschreibung, setPinBeschreibung] = useState<Record<number, string>>({});
   const fotoRef = useRef<HTMLInputElement>(null);
+  // Damit ein laufender Lauf nicht von einem späten Lade-Ergebnis überschrieben wird.
+  const ergebnisRef = useRef<PaketErgebnis | null>(null);
 
   const tags = useMemo(() => sanitizeEtsyTags(tagText.split(/[\n,]/), []), [tagText]);
   const tagFehler = useMemo(
@@ -85,6 +94,51 @@ function PaketInhalt() {
     }
   }, []);
 
+  /**
+   * Ein Ergebnis in die Anzeige übernehmen — gleich, ob es gerade entstanden
+   * oder aus der Datenbank geladen wurde. Setzt alle Bearbeitungsfelder auf die
+   * gelieferten Texte zurück.
+   */
+  const uebernehmen = useCallback((res: PaketErgebnis) => {
+    ergebnisRef.current = res;
+    setErgebnis(res);
+    setTitel(res.etsy.titel);
+    setBeschreibung(res.etsy.beschreibung);
+    setTagText(res.etsy.tags.join('\n'));
+    const titelMap: Record<number, string> = {};
+    const textMap: Record<number, string> = {};
+    for (const pin of res.pins) {
+      titelMap[pin.index] = pin.titel;
+      textMap[pin.index] = pin.beschreibung;
+    }
+    setPinTitel(titelMap);
+    setPinBeschreibung(textMap);
+  }, []);
+
+  // Beim Öffnen: das letzte gespeicherte Paket dieses Nutzers laden. Reines
+  // Lesen — kein KI-Aufruf, keine Einheit. Fehlt eines oder ist es nicht
+  // lesbar, bleibt die Seite im Eingabe-Zustand (kein Fehler, nichts erfunden).
+  useEffect(() => {
+    let aktiv = true;
+    void (async () => {
+      try {
+        const record = await loadPaketServer();
+        if (!aktiv || !record) return;
+        // Ein bereits laufender/frischer Lauf gewinnt immer.
+        if (ergebnisRef.current || laeuft) return;
+        uebernehmen(record.paket);
+        setWiederhergestellt(record.gespeichertAm || '');
+      } catch (err) {
+        console.warn('[paket] Gespeichertes Paket nicht ladbar:', (err as Error).message);
+      }
+    })();
+    return () => {
+      aktiv = false;
+    };
+    // Nur beim ersten Rendern laden.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uebernehmen]);
+
   const starten = useCallback(async () => {
     if (laeuft) return;
     setFehler(null);
@@ -94,27 +148,18 @@ function PaketInhalt() {
       const res = await runPaketServer({
         data: { produktIdee: idee.trim(), photoDataUrl: foto },
       });
-      setErgebnis(res);
-      setTitel(res.etsy.titel);
-      setBeschreibung(res.etsy.beschreibung);
-      setTagText(res.etsy.tags.join('\n'));
-      const titelMap: Record<number, string> = {};
-      const textMap: Record<number, string> = {};
-      for (const pin of res.pins) {
-        titelMap[pin.index] = pin.titel;
-        textMap[pin.index] = pin.beschreibung;
-      }
-      setPinTitel(titelMap);
-      setPinBeschreibung(textMap);
+      uebernehmen(res);
+      setWiederhergestellt(null);
     } catch (err) {
       const message = (err as Error)?.message ?? '';
       setFehler(message || t.paket_fehler_allgemein);
       setErgebnis(null);
+      ergebnisRef.current = null;
     } finally {
       setLaeuft(false);
       setStartZeit(null);
     }
-  }, [foto, idee, laeuft, t.paket_fehler_allgemein]);
+  }, [foto, idee, laeuft, t.paket_fehler_allgemein, uebernehmen]);
 
   const downloadPin = (index: number, dataUrl: string) => {
     downloadBytes(dataUrlToBytes(dataUrl), pinFileName(index - 1, `paket-${index}`), 'image/png');
@@ -211,6 +256,18 @@ function PaketInhalt() {
 
       {ergebnis && (
         <>
+          {/* Aus der Datenbank wiederhergestellt: gesagt, nicht verschwiegen. */}
+          {wiederhergestellt !== null && (
+            <p
+              data-testid="paket-wiederhergestellt"
+              className="mt-4 rounded-xl border border-blue-300 bg-blue-50 px-3 py-2 text-sm text-blue-900"
+            >
+              {wiederhergestellt
+                ? t.paket_wiederhergestellt.replace('%s', formatDateTime(wiederhergestellt, locale))
+                : t.paket_wiederhergestellt_ohne_datum}
+            </p>
+          )}
+
           {/* Was korrigiert wurde, wird nicht verschwiegen. */}
           {ergebnis.hinweise.length > 0 && (
             <section data-testid="paket-hinweise" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
@@ -398,9 +455,11 @@ function PaketInhalt() {
             )}
           </section>
 
-          <p data-testid="paket-einheiten" className="mt-4 text-xs text-gray-600">
-            {t.paket_verbleibend.replace('%d', String(ergebnis.einheiten.verbleibend))}
-          </p>
+          {typeof ergebnis.einheiten?.verbleibend === 'number' && (
+            <p data-testid="paket-einheiten" className="mt-4 text-xs text-gray-600">
+              {t.paket_verbleibend.replace('%d', String(ergebnis.einheiten.verbleibend))}
+            </p>
+          )}
         </>
       )}
     </div>

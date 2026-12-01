@@ -58,7 +58,11 @@ export interface PaketErgebnis {
   /** 'kein_foto' = ehrlicher Hinweis statt eines erfundenen Mockups. */
   mockupHinweis: 'kein_foto' | null;
   hinweise: PaketHinweis[];
-  einheiten: { verbraucht: number; verbleibend: number; limit: number };
+  /**
+   * Kontingent-Stand NACH dem Lauf. Fehlt im aus der Datenbank geladenen Paket:
+   * gespeichert wird VOR der Buchung (Grundsatz „erst speichern, dann buchen").
+   */
+  einheiten?: { verbraucht: number; verbleibend: number; limit: number };
   dauerSekunden: number;
   brandAngewendet: boolean;
 }
@@ -71,7 +75,8 @@ export class PaketError extends Error {
     | 'rate_limit'
     | 'text_failed'
     | 'unvollstaendig'
-    | 'render_failed';
+    | 'render_failed'
+    | 'speichern_fehler';
   fehler?: string[];
   verbleibend?: number;
   constructor(code: PaketError['code'], message: string, fehler?: string[], verbleibend?: number) {
@@ -198,8 +203,16 @@ export async function runPaket(
     clerkId: string;
     brandProfile: BrandProfile | null;
     chat: PaketChat;
-    /** Bucht `PAKET_EINHEITEN` nach Erfolg; gibt den neuen Stand zurück. */
-    buchen: () => Promise<{ verbraucht: number; verbleibend: number; limit: number }>;
+    /**
+     * Speichert das fertige Paket und bucht danach `PAKET_EINHEITEN`; gibt den
+     * neuen Stand zurück. Der Aufruf kommt ERST, wenn Text, Pins und Mockup
+     * fertig sind — ein Abbruch ruft ihn nie auf (kein Schreiben, keine Buchung).
+     */
+    buchen: (paket: PaketErgebnis) => Promise<{
+      verbraucht: number;
+      verbleibend: number;
+      limit: number;
+    }>;
     /** Prüft VORHER, ob 2 Einheiten verfügbar sind (ohne Buchung). */
     vorpruefen: () => Promise<void>;
     /** Stellt die eingebettete Schrift bereit (`pin-font.ts`, `node:fs`). */
@@ -297,19 +310,19 @@ export async function runPaket(
   // Mockup nur mit Foto — Komposition, kein KI-Bild.
   const mockup = photoBytes ? await deps.mockupKomponieren(photoBytes) : null;
 
-  // 7) ERST JETZT buchen (nach Erfolg).
-  const einheiten = await deps.buchen();
-
-  return {
+  // 7) ERST speichern (in der Hülle), DANN buchen — und nur, wenn alles fertig ist.
+  const inhalt: PaketErgebnis = {
     etsy: paket.etsy,
     pins,
     mockup,
     mockupHinweis: mockup ? null : 'kein_foto',
     hinweise: paket.hinweise,
-    einheiten,
     dauerSekunden: Math.max(0, Math.round((Date.now() - start) / 1000)),
     brandAngewendet: brandInput.applied === true,
   };
+  const einheiten = await deps.buchen(inhalt);
+
+  return { ...inhalt, einheiten };
 }
 
 // ── ServerFn-Hülle ───────────────────────────────────────────────────────────
@@ -378,7 +391,25 @@ export const runPaketServer = createServerFn({ method: 'POST' })
             );
           }
         },
-        buchen: async () => {
+        buchen: async (paketErgebnis) => {
+          // ERST speichern, DANN buchen (Grundsatz). Ein Speicherfehler wirft
+          // und verhindert die Buchung: kein bezahltes Paket ohne DB-Zeile.
+          try {
+            const { writePaket } = await import('./paket-speicher');
+            const zeile = await writePaket(
+              sql as never,
+              clerkId,
+              paketErgebnis,
+              (data.produktIdee ?? '').trim(),
+            );
+            if (!zeile) throw new Error('keine Zeile zurückgegeben');
+          } catch (err) {
+            console.error('[paket] Speichern fehlgeschlagen:', (err as Error).message);
+            throw new PaketError(
+              'speichern_fehler',
+              'Das Paket konnte nicht dauerhaft gespeichert werden. Es wurde nichts gebucht.',
+            );
+          }
           if (istOwner) {
             return { verbraucht: 0, verbleibend: Number.MAX_SAFE_INTEGER, limit: Number.MAX_SAFE_INTEGER };
           }

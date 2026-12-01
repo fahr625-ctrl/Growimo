@@ -2947,6 +2947,10 @@ export const de = {
   paket_feldname_pin_beschreibung: 'Pin-Beschreibung',
   paket_feldname_pin_keywords: 'Keywords',
   paket_feldname_pin_overlay: 'Pin-Text',
+  paket_wiederhergestellt:
+    'Dein letztes Paket vom %s ist wieder da — aus deinem Konto geladen, ohne neue KI-Anfrage und ohne neue Einheit.',
+  paket_wiederhergestellt_ohne_datum:
+    'Dein letztes Paket ist wieder da — aus deinem Konto geladen, ohne neue KI-Anfrage und ohne neue Einheit.',
   paket_fehler_allgemein: 'Das Paket konnte nicht erstellt werden. Es wurde nichts gebucht.',
   sidebar_paket: 'Komplettes Paket',
   meta_app_paket_title: 'Komplettes Kampagnen-Paket — Growimo',
