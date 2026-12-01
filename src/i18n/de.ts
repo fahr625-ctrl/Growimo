@@ -2899,6 +2899,10 @@ export const de = {
   brandkit_save_failed: 'Nicht gespeichert: die Datenbank hat den Eintrag nicht angenommen. Bitte erneut versuchen.',
   brandkit_saving: 'Speichert …',
   brandkit_loading: 'Brand Kit wird geladen …',
+  brandkit_core_section: 'Marke',
+  brandkit_advanced_toggle: 'Erweiterte Optionen (optional)',
+  brandkit_advanced_hint:
+    'Alles hier bleibt gespeichert und fließt weiter in alle Texte und Bilder ein.',
   pinimg_font_verspielt: 'Verspielt',
 
 } as const;

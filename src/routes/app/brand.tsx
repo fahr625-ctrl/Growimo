@@ -105,7 +105,7 @@ function BrandContent() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
-  const [synced, setSynced] = useState(false);
+  const [, setSynced] = useState(false);
   // Roh-Eingabe der Hex-Felder: ungültige Zwischenstände werden NICHT ins Profil
   // geschrieben und blockieren das Speichern (kein stilles Übernehmen).
   const [primaryInput, setPrimaryInput] = useState('');
@@ -239,17 +239,6 @@ function BrandContent() {
         <p className="mt-1 text-sm text-gray-500">{t.brand_subtitle}</p>
       </div>
 
-      {/* Phase 1 — EIN/AUS-Schalter: sichtbarer Zustand, ohne das Profil zu löschen */}
-      {hasExisting && (
-        <div className="mb-6">
-          <BrandProfileToggle
-            onChange={(enabled) => {
-              setProfile((p) => ({ ...p, enabled }));
-            }}
-          />
-        </div>
-      )}
-
       {/* Erfolg NUR, wenn die DB-Zeile gelesen zurückkam */}
       {saved && (
         <div className="mb-6 animate-fadeIn rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 shadow-sm">
@@ -268,168 +257,56 @@ function BrandContent() {
         <p className="mb-6 text-xs text-gray-400">{t.brandkit_loading}</p>
       )}
 
-      {/* Form cards */}
       <div className="space-y-6">
-        {/* Card 1: Basics */}
+        {/* Card 1 — sichtbar: zwei Farben, drei Schriftstile, Anrede (Owner 01.12.) */}
         <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
           <h2 className="mb-4 text-sm font-bold text-gray-800">
-            {t.brand_section_basics}
+            {t.brandkit_core_section}
           </h2>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-gray-600">
-                {t.brand_name}
-              </label>
-              <input
-                type="text"
-                value={profile.brandName}
-                onChange={(e) =>
-                  setProfile((p) => ({ ...p, brandName: e.target.value }))
-                }
-                placeholder={t.brand_name_placeholder}
-                className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-gray-600">
-                {t.brand_website}
-              </label>
-              <input
-                type="text"
-                value={profile.website}
-                onChange={(e) =>
-                  setProfile((p) => ({ ...p, website: e.target.value }))
-                }
-                placeholder={t.brand_website_placeholder}
-                className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-gray-600">
-                {t.brand_tagline}
-              </label>
-              <input
-                type="text"
-                value={profile.tagline}
-                onChange={(e) =>
-                  setProfile((p) => ({ ...p, tagline: e.target.value }))
-                }
-                placeholder={t.brand_tagline_placeholder}
-                className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-gray-600">
-                {t.brand_status_challenge}
-              </label>
-              <input
-                type="text"
-                value={profile.statusChallenge}
-                onChange={(e) =>
-                  setProfile((p) => ({ ...p, statusChallenge: e.target.value }))
-                }
-                placeholder={t.brand_status_placeholder}
-                className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-              />
-            </div>
-          </div>
-          <div className="mt-4">
-            <label className="mb-1.5 block text-xs font-semibold text-gray-600">
-              {t.brand_offerings}
-            </label>
-            <textarea
-              value={profile.offerings}
-              onChange={(e) =>
-                setProfile((p) => ({ ...p, offerings: e.target.value }))
-              }
-              rows={3}
-              placeholder={t.brand_offerings_placeholder}
-              className="w-full resize-none rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-            />
-            <p className="mt-1 text-[11px] text-gray-400">
-              {t.brand_offerings_hint}
-            </p>
-          </div>
-        </div>
 
-        {/* Card 1b: Brand Kit — optionales Logo + Schrift (2026-11-16) */}
-        <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-          <h2 className="text-sm font-bold text-gray-800">{t.brand_kit_section}</h2>
-          <p className="mb-5 mt-1 text-[11px] text-gray-400">{t.brand_kit_hint}</p>
-
-          {/* Logo */}
+          {/* Markenfarben (Modul 1): Picker + Hex-Eingabe, geprüft */}
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-gray-600">
-              {t.brand_logo_label}
+              {t.brandkit_colors_label}
             </label>
-            <p className="mb-2 text-[11px] text-gray-400">{t.brand_logo_hint}</p>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => logoInputRef.current?.click()}
-                disabled={logoBusy}
-                className="rounded-xl border border-gray-200 px-4 py-2 text-xs font-semibold text-gray-700 transition-all hover:border-blue-500 hover:text-blue-600 disabled:opacity-50"
-              >
-                {t.brand_logo_upload}
-              </button>
-              {profile.logo ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setProfile((p) => ({ ...p, logo: '' }));
-                    setLogoError(null);
-                  }}
-                  className="rounded-xl border border-gray-200 px-4 py-2 text-xs font-semibold text-gray-500 transition-all hover:border-red-300 hover:text-red-600"
-                >
-                  {t.brand_logo_remove}
-                </button>
-              ) : null}
-              <input
-                ref={logoInputRef}
-                type="file"
-                accept={LOGO_ACCEPT}
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0] ?? null;
-                  e.target.value = '';
-                  void handleLogoFile(file);
-                }}
-              />
+            <p className="mb-2 text-[11px] text-gray-400">{t.brandkit_colors_hint}</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {([
+                ['primary', t.brandkit_color_primary, primaryInput, profile.primaryColor],
+                ['secondary', t.brandkit_color_secondary, secondaryInput, profile.secondaryColor],
+              ] as const).map(([which, label, raw, value]) => (
+                <div key={which}>
+                  <span className="mb-1 block text-[11px] font-semibold text-gray-500">{label}</span>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      aria-label={label}
+                      data-testid={`brand-color-picker-${which}`}
+                      value={value || '#000000'}
+                      onChange={(e) => setColor(which, e.target.value)}
+                      className="h-9 w-12 cursor-pointer rounded-lg border border-gray-200 bg-white p-0.5"
+                    />
+                    <input
+                      type="text"
+                      data-testid={`brand-color-hex-${which}`}
+                      value={raw}
+                      onChange={(e) => setColor(which, e.target.value.trim())}
+                      placeholder="#4F46E5"
+                      aria-invalid={raw !== '' && !isHexColor(raw)}
+                      className={
+                        raw !== '' && !isHexColor(raw)
+                          ? 'w-full rounded-xl border border-red-400 px-3 py-2.5 font-mono text-sm text-gray-900 transition-all focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-500/20'
+                          : 'w-full rounded-xl border border-gray-200 px-3 py-2.5 font-mono text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20'
+                      }
+                    />
+                  </div>
+                </div>
+              ))}
             </div>
-            {logoError ? (
+            {colorInvalid && (
               <p className="mt-2 text-[11px] font-medium text-red-600">
-                {t[LOGO_ERROR_KEYS[logoError]]}
+                {t.brandkit_color_invalid}
               </p>
-            ) : null}
-            {profile.logo ? (
-              <div className="mt-3 flex flex-wrap gap-4">
-                <figure className="m-0">
-                  <div className="flex h-20 w-28 items-center justify-center rounded-lg border border-gray-200 bg-white p-2">
-                    <img
-                      src={profile.logo}
-                      alt={t.brand_logo_preview_light}
-                      className="max-h-full max-w-full object-contain"
-                    />
-                  </div>
-                  <figcaption className="mt-1 text-[10px] text-gray-400">
-                    {t.brand_logo_preview_light}
-                  </figcaption>
-                </figure>
-                <figure className="m-0">
-                  <div className="flex h-20 w-28 items-center justify-center rounded-lg border border-gray-700 bg-gray-900 p-2">
-                    <img
-                      src={profile.logo}
-                      alt={t.brand_logo_preview_dark}
-                      className="max-h-full max-w-full object-contain"
-                    />
-                  </div>
-                  <figcaption className="mt-1 text-[10px] text-gray-400">
-                    {t.brand_logo_preview_dark}
-                  </figcaption>
-                </figure>
-              </div>
-            ) : (
-              <p className="mt-2 text-[11px] text-gray-400">{t.brand_logo_none}</p>
             )}
           </div>
 
@@ -483,16 +360,9 @@ function BrandContent() {
               })}
             </div>
           </div>
-        </div>
-
-        {/* Card 2: Tone & Audience */}
-        <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-          <h2 className="mb-4 text-sm font-bold text-gray-800">
-            {t.brand_section_tone}
-          </h2>
 
           {/* Anrede-Schalter (Modul 1): Du/locker ↔ Sie/professionell */}
-          <div className="mb-5">
+          <div className="mt-6">
             <label className="mb-1.5 block text-xs font-semibold text-gray-600">
               {t.brandkit_tonality_label}
             </label>
@@ -519,217 +389,362 @@ function BrandContent() {
             </div>
             <p className="mt-1 text-[11px] text-gray-400">{t.brandkit_tonality_hint}</p>
           </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-gray-600">
-                {t.brand_tone}
-              </label>
-              <select
-                value={profile.tone}
-                onChange={(e) =>
-                  setProfile((p) => ({ ...p, tone: e.target.value }))
-                }
-                className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-              >
-                {TONE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.value === '' ? '—' : toneLabel(t, opt.value)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-gray-600">
-                {t.brand_main_goal}
-              </label>
-              <select
-                value={profile.mainGoal}
-                onChange={(e) =>
-                  setProfile((p) => ({ ...p, mainGoal: e.target.value }))
-                }
-                className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-              >
-                <option value="">{t.brand_main_goal_placeholder}</option>
-                <option value="Reichweite">{t.brand_main_goal_reach}</option>
-                <option value="Follower">{t.brand_main_goal_followers}</option>
-                <option value="Leads">{t.brand_main_goal_leads}</option>
-                <option value="Verkäufe">{t.brand_main_goal_sales}</option>
-                <option value="Bekanntheit">{t.brand_main_goal_awareness}</option>
-              </select>
-            </div>
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-gray-600">
-                {t.brand_audience}
-              </label>
-              <input
-                type="text"
-                value={profile.targetAudience}
-                onChange={(e) =>
-                  setProfile((p) => ({ ...p, targetAudience: e.target.value }))
-                }
-                placeholder={t.brand_audience_placeholder}
-                className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-              />
-            </div>
-          </div>
         </div>
 
-        {/* Card 3: Brand Details */}
-        <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-          <h2 className="mb-4 text-sm font-bold text-gray-800">
-            {t.brand_section_details}
-          </h2>
-          <div className="space-y-4">
+        {/* Card 2 — Erweiterte Optionen (Owner 01.12.): standardmäßig eingeklappt.
+            Ausblenden statt löschen: alle Werte bleiben im Profil, werden gespeichert
+            und weiter in die Prompts gegeben. */}
+        <details
+          className="rounded-2xl border border-gray-200 bg-white shadow-sm"
+          data-testid="brand-advanced"
+        >
+          <summary className="cursor-pointer select-none list-none rounded-2xl px-6 py-4 text-sm font-bold text-gray-800 transition-colors hover:bg-gray-50">
+            {t.brandkit_advanced_toggle}
+          </summary>
+          <div className="space-y-8 px-6 pb-6">
+            <p className="text-[11px] text-gray-400">{t.brandkit_advanced_hint}</p>
+
+            {/* Basics */}
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-gray-600">
-                {t.brand_usp}
-              </label>
-              <input
-                type="text"
-                value={profile.uniqueSellingPoint}
-                onChange={(e) =>
-                  setProfile((p) => ({
-                    ...p,
-                    uniqueSellingPoint: e.target.value,
-                  }))
-                }
-                placeholder={t.brand_usp_placeholder}
-                className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-              />
-            </div>
-            {/* Markenfarben (Modul 1): Picker + Hex-Eingabe, geprüft */}
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-gray-600">
-                {t.brandkit_colors_label}
-              </label>
-              <p className="mb-2 text-[11px] text-gray-400">{t.brandkit_colors_hint}</p>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {([
-                  ['primary', t.brandkit_color_primary, primaryInput, profile.primaryColor],
-                  ['secondary', t.brandkit_color_secondary, secondaryInput, profile.secondaryColor],
-                ] as const).map(([which, label, raw, value]) => (
-                  <div key={which}>
-                    <span className="mb-1 block text-[11px] font-semibold text-gray-500">{label}</span>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="color"
-                        aria-label={label}
-                        data-testid={`brand-color-picker-${which}`}
-                        value={value || '#000000'}
-                        onChange={(e) => setColor(which, e.target.value)}
-                        className="h-9 w-12 cursor-pointer rounded-lg border border-gray-200 bg-white p-0.5"
-                      />
-                      <input
-                        type="text"
-                        data-testid={`brand-color-hex-${which}`}
-                        value={raw}
-                        onChange={(e) => setColor(which, e.target.value.trim())}
-                        placeholder="#4F46E5"
-                        aria-invalid={raw !== '' && !isHexColor(raw)}
-                        className={
-                          raw !== '' && !isHexColor(raw)
-                            ? 'w-full rounded-xl border border-red-400 px-3 py-2.5 font-mono text-sm text-gray-900 transition-all focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-500/20'
-                            : 'w-full rounded-xl border border-gray-200 px-3 py-2.5 font-mono text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20'
-                        }
-                      />
-                    </div>
-                  </div>
-                ))}
+              <h2 className="mb-4 text-sm font-bold text-gray-800">
+                {t.brand_section_basics}
+              </h2>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-gray-600">
+                    {t.brand_name}
+                  </label>
+                  <input
+                    type="text"
+                    value={profile.brandName}
+                    onChange={(e) =>
+                      setProfile((p) => ({ ...p, brandName: e.target.value }))
+                    }
+                    placeholder={t.brand_name_placeholder}
+                    className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-gray-600">
+                    {t.brand_website}
+                  </label>
+                  <input
+                    type="text"
+                    value={profile.website}
+                    onChange={(e) =>
+                      setProfile((p) => ({ ...p, website: e.target.value }))
+                    }
+                    placeholder={t.brand_website_placeholder}
+                    className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-gray-600">
+                    {t.brand_tagline}
+                  </label>
+                  <input
+                    type="text"
+                    value={profile.tagline}
+                    onChange={(e) =>
+                      setProfile((p) => ({ ...p, tagline: e.target.value }))
+                    }
+                    placeholder={t.brand_tagline_placeholder}
+                    className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-gray-600">
+                    {t.brand_status_challenge}
+                  </label>
+                  <input
+                    type="text"
+                    value={profile.statusChallenge}
+                    onChange={(e) =>
+                      setProfile((p) => ({ ...p, statusChallenge: e.target.value }))
+                    }
+                    placeholder={t.brand_status_placeholder}
+                    className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  />
+                </div>
               </div>
-              {colorInvalid && (
-                <p className="mt-2 text-[11px] font-medium text-red-600">
-                  {t.brandkit_color_invalid}
-                </p>
-              )}
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
+              <div className="mt-4">
                 <label className="mb-1.5 block text-xs font-semibold text-gray-600">
-                  {t.brand_competitors}
+                  {t.brand_offerings}
                 </label>
-                <input
-                  type="text"
-                  value={profile.competitors}
+                <textarea
+                  value={profile.offerings}
                   onChange={(e) =>
-                    setProfile((p) => ({ ...p, competitors: e.target.value }))
+                    setProfile((p) => ({ ...p, offerings: e.target.value }))
                   }
-                  placeholder={t.brand_competitors_placeholder}
-                  className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  rows={3}
+                  placeholder={t.brand_offerings_placeholder}
+                  className="w-full resize-none rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                />
+                <p className="mt-1 text-[11px] text-gray-400">
+                  {t.brand_offerings_hint}
+                </p>
+              </div>
+            </div>
+
+            {/* Logo (Brand Kit, 2026-11-16) */}
+            <div>
+              <h2 className="text-sm font-bold text-gray-800">{t.brand_kit_section}</h2>
+              <p className="mb-4 mt-1 text-[11px] text-gray-400">{t.brand_kit_hint}</p>
+              <label className="mb-1.5 block text-xs font-semibold text-gray-600">
+                {t.brand_logo_label}
+              </label>
+              <p className="mb-2 text-[11px] text-gray-400">{t.brand_logo_hint}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => logoInputRef.current?.click()}
+                  disabled={logoBusy}
+                  className="rounded-xl border border-gray-200 px-4 py-2 text-xs font-semibold text-gray-700 transition-all hover:border-blue-500 hover:text-blue-600 disabled:opacity-50"
+                >
+                  {t.brand_logo_upload}
+                </button>
+                {profile.logo ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfile((p) => ({ ...p, logo: '' }));
+                      setLogoError(null);
+                    }}
+                    className="rounded-xl border border-gray-200 px-4 py-2 text-xs font-semibold text-gray-500 transition-all hover:border-red-300 hover:text-red-600"
+                  >
+                    {t.brand_logo_remove}
+                  </button>
+                ) : null}
+                <input
+                  ref={logoInputRef}
+                  type="file"
+                  accept={LOGO_ACCEPT}
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] ?? null;
+                    e.target.value = '';
+                    void handleLogoFile(file);
+                  }}
                 />
               </div>
+              {logoError ? (
+                <p className="mt-2 text-[11px] font-medium text-red-600">
+                  {t[LOGO_ERROR_KEYS[logoError]]}
+                </p>
+              ) : null}
+              {profile.logo ? (
+                <div className="mt-3 flex flex-wrap gap-4">
+                  <figure className="m-0">
+                    <div className="flex h-20 w-28 items-center justify-center rounded-lg border border-gray-200 bg-white p-2">
+                      <img
+                        src={profile.logo}
+                        alt={t.brand_logo_preview_light}
+                        className="max-h-full max-w-full object-contain"
+                      />
+                    </div>
+                    <figcaption className="mt-1 text-[10px] text-gray-400">
+                      {t.brand_logo_preview_light}
+                    </figcaption>
+                  </figure>
+                  <figure className="m-0">
+                    <div className="flex h-20 w-28 items-center justify-center rounded-lg border border-gray-700 bg-gray-900 p-2">
+                      <img
+                        src={profile.logo}
+                        alt={t.brand_logo_preview_dark}
+                        className="max-h-full max-w-full object-contain"
+                      />
+                    </div>
+                    <figcaption className="mt-1 text-[10px] text-gray-400">
+                      {t.brand_logo_preview_dark}
+                    </figcaption>
+                  </figure>
+                </div>
+              ) : (
+                <p className="mt-2 text-[11px] text-gray-400">{t.brand_logo_none}</p>
+              )}
             </div>
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-gray-600">
-                {t.brand_products}
-              </label>
-              <input
-                type="text"
-                value={productsInput}
-                onChange={(e) => setProductsInput(e.target.value)}
-                placeholder={t.brand_products_placeholder}
-                className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-              />
-              <p className="mt-1 text-[11px] text-gray-400">
-                {t.brand_products_hint}
-              </p>
-            </div>
-          </div>
-        </div>
 
-        {/* Card 4: Voice & Restrictions */}
-        <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-          <h2 className="mb-4 text-sm font-bold text-gray-800">
-            {t.brand_section_voice}
-          </h2>
-          <div className="space-y-4">
+            {/* Tone & Audience */}
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-gray-600">
-                {t.brand_voice}
-              </label>
-              <textarea
-                value={profile.brandVoice}
-                onChange={(e) =>
-                  setProfile((p) => ({ ...p, brandVoice: e.target.value }))
-                }
-                rows={3}
-                placeholder={t.brand_voice_placeholder}
-                className="w-full resize-none rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-              />
+              <h2 className="mb-4 text-sm font-bold text-gray-800">
+                {t.brand_section_tone}
+              </h2>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-gray-600">
+                    {t.brand_tone}
+                  </label>
+                  <select
+                    value={profile.tone}
+                    onChange={(e) =>
+                      setProfile((p) => ({ ...p, tone: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  >
+                    {TONE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.value === '' ? '—' : toneLabel(t, opt.value)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-gray-600">
+                    {t.brand_main_goal}
+                  </label>
+                  <select
+                    value={profile.mainGoal}
+                    onChange={(e) =>
+                      setProfile((p) => ({ ...p, mainGoal: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  >
+                    <option value="">{t.brand_main_goal_placeholder}</option>
+                    <option value="Reichweite">{t.brand_main_goal_reach}</option>
+                    <option value="Follower">{t.brand_main_goal_followers}</option>
+                    <option value="Leads">{t.brand_main_goal_leads}</option>
+                    <option value="Verkäufe">{t.brand_main_goal_sales}</option>
+                    <option value="Bekanntheit">{t.brand_main_goal_awareness}</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-gray-600">
+                    {t.brand_audience}
+                  </label>
+                  <input
+                    type="text"
+                    value={profile.targetAudience}
+                    onChange={(e) =>
+                      setProfile((p) => ({ ...p, targetAudience: e.target.value }))
+                    }
+                    placeholder={t.brand_audience_placeholder}
+                    className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  />
+                </div>
+              </div>
             </div>
+
+            {/* Brand Details */}
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-gray-600">
-                {t.brand_avoid}
-              </label>
-              <input
-                type="text"
-                value={profile.avoidTopics}
-                onChange={(e) =>
-                  setProfile((p) => ({ ...p, avoidTopics: e.target.value }))
-                }
-                placeholder={t.brand_avoid_placeholder}
-                className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-              />
+              <h2 className="mb-4 text-sm font-bold text-gray-800">
+                {t.brand_section_details}
+              </h2>
+              <div className="space-y-4">
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-gray-600">
+                    {t.brand_usp}
+                  </label>
+                  <input
+                    type="text"
+                    value={profile.uniqueSellingPoint}
+                    onChange={(e) =>
+                      setProfile((p) => ({
+                        ...p,
+                        uniqueSellingPoint: e.target.value,
+                      }))
+                    }
+                    placeholder={t.brand_usp_placeholder}
+                    className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-gray-600">
+                    {t.brand_competitors}
+                  </label>
+                  <input
+                    type="text"
+                    value={profile.competitors}
+                    onChange={(e) =>
+                      setProfile((p) => ({ ...p, competitors: e.target.value }))
+                    }
+                    placeholder={t.brand_competitors_placeholder}
+                    className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-gray-600">
+                    {t.brand_products}
+                  </label>
+                  <input
+                    type="text"
+                    value={productsInput}
+                    onChange={(e) => setProductsInput(e.target.value)}
+                    placeholder={t.brand_products_placeholder}
+                    className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  />
+                  <p className="mt-1 text-[11px] text-gray-400">
+                    {t.brand_products_hint}
+                  </p>
+                </div>
+              </div>
             </div>
+
+            {/* Voice & Restrictions */}
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-gray-600">
-                {t.brand_never_claim}
-              </label>
-              <textarea
-                value={profile.neverClaim}
-                onChange={(e) =>
-                  setProfile((p) => ({ ...p, neverClaim: e.target.value }))
-                }
-                rows={2}
-                placeholder={t.brand_never_claim_placeholder}
-                className="w-full resize-none rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-              />
-              <p className="mt-1 text-[11px] text-gray-400">
-                {t.brand_never_claim_hint}
-              </p>
+              <h2 className="mb-4 text-sm font-bold text-gray-800">
+                {t.brand_section_voice}
+              </h2>
+              <div className="space-y-4">
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-gray-600">
+                    {t.brand_voice}
+                  </label>
+                  <textarea
+                    value={profile.brandVoice}
+                    onChange={(e) =>
+                      setProfile((p) => ({ ...p, brandVoice: e.target.value }))
+                    }
+                    rows={3}
+                    placeholder={t.brand_voice_placeholder}
+                    className="w-full resize-none rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-gray-600">
+                    {t.brand_avoid}
+                  </label>
+                  <input
+                    type="text"
+                    value={profile.avoidTopics}
+                    onChange={(e) =>
+                      setProfile((p) => ({ ...p, avoidTopics: e.target.value }))
+                    }
+                    placeholder={t.brand_avoid_placeholder}
+                    className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-gray-600">
+                    {t.brand_never_claim}
+                  </label>
+                  <textarea
+                    value={profile.neverClaim}
+                    onChange={(e) =>
+                      setProfile((p) => ({ ...p, neverClaim: e.target.value }))
+                    }
+                    rows={2}
+                    placeholder={t.brand_never_claim_placeholder}
+                    className="w-full resize-none rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  />
+                  <p className="mt-1 text-[11px] text-gray-400">
+                    {t.brand_never_claim_hint}
+                  </p>
+                </div>
+              </div>
             </div>
+
+            {/* EIN/AUS-Schalter: sichtbarer Zustand, ohne das Profil zu löschen */}
+            {hasExisting && (
+              <div>
+                <BrandProfileToggle
+                  onChange={(enabled) => {
+                    setProfile((p) => ({ ...p, enabled }));
+                  }}
+                />
+              </div>
+            )}
           </div>
-        </div>
+        </details>
 
         {/* Save button */}
         <div className="flex justify-end">

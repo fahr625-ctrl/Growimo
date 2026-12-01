@@ -2856,6 +2856,10 @@ export const en: EnShape = {
   brandkit_save_failed: 'Not saved: the database did not accept the entry. Please try again.',
   brandkit_saving: 'Saving …',
   brandkit_loading: 'Loading brand kit …',
+  brandkit_core_section: 'Brand',
+  brandkit_advanced_toggle: 'Advanced options (optional)',
+  brandkit_advanced_hint:
+    'Everything here stays saved and still feeds into all texts and images.',
   pinimg_font_verspielt: 'Playful',
 
 
