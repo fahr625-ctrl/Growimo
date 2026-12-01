@@ -26,6 +26,10 @@ export const PIN_FONT_COVERAGE_RANGES: Record<PinFontId, string> = {
     '20-7E,A0-FF,2013-2014,2018-201E,2022,2026,20AC,2192',
   mono:
     '20-7E,A0-FF,2013-2014,2018-201E,2022,2026,20AC,2192',
+  // Modul 1 (2026-12-01): aus den Comic-Neue-Bytes gelesen (Regular ∪ Bold,
+  // cmap 4/12) — nicht geraten. KEIN U+2192 (→) und kein U+2713 (✓).
+  verspielt:
+    'D,20-7E,A1-AA,AD-B4,B6-FF,101-109,10C-111,118-11D,124-125,131,134-135,139-13A,13D-13E,141-144,147-148,150-155,158-161,163-165,16C-171,178-17E,21A-21B,237,2C6-2C7,2D8-2DD,30B-30C,326-328,2013-2014,2018-201A,201C-201E,2022,2026,2039-203A,2044,2074,20AC,2122,2212,2215',
 };
 
 function parseRanges(spec: string): ReadonlySet<number> {
@@ -45,6 +49,7 @@ export const PIN_FONT_COVERAGE: Record<PinFontId, ReadonlySet<number>> = {
   sans: parseRanges(PIN_FONT_COVERAGE_RANGES.sans),
   serif: parseRanges(PIN_FONT_COVERAGE_RANGES.serif),
   mono: parseRanges(PIN_FONT_COVERAGE_RANGES.mono),
+  verspielt: parseRanges(PIN_FONT_COVERAGE_RANGES.verspielt),
 };
 
 /**
@@ -53,7 +58,7 @@ export const PIN_FONT_COVERAGE: Record<PinFontId, ReadonlySet<number>> = {
  */
 export function pinFontIdFromFamily(family: string | null | undefined): PinFontId {
   const text = (family ?? '').toLowerCase();
-  for (const id of ['serif', 'mono'] as PinFontId[]) {
+  for (const id of ['serif', 'mono', 'verspielt'] as PinFontId[]) {
     if (text.includes(PIN_FONT_FAMILY_NAMES[id].toLowerCase())) return id;
   }
   return 'sans';

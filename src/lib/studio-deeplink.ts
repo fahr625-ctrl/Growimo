@@ -196,10 +196,37 @@ export function composeStrategyStudioPrompt(
  * Ein ausgeschaltetes Markenprofil (Phase 1, C4) liefert bewusst NICHTS.
  */
 export function formatStrategyBrandContext(
-  profile: { brandName?: string; brandColors?: string; tone?: string; enabled?: boolean } | null,
+  profile: {
+    brandName?: string;
+    brandColors?: string;
+    tone?: string;
+    enabled?: boolean;
+    primaryColor?: string;
+    secondaryColor?: string;
+    fontStyle?: string;
+    tonality?: string;
+  } | null,
 ): string {
   if (!profile || profile.enabled === false) return '';
-  return [profile.brandName, profile.brandColors, profile.tone]
+  const hex = (v?: string) =>
+    typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v.toLowerCase() : '';
+  // Modul 1 (2026-12-01): die strukturierten Farben haben Vorrang vor dem
+  // Freitext — der Freitext bleibt Rückfall für Alt-Profile.
+  const primary = hex(profile.primaryColor);
+  const secondary = hex(profile.secondaryColor);
+  const colors =
+    primary || secondary
+      ? [primary && `Primär ${primary}`, secondary && `Sekundär ${secondary}`]
+          .filter(Boolean)
+          .join(', ')
+      : String(profile.brandColors ?? '').trim();
+  const tonality =
+    profile.tonality === 'sie'
+      ? 'Sie-Form, professionell'
+      : profile.tonality === 'du'
+        ? 'Du-Form, locker'
+        : '';
+  return [profile.brandName, colors, profile.tone, tonality, profile.fontStyle]
     .map((part) => String(part ?? '').trim())
     .filter(Boolean)
     .join(' · ');

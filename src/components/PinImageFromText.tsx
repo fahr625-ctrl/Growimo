@@ -408,7 +408,23 @@ export function PinImageFromText({ title, description, productIdea }: PinImageFr
       setError(t.pinimg_error_text_required);
       return;
     }
-    const prompt = buildPinImagePrompt({ title, description, productIdea });
+    // Modul 1 (2026-12-01): Markenfarben + Anrede gehen in den Bildprompt —
+    // nur wenn das Profil eingeschaltet ist (AUS ⇒ kein Markenkontext).
+    const brandForPrompt = (() => {
+      const p = getBrandProfile();
+      if (!p || p.enabled === false) return null;
+      return {
+        primaryColor: p.primaryColor,
+        secondaryColor: p.secondaryColor,
+        tonality: p.tonality,
+      };
+    })();
+    const prompt = buildPinImagePrompt({
+      title,
+      description,
+      productIdea,
+      brand: brandForPrompt,
+    });
     if (!prompt) {
       setError(t.pinimg_error_no_input);
       return;

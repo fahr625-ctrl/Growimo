@@ -24,6 +24,8 @@ import {
   PIN_FONT_REGULAR_B64,
   PIN_FONT_SERIF_BOLD_B64,
   PIN_FONT_SERIF_REGULAR_B64,
+  PIN_FONT_PLAYFUL_BOLD_B64,
+  PIN_FONT_PLAYFUL_REGULAR_B64,
 } from './pin-font-data';
 import { PIN_FONT_FAMILY_NAMES, type PinFontId } from './pin-fonts';
 import { tmpdir } from 'node:os';
@@ -50,6 +52,9 @@ const FILES: { name: string; b64: string; fontId: PinFontId }[] = [
   { name: 'LiberationSerif-Bold.ttf', b64: PIN_FONT_SERIF_BOLD_B64, fontId: 'serif' },
   { name: 'LiberationMono-Regular.ttf', b64: PIN_FONT_MONO_REGULAR_B64, fontId: 'mono' },
   { name: 'LiberationMono-Bold.ttf', b64: PIN_FONT_MONO_BOLD_B64, fontId: 'mono' },
+  // Modul 1 (2026-12-01): „Verspielt" — Comic Neue (SIL OFL 1.1).
+  { name: 'ComicNeue-Regular.ttf', b64: PIN_FONT_PLAYFUL_REGULAR_B64, fontId: 'verspielt' },
+  { name: 'ComicNeue-Bold.ttf', b64: PIN_FONT_PLAYFUL_BOLD_B64, fontId: 'verspielt' },
 ];
 
 /** Dateinamen der eingebetteten Schnitte je Familie (Regular, Bold). */

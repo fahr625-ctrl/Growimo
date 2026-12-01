@@ -13,10 +13,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Wählbare Schrift. `''` und `'sans'` = das bisherige Verhalten. */
-export type PinFontId = 'sans' | 'serif' | 'mono';
+export type PinFontId = 'sans' | 'serif' | 'mono' | 'verspielt';
 
 /** Reihenfolge = Reihenfolge in der Oberfläche. */
-export const PIN_FONT_IDS: PinFontId[] = ['sans', 'serif', 'mono'];
+export const PIN_FONT_IDS: PinFontId[] = ['sans', 'serif', 'mono', 'verspielt'];
 
 /**
  * CSS-Kette je Familie. Die eingebettete Schrift steht immer zuerst — die
@@ -28,6 +28,8 @@ export const PIN_FONT_STACKS: Record<PinFontId, string> = {
   sans: '"Liberation Sans", "DejaVu Sans", "Noto Sans", Arial, Helvetica, sans-serif',
   serif: '"Liberation Serif", "DejaVu Serif", Georgia, "Times New Roman", serif',
   mono: '"Liberation Mono", "DejaVu Sans Mono", "Courier New", Courier, monospace',
+  // Modul 1 (2026-12-01): „Verspielt" — Comic Neue, SIL OFL 1.1 (pin-font-data.ts).
+  verspielt: '"Comic Neue", "Comic Sans MS", "Chalkboard SE", cursive',
 };
 
 /** Familienname, wie er IN den eingebetteten Dateien steht. */
@@ -35,11 +37,14 @@ export const PIN_FONT_FAMILY_NAMES: Record<PinFontId, string> = {
   sans: 'Liberation Sans',
   serif: 'Liberation Serif',
   mono: 'Liberation Mono',
+  verspielt: 'Comic Neue',
 };
 
 /** Ist der Wert eine wählbare Schrift? (leer/unbekannt ⇒ false) */
 export function isPinFontId(value: unknown): value is PinFontId {
-  return value === 'sans' || value === 'serif' || value === 'mono';
+  return (
+    value === 'sans' || value === 'serif' || value === 'mono' || value === 'verspielt'
+  );
 }
 
 /**

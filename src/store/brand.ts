@@ -7,15 +7,78 @@
  * Bewusst KEIN Font-Upload: jede Familie liegt eingebettet im Server-Renderer,
  * damit Vorschau, PNG und ZIP dieselbe Schrift zeigen. `''` = keine Wahl.
  */
-export type BrandFontId = '' | 'sans' | 'serif' | 'mono';
+export type BrandFontId = '' | 'sans' | 'serif' | 'mono' | 'verspielt';
 
 /** Reihenfolge der Auswahl in der Oberfläche. */
-export const BRAND_FONT_IDS: BrandFontId[] = ['sans', 'serif', 'mono'];
+export const BRAND_FONT_IDS: BrandFontId[] = ['sans', 'serif', 'mono', 'verspielt'];
 
 /** Ist der gespeicherte Wert eine wählbare Schrift? */
 export function isBrandFontId(value: unknown): value is BrandFontId {
-  return value === '' || value === 'sans' || value === 'serif' || value === 'mono';
+  return (
+    value === '' ||
+    value === 'sans' ||
+    value === 'serif' ||
+    value === 'mono' ||
+    value === 'verspielt'
+  );
 }
+
+// ── Modul 1 (2026-12-01): strukturierte Brand-Kit-Felder ─────────────────────
+// Statt Freitext „brandColors" gibt es zwei geprüfte Hex-Farben, drei benannte
+// Schriftstile und die Anrede. Die alten Felder (`brandColors`, `fontId`,
+// `tone`) bleiben unverändert erhalten — Alt-Profile sehen weiter gleich aus.
+
+/** Schriftstil: Modern (sans) · Elegant (serif) · Verspielt. */
+export type BrandFontStyle = 'modern' | 'elegant' | 'verspielt';
+export const BRAND_FONT_STYLES: BrandFontStyle[] = ['modern', 'elegant', 'verspielt'];
+
+export function isBrandFontStyle(value: unknown): value is BrandFontStyle {
+  return value === 'modern' || value === 'elegant' || value === 'verspielt';
+}
+
+/** Anrede: „Du / locker" oder „Sie / professionell". */
+export type BrandTonality = 'du' | 'sie';
+export const BRAND_TONALITIES: BrandTonality[] = ['du', 'sie'];
+
+export function isBrandTonality(value: unknown): value is BrandTonality {
+  return value === 'du' || value === 'sie';
+}
+
+/** Gültige Hex-Farbe: genau `#RRGGBB`. */
+export const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
+export function isHexColor(value: unknown): value is string {
+  return typeof value === 'string' && HEX_COLOR_RE.test(value);
+}
+
+/** Gültig ⇒ klein geschrieben, sonst Leerstring (kein Raten, kein Erfinden). */
+export function normalizeHexColor(value: unknown): string {
+  return isHexColor(value) ? value.toLowerCase() : '';
+}
+
+/**
+ * Hex-Farben aus dem alten Freitext `brandColors` ziehen (erste zwei
+ * `#rrggbb`). Nur echte Sechs-Steller zählen — Farbnamen werden nicht geraten.
+ */
+export function extractHexColors(text: string | null | undefined, max = 2): string[] {
+  const found = (text ?? '').match(/#[0-9a-fA-F]{6}\b/g) ?? [];
+  return found.slice(0, max).map((c) => c.toLowerCase());
+}
+
+/** Schriftstil → Pin-Schriftfamilie (Alt-Werte `''`/`sans` ⇒ modern). */
+export function fontStyleToFontId(style: BrandFontStyle): Exclude<BrandFontId, ''> {
+  if (style === 'elegant') return 'serif';
+  if (style === 'verspielt') return 'verspielt';
+  return 'sans';
+}
+
+/** Pin-Schriftfamilie → Schriftstil (`mono` hat keinen Stil, bleibt modern). */
+export function fontIdToFontStyle(fontId: BrandFontId): BrandFontStyle {
+  if (fontId === 'serif') return 'elegant';
+  if (fontId === 'verspielt') return 'verspielt';
+  return 'modern';
+}
+
 
 /**
  * Logo-Data-URLs: NUR Rasterformate (PNG/JPEG/WebP). Kein SVG — ein SVG ist
@@ -56,10 +119,22 @@ export interface BrandProfile {
   logo: string;
   /**
    * Brand Kit (2026-11-16) — Schriftwahl. `''` und `'sans'` = die bisherige
-   * Schrift (Liberation Sans); `'serif'`/`'mono'` = eine der kuratierten,
-   * lizenzsicheren Familien. Alt-Profile ohne das Feld rendern unverändert.
+   * Schrift (Liberation Sans); `'serif'`/`'mono'`/`'verspielt'` = eine der
+   * kuratierten, lizenzsicheren Familien. Alt-Profile ohne das Feld rendern
+   * unverändert.
    */
   fontId: BrandFontId;
+  /**
+   * Modul 1 (2026-12-01) — Primärfarbe als geprüftes Hex `#rrggbb`.
+   * Leerstring = keine Farbe gewählt (Alt-Profile).
+   */
+  primaryColor: string;
+  /** Modul 1 — Sekundärfarbe als geprüftes Hex `#rrggbb`. Leerstring = keine. */
+  secondaryColor: string;
+  /** Modul 1 — Schriftstil. Alt-Profile ohne Feld gelten als `modern`. */
+  fontStyle: BrandFontStyle;
+  /** Modul 1 — Anrede. Alt-Profile ohne Feld gelten als `du`. */
+  tonality: BrandTonality;
   /**
    * Phase 1 (Stabilisierung, C4) — EIN/AUS-Schalter des Markenprofils.
    * `false` = das Profil bleibt gespeichert, wird aber NIRGENDS verwendet
@@ -95,6 +170,11 @@ export function getBrandProfile(): BrandProfile | null {
 
 /** Ergänzt fehlende Felder mit leeren Defaults, damit alte Profile weiterladen. */
 export function normalizeBrandProfile(profile: Partial<BrandProfile>): BrandProfile {
+  const fontId = isBrandFontId(profile.fontId) ? profile.fontId : '';
+  // Modul 1 (2026-12-01): Alt-Profile haben die strukturierten Felder nicht.
+  // Farben werden EINMALIG aus dem alten Freitext gezogen (erste zwei Hex) —
+  // dadurch bleibt das Aussehen gleich und die Farben erreichen die Prompts.
+  const legacyColors = extractHexColors(profile.brandColors);
   return {
     brandName: (profile as BrandProfile).brandName ?? '',
     website: profile.website ?? '',
@@ -116,7 +196,14 @@ export function normalizeBrandProfile(profile: Partial<BrandProfile>): BrandProf
     // (z. B. SVG-Data-URL aus einer älteren Version) wird NICHT gelöscht, sondern
     // beim Laden als „kein Logo" gelesen.
     logo: isBrandLogo(profile.logo) ? profile.logo : '',
-    fontId: isBrandFontId(profile.fontId) ? profile.fontId : '',
+    fontId,
+    primaryColor: normalizeHexColor(profile.primaryColor) || legacyColors[0] || '',
+    secondaryColor: normalizeHexColor(profile.secondaryColor) || legacyColors[1] || '',
+    // Ohne Angabe: Stil aus der alten Pin-Schriftwahl ableiten, sonst `modern`.
+    fontStyle: isBrandFontStyle(profile.fontStyle)
+      ? profile.fontStyle
+      : fontIdToFontStyle(fontId),
+    tonality: isBrandTonality(profile.tonality) ? profile.tonality : 'du',
     // Alt-Profile ohne das Feld bleiben aktiv (keine Verhaltensänderung).
     enabled: profile.enabled !== false,
     lastUpdated: (profile as BrandProfile).lastUpdated ?? '',
@@ -205,6 +292,13 @@ export function getBrandContext(): string {
   if (profile.avoidTopics) parts.push(`- Vermeiden: ${profile.avoidTopics}`);
   if (profile.neverClaim) parts.push(`- NIEMALS behaupten (harte Faktengrenze, absolut verboten): ${profile.neverClaim}`);
 
+  // Modul 1 (2026-12-01): Farben, Schriftstil und Anrede erreichen JEDEN
+  // Textkanal, weil alle Kanäle über diesen einen Block gehen.
+  const colors = brandColorLine(profile);
+  if (colors) parts.push(colors);
+  const style = BRAND_FONT_STYLE_LABELS[profile.fontStyle];
+  if (style) parts.push(`- Schriftstil der Marke: ${style}`);
+
   if (parts.length === 0) return '';
 
   // Phase 1 (C1/C2): Der Block ist ein Stil-/Faktenrahmen — NICHT das Thema.
@@ -213,8 +307,35 @@ export function getBrandContext(): string {
   return [
     'MARKENKONTEXT (Stil- und Faktenrahmen — NUR diese Fakten verwenden, NICHTS erfinden):',
     parts.join('\n'),
+    // Anrede als ANWEISUNG, nicht als Datenzeile: das Modell soll danach handeln.
+    brandTonalityInstruction(profile.tonality),
     'VORRANG-REGEL (verbindlich): Inhalt und Gegenstand kommen AUS DER NUTZEREINGABE (Produktidee/Thema/Beschreibung). Nennt der Nutzer ein anderes Produkt, eine andere Branche oder ein anderes Thema als die Marke (z. B. „kleines Café", „Schmuck", „Weihnachts-Pin"), dann IST genau das das Thema — der Markenkontext liefert dann nur noch Tonalität, Markenstimme und Formulierungsstil. Ersetze oder überschreibe das Nutzerthema NIEMALS durch Markenfakten und baue das Nutzerthema nicht in ein Marketing für die Marke um. Passt der Markenkontext nicht zum Nutzerthema, ignoriere seine Fakten vollständig.',
   ].join('\n');
+}
+
+/** Klartext je Schriftstil — für Prompts (nicht für die Oberfläche). */
+export const BRAND_FONT_STYLE_LABELS: Record<BrandFontStyle, string> = {
+  modern: 'Modern — klar und sachlich (serifenlos)',
+  elegant: 'Elegant — klassisch und hochwertig (Serifenschrift)',
+  verspielt: 'Verspielt — rund, freundlich, jung',
+};
+
+/**
+ * Die Anrede als verbindliche Anweisung für Text-Prompts.
+ * `du` ⇒ „Du-Form, locker", `sie` ⇒ „Sie-Form, professionell".
+ */
+export function brandTonalityInstruction(tonality: BrandTonality): string {
+  return tonality === 'sie'
+    ? 'ANREDE (verbindlich): Antworte durchgehend in der Sie-Form und im Ton professionell und seriös. Kein „du", keine lockere Umgangssprache.'
+    : 'ANREDE (verbindlich): Antworte durchgehend in der Du-Form und im Ton locker und nahbar. Kein „Sie".';
+}
+
+/** Farbzeile für Prompts (`null`, wenn keine Farbe gesetzt ist). */
+export function brandColorLine(profile: Pick<BrandProfile, 'primaryColor' | 'secondaryColor'>): string | null {
+  const parts: string[] = [];
+  if (isHexColor(profile.primaryColor)) parts.push(`Primär ${profile.primaryColor.toLowerCase()}`);
+  if (isHexColor(profile.secondaryColor)) parts.push(`Sekundär ${profile.secondaryColor.toLowerCase()}`);
+  return parts.length ? `- Markenfarben: ${parts.join(', ')}` : null;
 }
 
 /**

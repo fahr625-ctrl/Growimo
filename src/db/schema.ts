@@ -1,4 +1,6 @@
-export const schemaSQL = `
+import { BRAND_KIT_SCHEMA_SQL } from './schema-brand-kit';
+
+const CORE_SCHEMA_SQL = `
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 CREATE TABLE IF NOT EXISTS users (
@@ -406,3 +408,7 @@ CREATE TABLE IF NOT EXISTS campaigns (
 CREATE INDEX IF NOT EXISTS idx_campaigns_user
   ON campaigns(user_id, updated_at DESC);
 `;
+
+// Modul 1 (2026-12-01): das Brand-Kit-Schema liegt in einer eigenen Datei und
+// wird hier nur angehängt — der Kern-Schematext bleibt unverändert.
+export const schemaSQL = `${CORE_SCHEMA_SQL}\n${BRAND_KIT_SCHEMA_SQL}`;

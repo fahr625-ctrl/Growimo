@@ -22,6 +22,15 @@ export interface PinImagePromptInput {
   description?: string | null;
   /** Produktangaben des Nutzers (Ideenfeld). */
   productIdea?: string | null;
+  /**
+   * Modul 1 (2026-12-01) — Markenfarben aus dem Brand Kit. Sie werden als
+   * Farbstimmung genannt (kein Text, kein Logo: das zeichnet der Renderer).
+   */
+  brand?: {
+    primaryColor?: string | null;
+    secondaryColor?: string | null;
+    tonality?: 'du' | 'sie' | null;
+  } | null;
 }
 
 /**
@@ -44,11 +53,32 @@ export function buildPinImagePrompt(input: PinImagePromptInput): string | null {
   const description = words(input.description, 400);
   if (!product && !title && !description) return null;
 
+  // Markenfarben (Modul 1): ausdrücklich als Farbstimmung genannt. Kein Logo,
+  // keine Schrift — beides bleibt Sache des deterministischen Renderers.
+  const hex = (v: string | null | undefined) =>
+    typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v.toLowerCase() : '';
+  const primary = hex(input.brand?.primaryColor);
+  const secondary = hex(input.brand?.secondaryColor);
+  const colorLine =
+    primary && secondary
+      ? `Brand color mood: primary ${primary}, secondary ${secondary}.`
+      : primary
+        ? `Brand color mood: ${primary}.`
+        : '';
+  const moodLine =
+    input.brand?.tonality === 'sie'
+      ? 'Brand mood: formal, calm and professional.'
+      : input.brand?.tonality === 'du'
+        ? 'Brand mood: warm, friendly and casual.'
+        : '';
+
   const parts = [
     'Vertical 2:3 editorial photograph as the background of a Pinterest pin.',
     product ? `Subject: ${product}.` : '',
     title ? `Theme: ${title}.` : '',
     description ? `Context: ${description}.` : '',
+    colorLine,
+    moodLine,
     // Die untere Bildhälfte bleibt ruhig: dort sitzt später die Textfläche des
     // Renderers. Das ist eine Kompositionsvorgabe, keine Produktaussage.
     'Photorealistic, natural daylight, calm and uncluttered composition, the lower half stays quiet and evenly lit, sharp focus, no people looking into the camera, no signage.',
