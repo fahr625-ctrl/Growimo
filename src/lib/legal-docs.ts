@@ -135,12 +135,12 @@ export const AGB_SECTIONS: LegalSection[] = [
           [
             "Pro (monatlich)",
             "19 € pro Monat",
-            "200 Generierungen pro Abrechnungsmonat"
+            "40 Generierungen pro Abrechnungsmonat"
           ],
           [
             "Pro (Jahresplan)",
             "190 € pro Jahr",
-            "200 Generierungen pro Abrechnungsmonat, abgerechnet für 12 Monate"
+            "40 Generierungen pro Abrechnungsmonat, abgerechnet für 12 Monate"
           ],
           [
             "Beta-Rabatt",
@@ -169,7 +169,7 @@ export const AGB_SECTIONS: LegalSection[] = [
       },
       {
         "kind": "p",
-        "text": "Das Pro-Kontingent von 200 Generierungen gilt jeweils für einen Abrechnungsmonat; nicht verbrauchte Generierungen verfallen mit dem Kontingentwechsel und werden nicht übertragen."
+        "text": "Das Pro-Kontingent von 40 Generierungen gilt jeweils für einen Abrechnungsmonat; nicht verbrauchte Generierungen verfallen mit dem Kontingentwechsel und werden nicht übertragen."
       },
       {
         "kind": "p",
@@ -588,7 +588,7 @@ export const WIDERRUF_SECTIONS: LegalSection[] = [
       },
       {
         "kind": "p",
-        "text": "(2) Maßstab bei Growimo. Maßgeblich ist der Anteil der bereits verbrauchten KI-Generierungen am Kontingent des gebuchten Abrechnungszeitraums (Pro: 200 Generierungen pro Monat bzw. 12 × 200 im Jahresplan). Beispiel: Bei einem Monatsabo für 19 € und 40 bereits verbrauchten von 200 Generierungen beträgt der Wertersatz 40/200 × 19 € = 3,80 €; der Rest wird zurückgezahlt. (Rechenbeispiel zur Veranschaulichung, keine Rechtsfolgen-Zusage im Einzelfall.)"
+        "text": "(2) Maßstab bei Growimo. Maßgeblich ist der Anteil der bereits verbrauchten KI-Generierungen am Kontingent des gebuchten Abrechnungszeitraums (Pro: 40 Generierungen pro Monat bzw. 12 × 40 im Jahresplan). Beispiel: Bei einem Monatsabo für 19 € und 20 bereits verbrauchten von 40 Generierungen beträgt der Wertersatz 20/40 × 19 € = 9,50 €; der Rest wird zurückgezahlt. (Rechenbeispiel zur Veranschaulichung, keine Rechtsfolgen-Zusage im Einzelfall.)"
       },
       {
         "kind": "p",
