@@ -44,7 +44,7 @@ export const FEATURE_STATUS: readonly FeatureStatusEntry[] = [
   // ── C · Noch in Entwicklung / nicht verfügbar ───────────────────────────────
   { id: "pin_api", channel: "pinterest", titleKey: "home_feat_pin_api", stage: "dev" },
   { id: "tiktok_lengths", channel: "tiktok", titleKey: "home_feat_tiktok_lengths", stage: "dev" },
-  { id: "tiktok_video", channel: "tiktok", titleKey: "home_feat_tiktok_video", stage: "dev" },
+  { id: "tiktok_video", channel: null, titleKey: "home_feat_tiktok_video", stage: "dev" },
   // Ein optionales Produktbild je Listing (Owner-Auftrag 2026-11-25): der Knopf
   // steht im Etsy-Generator, aber die kostenpflichtigen Bilder sind NICHT
   // freigegeben (Owner 2026-11-25, D1) — deshalb weiter „In Entwicklung".

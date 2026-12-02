@@ -2405,7 +2405,7 @@ export const de = {
 
   home_hero_headline: 'Deine Idee. Dein fertiger Content. In wenigen Klicks.',
   home_hero_sub:
-    'Fertige Inhalte statt Ratschläge — Pin-Bild aus deinem eigenen Foto mit SEO-Text, Etsy-Listing und TikTok-Skript.',
+    'Aktuelle DACH-Trends erkennen und per 1-Klick in fertige Pinterest-Pins, verkaufsstarke Etsy-Listings und TikTok-Skripte verwandeln – aus deiner Idee oder deinem Foto.',
   home_hero_cta_primary: 'Kostenlos starten',
   home_hero_cta_secondary: 'Beispiele ansehen',
   home_hero_note: 'Kostenlose Registrierung, keine Kreditkarte nötig.',
@@ -2476,10 +2476,10 @@ export const de = {
   home_feat_pin_campaign: 'Pin-Bilder über die Kampagne aus deinem eigenen Foto',
   home_feat_pin_image_text: 'Pin-Bild direkt aus dem Text („Pin-Bild erstellen")',
   home_feat_pin_designs: 'Fünf neue Pin-Designs: Editorial, Atelier, Galerie, Signal, Kontrast',
-  home_feat_pin_api: 'Pinterest-API: Veröffentlichen und Einplanen',
+  home_feat_pin_api: '1-Klick ZIP-Download & Pinterest Bulk-Planungsdatei (.csv)',
   home_feat_etsy_texts: 'Etsy-Texte: Titel, Beschreibung, bis zu 13 gültige Tags',
   home_feat_etsy_mockups: 'Etsy-Mockups: Poster im Rahmen und Tasse',
-  home_feat_etsy_produktbilder: 'Etsy-Produktbild aus der Produktidee: ein Bild, 1:1 (nicht freigegeben)',
+  home_feat_etsy_produktbilder: 'Etsy-Produktbild aus der Produktidee: ein Bild, 1:1',
   home_feat_tiktok_script: 'TikTok-Skript: Hook, Szenen, Sprechtext, genau 5 Hashtags',
   home_feat_tiktok_lengths: 'TikTok-Skript in wählbaren Längen 10/15/30/60 s',
   home_feat_tiktok_video: 'Video-Erstellung',

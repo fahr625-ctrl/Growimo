@@ -2385,7 +2385,7 @@ export const en: EnShape = {
 
   home_hero_headline: 'Your idea. Your finished content. In a few clicks.',
   home_hero_sub:
-    'Finished content instead of advice — pin image from your own photo with SEO copy, Etsy listing and TikTok script.',
+    'Spot current DACH trends and turn them into finished Pinterest pins, sales-ready Etsy listings and TikTok scripts in one click — from your idea or your photo.',
   home_hero_cta_primary: 'Start for free',
   home_hero_cta_secondary: 'See examples',
   home_hero_note: 'Free sign-up, no credit card required.',
@@ -2454,10 +2454,10 @@ export const en: EnShape = {
   home_feat_pin_campaign: 'Pin images via the campaign from your own photo',
   home_feat_pin_image_text: 'Pin image straight from the text (“Pin-Bild erstellen”)',
   home_feat_pin_designs: 'Five new pin designs: Editorial, Atelier, Galerie, Signal, Kontrast',
-  home_feat_pin_api: 'Pinterest API: publishing and scheduling',
+  home_feat_pin_api: 'One-click ZIP download & Pinterest bulk planning file (.csv)',
   home_feat_etsy_texts: 'Etsy copy: title, description, up to 13 valid tags',
   home_feat_etsy_mockups: 'Etsy mockups: framed poster and mug',
-  home_feat_etsy_produktbilder: 'Etsy product image from the product idea: one image, 1:1 (not released)',
+  home_feat_etsy_produktbilder: 'Etsy product image from the product idea: one image, 1:1',
   home_feat_tiktok_script: 'TikTok script: hook, scenes, spoken lines, exactly 5 hashtags',
   home_feat_tiktok_lengths: 'TikTok script in selectable lengths 10/15/30/60 s',
   home_feat_tiktok_video: 'Video creation',

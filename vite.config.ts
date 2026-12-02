@@ -7,7 +7,7 @@ import tsConfigPaths from "vite-tsconfig-paths";
 export default defineConfig({
   server: {
     port: 3000,
-    host: true,
+    host: "0.0.0.0", strictPort: true,
     // The site is reverse-proxied behind <label>.<PUBLIC_SITE_DOMAIN>; the proxy
     // masks the Host to localhost:3000, but accept any host so a dev server never
     // rejects a proxied request with "Blocked request".

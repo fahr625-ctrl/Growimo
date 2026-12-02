@@ -1,0 +1,10 @@
+import { getDb } from "../src/db/index";
+const sql = getDb();
+const cols: any = await sql`SELECT column_name, data_type FROM information_schema.columns WHERE table_name IN ('generated_content','projects') ORDER BY table_name, ordinal_position`;
+console.log("COLS", JSON.stringify(cols));
+const rows: any = await sql`SELECT * FROM generated_content ORDER BY created_at DESC LIMIT 6`;
+console.log("CONTENT", JSON.stringify(rows.slice(0,2), null, 1).slice(0,1200));
+console.log("CONTENT_DATES", JSON.stringify(rows.map((r:any)=>({c:r.content_type, t:r.created_at, title:String(r.title||'').slice(0,40)}))));
+const p: any = await sql`SELECT id, title, created_at FROM projects ORDER BY created_at DESC LIMIT 5`;
+console.log("PROJECTS", JSON.stringify(p));
+process.exit(0);
