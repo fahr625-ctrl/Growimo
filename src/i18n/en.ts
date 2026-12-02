@@ -140,7 +140,7 @@ export const en: EnShape = {
   landing_pricing_pro_period: '/month',
   landing_pricing_pro_desc: 'For active creators and sellers',
   landing_pricing_pro_features: [
-    '200 AI generations per month',
+    '40 AI generations per month',
     'All content types',
     'Full analytics dashboard',
     'Priority support',
@@ -607,7 +607,7 @@ export const en: EnShape = {
   pricing_pro_name: 'Pro',
   pricing_pro_desc: 'For creators and businesses that need more.',
   pricing_pro_features: [
-    '200 AI generations per month',
+    '40 AI generations per month',
     'All 8 content types',
     'Priority support',
     'Early access to new features',
@@ -632,14 +632,14 @@ export const en: EnShape = {
   billing_current_plan: 'Current Plan', billing_status_active: 'Active', billing_status_cancelled: 'Cancelled', billing_status_expired: 'Expired',
   billing_status_cancelled_until: 'Canceled – active until %s',
   billing_cancelled_hint: 'Your plan stays active until the end of the current period and will not renew.',
-  billing_pro_desc: 'Pro plan: 200 AI generations per month.',
+  billing_pro_desc: 'Pro plan: 40 AI generations per month.',
   billing_free_desc: 'You are on the Free plan with 3 free generations (one-time, no monthly reset).',
   billing_period_ends: 'Current period ends:', billing_manage_subscription: 'Manage subscription', billing_redirecting: 'Redirecting...',
   billing_upgrade_pro: 'Upgrade to Pro', billing_view_plans: 'View plans', billing_usage_title: 'Usage this month',
   billing_generations: 'AI generations', billing_usage_of: '%s of %s',
   billing_remaining_singular: '%d generation left this month.', billing_remaining_plural: '%d generations left this month.',
   billing_limit_used_up: 'You have used up your 3 free generations.',
-  billing_unlimited: 'Pro: 200 AI generations per month — plenty for active growth.',
+  billing_unlimited: 'Pro: 40 AI generations per month — plenty for active growth.',
   billing_refresh_status: 'Refresh status',
   billing_session_pending: 'Payment is being processed …',
   billing_session_pending_desc: 'Your subscription is not activated yet (the Stripe webhook can take a few seconds). Refresh the status in a moment.',
@@ -950,7 +950,7 @@ export const en: EnShape = {
   // ── Limits ───────────────────────────────────────────────────────────────────
   usage_limit_title: 'Limit reached',
   usage_limit_desc:
-    'You have used all %d free generations. With Pro you get 200 AI generations per month and the full Growimo feature set.',
+    'You have used all %d free generations. With Pro you get 40 AI generations per month and the full Growimo feature set.',
   usage_limit_cta: 'View plans',
   usage_limit_later: 'Maybe later',
   // ── Image pack (owner decision 2026-12-02): one-time credit purchase ───────
@@ -963,6 +963,7 @@ export const en: EnShape = {
   bildpaket_guthaben: 'Credit: %d images',
   bildpaket_bestaetigung:
     'Payment received. The credit appears as soon as Stripe has confirmed the payment — usually within seconds.',
+  bildpaket_erfolg: 'Image pack active – %d images credited',
   bildpaket_hinweis:
     'Your current allowance is used first, then this credit. A full package costs 3 units (2 with your own photo).',
   bildpaket_cta: 'Image pack',
@@ -971,10 +972,10 @@ export const en: EnShape = {
     'Your purchased credit never expires. You can top up at any time.',
   usage_credit_chip: '%d images credit',
   usage_limit_bildpaket_cta: 'Buy image pack',
-  usage_limit_alert: 'Limit reached. Upgrade to Pro for 200 generations per month.',
+  usage_limit_alert: 'Limit reached. Upgrade to Pro for 40 generations per month.',
   usage_limit_generation_error: 'Generation error. Please try again.',
   // Phase 8.2 — server-side limit. Owner decision 2026-10-22: Free is ONE-TIME
-  // (3, no monthly reset), Pro stays 200/month.
+  // (3, no monthly reset), Pro stays 40/month.
   usage_limit_exhausted: 'Your 3 free generations are used up. For more you need a subscription (Pro €19/month).',
   usage_rate_limit: 'Too many requests. Please wait a moment.',
   // Phase 8.4a — remaining counter + limit banner in the dashboard (since 2026-09-16).
@@ -987,7 +988,7 @@ export const en: EnShape = {
   usage_banner_title: 'Monthly limit reached',
   usage_banner_title_free: 'Free generations used up',
   usage_banner_count: '(%d/%d)',
-  usage_banner_free: 'Your 3 free generations are used up (one-time). With Pro you get 200 generations per month.',
+  usage_banner_free: 'Your 3 free generations are used up (one-time). With Pro you get 40 generations per month.',
   usage_banner_pro: 'Your Pro quota is used up. New generations become available again next month.',
   usage_banner_upgrade: 'Upgrade to Pro',
   usage_banner_plans: 'View plans',
@@ -1228,7 +1229,7 @@ export const en: EnShape = {
   faq_q4: 'Are the results immediately usable?',
   faq_a4: 'Content can be directly copied, saved, and edited. Users should review product details and brand-specific claims before publishing.',
   faq_q5: 'How much does Growimo cost?',
-  faq_a5: 'The Free plan includes 3 free generations — one-time per account, no credit card needed. The Pro plan costs €19 per month (€190 per year) and includes 200 generations per month.',
+  faq_a5: 'The Free plan includes 3 free generations — one-time per account, no credit card needed. The Pro plan costs €19 per month (€190 per year) and includes 40 generations per month.',
   faq_q6: 'Does Growimo invent product features?',
   faq_a6: 'Growimo is designed to use only the information the user provides about the product. Unconfirmed claims must not be presented as facts.',
 
@@ -1308,7 +1309,7 @@ export const en: EnShape = {
   beta_benefit2_title: 'Direct contact with the developer',
   beta_benefit2_text: 'Your feedback reaches us directly. We listen and we build.',
   beta_benefit3_title: 'Upgrade to Pro when you are ready',
-  beta_benefit3_text: 'The Pro plan costs €19 per month (€190 per year) with 200 generations and can be cancelled monthly.',
+  beta_benefit3_text: 'The Pro plan costs €19 per month (€190 per year) with 40 generations and can be cancelled monthly.',
   beta_benefit4_title: 'Test new features first',
   beta_benefit4_text: 'You get new features before everyone else and can help shape them.',
   beta_checklist_title: 'Your first steps',

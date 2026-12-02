@@ -65,7 +65,7 @@ export const FREE_LIMIT = FREE_ONCE_GRANT;
  * immer bestehen — auch nach einer Kündigung des Pro-Abos (kein Reset).
  */
 export const FREE_ONCE_PERIOD = 'once';
-export const PRO_LIMIT = 200;
+export const PRO_LIMIT = 40;
 /** Minimaler Abstand zwischen zwei Generierungen desselben Nutzers (Drossel). */
 export const RATE_WINDOW_MS = 2000;
 

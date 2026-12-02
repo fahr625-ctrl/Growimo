@@ -137,7 +137,7 @@ export const de = {
   landing_pricing_pro_period: '/Monat',
   landing_pricing_pro_desc: 'Für aktive Creator und Verkäufer',
   landing_pricing_pro_features: [
-    '200 KI-Generierungen pro Monat',
+    '40 KI-Generierungen pro Monat',
     'Alle Content-Typen',
     'Volles Analyse-Dashboard',
     'Priority-Support',
@@ -609,7 +609,7 @@ export const de = {
   pricing_pro_name: 'Pro',
   pricing_pro_desc: 'Für Creator und Unternehmen, die mehr brauchen.',
   pricing_pro_features: [
-    '200 KI-Generierungen pro Monat',
+    '40 KI-Generierungen pro Monat',
     'Alle 8 Inhaltstypen',
     'Priority-Support',
     'Frühzeitiger Zugang zu neuen Features',
@@ -634,14 +634,14 @@ export const de = {
   billing_current_plan: 'Aktueller Plan', billing_status_active: 'Aktiv', billing_status_cancelled: 'Gekündigt', billing_status_expired: 'Abgelaufen',
   billing_status_cancelled_until: 'Gekündigt – läuft bis %s',
   billing_cancelled_hint: 'Dein Abo bleibt bis zum Ende des laufenden Zeitraums aktiv und verlängert sich danach nicht.',
-  billing_pro_desc: 'Pro-Tarif: 200 KI-Generierungen pro Monat.',
+  billing_pro_desc: 'Pro-Tarif: 40 KI-Generierungen pro Monat.',
   billing_free_desc: 'Du bist im Free-Tarif mit 3 kostenlosen Generierungen (einmalig, kein Monats-Reset).',
   billing_period_ends: 'Aktueller Zeitraum endet:', billing_manage_subscription: 'Abonnement verwalten', billing_redirecting: 'Wird weitergeleitet...',
   billing_upgrade_pro: 'Zu Pro wechseln', billing_view_plans: 'Pläne ansehen', billing_usage_title: 'Nutzung diesen Monat',
   billing_generations: 'KI-Generierungen', billing_usage_of: '%s von %s',
   billing_remaining_singular: '%d Generierung in diesem Monat übrig.', billing_remaining_plural: '%d Generierungen in diesem Monat übrig.',
   billing_limit_used_up: 'Du hast deine 3 kostenlosen Generierungen aufgebraucht.',
-  billing_unlimited: 'Pro: 200 KI-Generierungen pro Monat — genug für aktives Wachstum.',
+  billing_unlimited: 'Pro: 40 KI-Generierungen pro Monat — genug für aktives Wachstum.',
   billing_refresh_status: 'Status aktualisieren',
   billing_session_pending: 'Zahlung wird verarbeitet …',
   billing_session_pending_desc: 'Dein Abo ist noch nicht aktiviert (der Stripe-Webhook kann ein paar Sekunden brauchen). Aktualisiere den Status gleich noch einmal.',
@@ -960,7 +960,7 @@ export const de = {
   // ── Limits ───────────────────────────────────────────────────────────────────
   usage_limit_title: 'Limit erreicht',
   usage_limit_desc:
-    'Du hast alle %d kostenlosen Generierungen genutzt. Mit Pro erhältst du 200 KI-Generierungen pro Monat und den vollen Funktionsumfang von Growimo.',
+    'Du hast alle %d kostenlosen Generierungen genutzt. Mit Pro erhältst du 40 KI-Generierungen pro Monat und den vollen Funktionsumfang von Growimo.',
   usage_limit_cta: 'Pläne ansehen',
   usage_limit_later: 'Vielleicht später',
   // ── Bildpaket (Owner-Entscheid 2026-12-02): Einmalkauf von Guthaben ─────────
@@ -973,6 +973,7 @@ export const de = {
   bildpaket_guthaben: 'Guthaben: %d Bilder',
   bildpaket_bestaetigung:
     'Zahlung eingegangen. Das Guthaben erscheint, sobald Stripe die Zahlung bestätigt hat — meist in wenigen Sekunden.',
+  bildpaket_erfolg: 'Bildpaket aktiv – %d Bilder gutgeschrieben',
   bildpaket_hinweis:
     'Verrechnet wird zuerst dein laufendes Kontingent, danach dieses Guthaben. Ein komplettes Paket kostet 3 Einheiten (mit eigenem Foto 2).',
   bildpaket_cta: 'Bildpaket',
@@ -981,10 +982,10 @@ export const de = {
     'Dein gekauftes Guthaben verfällt nicht. Weitere Bilder kannst du jederzeit nachkaufen.',
   usage_credit_chip: '%d Bilder Guthaben',
   usage_limit_bildpaket_cta: 'Bildpaket kaufen',
-  usage_limit_alert: 'Limit erreicht. Wechsle zu Pro für 200 Generierungen pro Monat.',
+  usage_limit_alert: 'Limit erreicht. Wechsle zu Pro für 40 Generierungen pro Monat.',
   usage_limit_generation_error: 'Fehler beim Generieren. Bitte versuche es erneut.',
   // Phase 8.2 — serverseitiges Limit. Owner-Entscheidung 2026-10-22: Free ist
-  // EINMALIG (3, kein Monats-Reset), Pro bleibt 200/Monat.
+  // EINMALIG (3, kein Monats-Reset), Pro bleibt 40/Monat.
   usage_limit_exhausted: 'Deine 3 kostenlosen Generierungen sind aufgebraucht. Für weitere brauchst du ein Abo (Pro 19 €/Monat).',
   usage_rate_limit: 'Zu viele Anfragen. Bitte einen Moment warten.',
   // Phase 8.4a — Rest-Anzeige + Limit-Banner im Dashboard (ab 2026-09-16).
@@ -997,7 +998,7 @@ export const de = {
   usage_banner_title: 'Monatslimit erreicht',
   usage_banner_title_free: 'Kostenlose Generierungen aufgebraucht',
   usage_banner_count: '(%d/%d)',
-  usage_banner_free: 'Deine 3 kostenlosen Generierungen sind einmalig aufgebraucht. Mit Pro erhältst du 200 Generierungen pro Monat.',
+  usage_banner_free: 'Deine 3 kostenlosen Generierungen sind einmalig aufgebraucht. Mit Pro erhältst du 40 Generierungen pro Monat.',
   usage_banner_pro: 'Dein Pro-Kontingent ist aufgebraucht. Neue Generierungen sind ab dem nächsten Monat wieder möglich.',
   usage_banner_upgrade: 'Zu Pro upgraden',
   usage_banner_plans: 'Pläne ansehen',
@@ -1239,7 +1240,7 @@ export const de = {
   faq_q4: 'Sind die Ergebnisse sofort verwendbar?',
   faq_a4: 'Die Inhalte können direkt kopiert, gespeichert und weiterbearbeitet werden. Nutzer sollten Produktangaben und markenspezifische Aussagen vor der Veröffentlichung prüfen.',
   faq_q5: 'Was kostet Growimo?',
-  faq_a5: 'Der Free-Tarif enthält 3 kostenlose Generierungen — einmalig pro Konto, ohne Kreditkarte. Der Pro-Tarif kostet 19 € pro Monat (Jahresplan 190 €) und enthält 200 Generierungen pro Monat.',
+  faq_a5: 'Der Free-Tarif enthält 3 kostenlose Generierungen — einmalig pro Konto, ohne Kreditkarte. Der Pro-Tarif kostet 19 € pro Monat (Jahresplan 190 €) und enthält 40 Generierungen pro Monat.',
   faq_q6: 'Erfindet Growimo Produkteigenschaften?',
   faq_a6: 'Growimo soll ausschließlich die Angaben verwenden, die der Nutzer zum Produkt bereitstellt. Nicht bestätigte Angaben dürfen nicht als Fakten dargestellt werden.',
 
@@ -1320,7 +1321,7 @@ export const de = {
   beta_benefit2_title: 'Direkter Kontakt zum Entwickler',
   beta_benefit2_text: 'Dein Feedback erreicht uns direkt. Wir hören zu und setzen um.',
   beta_benefit3_title: 'Auf Pro wechseln, wenn du bereit bist',
-  beta_benefit3_text: 'Der Pro-Tarif kostet 19 € pro Monat (Jahresplan 190 €) mit 200 Generierungen und ist monatlich kündbar.',
+  beta_benefit3_text: 'Der Pro-Tarif kostet 19 € pro Monat (Jahresplan 190 €) mit 40 Generierungen und ist monatlich kündbar.',
   beta_benefit4_title: 'Neue Funktionen zuerst testen',
   beta_benefit4_text: 'Du bekommst neue Features vor allen anderen und kannst sie mitgestalten.',
   beta_checklist_title: 'Deine ersten Schritte',

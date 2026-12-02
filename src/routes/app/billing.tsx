@@ -441,7 +441,7 @@ function BillingContent() {
       </div>
 
       {/* Payment pending after checkout (session_id present, but webhook not there yet) */}
-      {sessionId && !isPro && !isOwner && (
+      {sessionId && !isPro && !isOwner && !paketRueckkehr && (
         <div className="mb-6 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3">
           <p className="text-sm font-medium text-blue-800">{t.billing_session_pending}</p>
           <p className="mt-1 text-xs text-blue-600">{t.billing_session_pending_desc}</p>
@@ -754,6 +754,16 @@ function BillingContent() {
             </span>
           )}
         </div>
+
+        {/* Rückkehr aus dem Checkout mit Einmalkauf (bildpaket=1): Guthaben ist
+            da — grün bestätigen. Das ist kein Abo, also kein Abo-Hinweis. */}
+        {paketRueckkehr && (usage?.creditRemaining ?? 0) > 0 && (
+          <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+            <p className="text-sm font-medium text-emerald-800">
+              {t.bildpaket_erfolg.replace('%d', String(usage?.creditRemaining ?? 0))}
+            </p>
+          </div>
+        )}
 
         {/* Rückkehr aus dem Checkout: ehrlich sagen, dass die Gutschrift noch
             unterwegs ist — kein „fertig", bevor die DB es zeigt. */}
