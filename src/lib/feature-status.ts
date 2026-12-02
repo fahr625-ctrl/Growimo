@@ -48,7 +48,7 @@ export const FEATURE_STATUS: readonly FeatureStatusEntry[] = [
   // Ein optionales Produktbild je Listing (Owner-Auftrag 2026-11-25): der Knopf
   // steht im Etsy-Generator, aber die kostenpflichtigen Bilder sind NICHT
   // freigegeben (Owner 2026-11-25, D1) — deshalb weiter „In Entwicklung".
-  { id: "etsy_produktbilder", channel: "etsy", titleKey: "home_feat_etsy_produktbilder", stage: "dev" },
+  { id: "etsy_produktbilder", channel: null, titleKey: "home_feat_etsy_produktbilder", stage: "dev" },
 ] as const;
 
 /** Einträge eines Kanals in der Reihenfolge der Liste (für die Werkzeug-Karten). */
