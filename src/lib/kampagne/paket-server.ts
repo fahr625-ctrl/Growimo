@@ -26,7 +26,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { CAMPAIGN_LIMITS, parseImageDataUrl } from './campaign';
 import { prepareCampaignPhoto } from './campaign-server';
-import { PAKET_DESIGNS, PAKET_LIMITS, paketEinheiten, normalizePaket, paketToPinDrafts, type PaketHinweis, type PaketText } from './paket';
+import { PAKET_DESIGNS, PAKET_LIMITS, PAKET_PRODUKTBILD_MAX_BYTES, paketEinheiten, normalizePaket, paketToPinDrafts, type PaketHinweis, type PaketText } from './paket';
 import { generatePaketText, paketChatOpenAI, type PaketChat } from './paket-text';
 import { buildPinImagePrompt } from './pin-image-prompt';
 import { PIN_DESIGN_NAMES, renderPinPng, type PinBrand } from './pin-render';
@@ -40,10 +40,24 @@ export interface PaketRunInput {
   photoDataUrl?: string | null;
 }
 
+/**
+ * Vorlage der Paket-Mockup-Komposition — EINE Quelle für den Lauf und für das
+ * Neuladen: gespeichert wird nur diese Kennung, das PNG entsteht neu.
+ */
+export const PAKET_MOCKUP_VORLAGE = 'poster-schwarz-passepartout';
+
 export interface PaketPinErgebnis {
   index: number;
   design: string;
   designName: string;
+  /**
+   * Render-Parameter (2026-12-02): Overlay-Haupttext und Unterzeile des Pins.
+   * Sie stehen in der Zeile, weil die Pins beim Laden daraus NEU gerendert
+   * werden (`paket-speicher.ts`) — ohne sie wäre das Bild nicht reproduzierbar.
+   * In Alt-Zeilen (Bilder inline) fehlen sie; dann wird nicht neu gerendert.
+   */
+  overlay?: string;
+  unterzeile?: string;
   titel: string;
   beschreibung: string;
   keywords: string[];
@@ -57,6 +71,11 @@ export interface PaketMockup {
   dataUrl: string;
   breite: number;
   hoehe: number;
+  /**
+   * Vorlagen-Kennung der Komposition. Gespeichert wird nur SIE — das PNG ist
+   * eine Komposition aus Produktfoto + Vorlage und wird beim Laden neu gebaut.
+   */
+  vorlage?: string | null;
 }
 
 export interface PaketErgebnis {
@@ -218,18 +237,50 @@ async function composePaketMockup(
 ): Promise<PaketMockup | null> {
   try {
     const ergebnis = await composeMockup({
-      vorlage: 'poster-schwarz-passepartout',
+      vorlage: PAKET_MOCKUP_VORLAGE,
       design: photoBytes,
     });
     return {
       dataUrl: `data:image/png;base64,${ergebnis.png.toString('base64')}`,
       breite: ergebnis.breite,
       hoehe: ergebnis.hoehe,
+      vorlage: PAKET_MOCKUP_VORLAGE,
     };
   } catch (err) {
     console.error('[paket] Mockup fehlgeschlagen:', (err as Error).message);
     return null;
   }
+}
+
+/**
+ * Produktbild für die Speicherung (2026-12-02): längste Kante ≤ 1600 px, als
+ * JPEG, Ziel ≤ 400 KB Binär. Es ist die EINZIGE Bildquelle in der Zeile — die
+ * Pins und das Mockup werden beim Laden daraus neu gebaut.
+ *
+ * Reine `sharp`-Arbeit: kein KI-Aufruf, 0 €, keine Einheit. Stufenweise
+ * kleiner, bis es passt (1600/q88 → 1400/q78 → 1200/q70). Wirft, wenn selbst
+ * die kleinste Stufe zu groß bleibt — dann schreibt `writePaket` die Alt-Form
+ * (Bilder inline), damit nichts verloren geht.
+ */
+export async function komprimiereProduktbild(bytes: Uint8Array): Promise<string> {
+  const { loadSharp } = await import('./sharp-loader');
+  const sharp = await loadSharp();
+  const stufen = [
+    { kante: 1600, quality: 88 },
+    { kante: 1400, quality: 78 },
+    { kante: 1200, quality: 70 },
+  ];
+  for (const stufe of stufen) {
+    const buf = await sharp(Buffer.from(bytes))
+      .rotate()
+      .resize({ width: stufe.kante, height: stufe.kante, fit: 'inside', withoutEnlargement: true })
+      .jpeg({ quality: stufe.quality })
+      .toBuffer();
+    if (buf.length <= PAKET_PRODUKTBILD_MAX_BYTES) {
+      return `data:image/jpeg;base64,${buf.toString('base64')}`;
+    }
+  }
+  throw new Error('Produktbild ließ sich nicht auf die Zielgröße bringen.');
 }
 
 export interface PaketRunOptions {
@@ -251,8 +302,20 @@ export async function runPaket(
      * Speichert das fertige Paket und bucht danach die Kosten (`paketEinheiten`); gibt den
      * neuen Stand zurück. Der Aufruf kommt ERST, wenn Text, Pins und Mockup
      * fertig sind — ein Abbruch ruft ihn nie auf (kein Schreiben, keine Buchung).
+     *
+     * `quelle` ist alles, was sich NICHT neu berechnen lässt: das Produktbild,
+     * aus dem die Pins gerendert wurden, und die Marken-Parameter des Laufs
+     * (Speicherform ab 2026-12-02, `paket-speicher.ts`).
      */
-    buchen: (paket: PaketErgebnis) => Promise<{
+    buchen: (
+      paket: PaketErgebnis,
+      quelle: {
+        produktbild: Uint8Array;
+        brand: PinBrand | null;
+        brandLine: string | null;
+        logo: string | null;
+      },
+    ) => Promise<{
       verbraucht: number;
       verbleibend: number;
       limit: number;
@@ -346,6 +409,9 @@ export async function runPaket(
     index: pin.index,
     design: pin.design,
     designName: PIN_DESIGN_NAMES[pin.design] ?? pin.design,
+    // Render-Parameter für das Neuladen (Speicherform ab 2026-12-02).
+    overlay: pin.overlay,
+    unterzeile: pin.unterzeile,
     titel: pin.titel,
     beschreibung: pin.beschreibung,
     keywords: pin.keywords,
@@ -399,7 +465,12 @@ export async function runPaket(
     dauerSekunden: Math.max(0, Math.round((Date.now() - start) / 1000)),
     brandAngewendet: brandInput.applied === true,
   };
-  const einheiten = await deps.buchen(inhalt);
+  const einheiten = await deps.buchen(inhalt, {
+    produktbild: pinBildBytes,
+    brand,
+    brandLine,
+    logo: brandInput.applied === true ? (brandInput.logo ?? null) : null,
+  });
 
   return { ...inhalt, einheiten };
 }
@@ -478,18 +549,32 @@ export const runPaketServer = createServerFn({ method: 'POST' })
             );
           }
         },
-        buchen: async (paketErgebnis) => {
+        buchen: async (paketErgebnis, quelle) => {
           // ERST speichern, DANN buchen (Grundsatz). Ein Speicherfehler wirft
           // und verhindert die Buchung: kein bezahltes Paket ohne DB-Zeile.
           try {
             const { writePaket } = await import('./paket-speicher');
+            // Speicherform ab 2026-12-02: nur das (komprimierte) Produktbild und
+            // die Render-Parameter — die Pin-PNGs entstehen beim Laden neu.
+            // Scheitert die Kompression, bleibt `bild` null und `writePaket`
+            // schreibt die Alt-Form mit Bildern inline (nichts geht verloren).
+            let bild: string | null = null;
+            try {
+              bild = await komprimiereProduktbild(quelle.produktbild);
+            } catch (err) {
+              console.warn('[paket] Produktbild nicht komprimierbar:', (err as Error).message);
+            }
             const zeile = await writePaket(
               sql as never,
               clerkId,
               paketErgebnis,
               (data.produktIdee ?? '').trim(),
+              { bild, brand: quelle.brand, brandLine: quelle.brandLine, logo: quelle.logo },
             );
             if (!zeile) throw new Error('keine Zeile zurückgegeben');
+            if (!zeile.kompakt) {
+              console.warn('[paket] Paket in der Alt-Form gespeichert:', zeile.groesseBytes, 'B');
+            }
           } catch (err) {
             console.error('[paket] Speichern fehlgeschlagen:', (err as Error).message);
             throw new PaketError(

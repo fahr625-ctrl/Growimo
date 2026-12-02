@@ -40,6 +40,13 @@ export function paketEinheiten(hatFoto: boolean): number {
 /** Erwartete Dauer für den Hinweis vor dem Klick (gemessen: 30–40 s). */
 export const PAKET_DAUER_TEXT = 'meist 30–60 Sekunden';
 
+/**
+ * Obergrenze des gespeicherten Produktbilds (Binärbytes, vor Base64) —
+ * Speicherform ab 2026-12-02: die Pins werden beim Laden daraus neu gerendert.
+ * Eine `paket_runs`-Zeile soll dadurch ≤ 1 MB bleiben.
+ */
+export const PAKET_PRODUKTBILD_MAX_BYTES = 400 * 1024;
+
 export const PAKET_LIMITS = {
   /** Etsy-Titel (Etsy-Grenze, Auftrag Stufe B). */
   titel: 140,

@@ -15,13 +15,48 @@
 //   · Kein Löschen: jeder Lauf legt eine eigene Zeile an.
 //   · Kein KI-Aufruf und keine Einheit beim Laden — es wird nur gelesen.
 //
+// ── Speicherform ab 2026-12-02 (Auftrag „≤ 1 MB je Zeile") ───────────────────
+// Vorher lagen die drei Pin-PNGs UND das Mockup als Data-URL im `paket`-JSON:
+// gemessen 11 334 640 B und 10 546 446 B je Zeile (Prod-DB, 02.12.). Die PNGs
+// sind aber ABGELEITETE Artefakte — `renderPinPng` komponiert sie
+// deterministisch aus Produktbild + Design + Overlay/Unterzeile.
+//
+// Gespeichert wird deshalb nur, was man nicht neu berechnen kann (Form `v: 2`):
+//   · das Produktbild EINMAL, serverseitig verkleinert und als JPEG komprimiert
+//     (`komprimiereProduktbild`, ≤ 400 KB Binär),
+//   · je Pin die Render-Parameter (`design`, `overlay`, `unterzeile`, `titel`,
+//     `beschreibung`, `keywords`) — wenige KB,
+//   · die Marken-Render-Parameter, mit denen gerendert wurde (`brand`,
+//     `brandLine`, `logo`) — sonst sähen geladene Pins anders aus als das
+//     Original, sobald das Brand Kit sich ändert,
+//   · Etsy-Daten, Mockup-Parameter (`vorlage`), `kiBild`, `mockupHinweis`,
+//     `hinweise`, `brandAngewendet`, `dauerSekunden`.
+// Die `dataUrl`-Felder der Pins stehen NICHT mehr in der Zeile.
+//
+// Beim Laden rendert `readLetztesPaket` die Pins neu (reine `sharp`-Arbeit,
+// 0 €, keine Einheit) und liefert sie wie heute als `dataUrl` zurück — UI und
+// ZIP-Export bleiben unverändert.
+//
+// Rückwärtsverträglichkeit: die zwei Alt-Zeilen (id 1, id 2) enthalten die
+// Bilder noch inline. Sie werden NICHT migriert und NICHT gelöscht — der
+// Legacy-Pfad erkennt `dataUrl` und gibt das Paket unverändert zurück.
+//
+// Rückfall: liegt beim Schreiben kein komprimierbares Produktbild vor, wird die
+// ALTE volle Form geschrieben (Bilder inline). Dann ist die Zeile groß, aber
+// nichts ist verloren — Bilder einfach weglassen ist ausdrücklich verboten.
+//
 // Diese Datei wird auch vom Client importiert (nur die ServerFn-Hülle). Server-
-// Module (`~/db/index`, Neon-Treiber) werden deshalb ausschließlich INNERHALB
-// der Hülle dynamisch geladen — sonst landet die Datenbank im Client-Bundle.
+// Module (`~/db/index`, `pin-font` mit `node:fs`, `compose` mit `sharp`) werden
+// deshalb ausschließlich INNERHALB der Hülle dynamisch geladen und per `deps`
+// hereingereicht — sonst landet `node:fs` im Client-Bundle.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { createServerFn } from '@tanstack/react-start';
-import type { PaketErgebnis } from './paket-server';
+import { parseImageDataUrl } from './campaign';
+import { PAKET_DESIGNS, paketToPinDrafts, type PaketEtsy, type PaketHinweis, type PaketPin } from './paket';
+import { sanitizePinDrafts } from './pin-drafts';
+import { isPinLayoutId, PIN_DESIGN_NAMES, renderPinPng, type PinBrand } from './pin-render';
+import type { PaketErgebnis, PaketMockup, PaketPinErgebnis } from './paket-server';
 
 /** SQL-Executor (Neon-Tag). Injizierbar, damit Tests ohne DB laufen können. */
 export type PaketSqlTag = (
@@ -29,19 +64,57 @@ export type PaketSqlTag = (
   ...params: unknown[]
 ) => Promise<Record<string, unknown>[]>;
 
+/** Kennung der kompakten Speicherform (fehlt = Alt-Zeile mit Bildern inline). */
+export const PAKET_SPEICHER_VERSION = 2;
+
+/** Obergrenze einer Zeile, gemessen als `length(paket::text)`. */
+export const PAKET_ZEILE_MAX_BYTES = 1_000_000;
+
+/** Obergrenze des gespeicherten Logos (Data-URL) — es wird sonst ausgelassen. */
+export const LOGO_MAX_BYTES = 300 * 1024;
+
 export interface PaketRecord {
-  /** Das gespeicherte Ergebnis-JSON (ohne `einheiten` — die entstehen erst bei der Buchung). */
+  /** Das geladene Ergebnis-JSON (ohne `einheiten` — die entstehen erst bei der Buchung). */
   paket: PaketErgebnis;
   /** `created_at` der Zeile (ISO) — nicht die Client-Uhrzeit. */
   gespeichertAm: string;
 }
 
+export interface PaketSchreibErgebnis {
+  gespeichertAm: string;
+  /** Größe der geschriebenen JSON-Spalte in Bytes. */
+  groesseBytes: number;
+  /** true = kompakte Form, false = Alt-Form mit Bildern inline (Rückfall). */
+  kompakt: boolean;
+}
+
+/**
+ * Was sich NICHT neu berechnen lässt: das Produktbild und die Marken-Parameter,
+ * mit denen die Pins gerendert wurden.
+ */
+export interface PaketQuelle {
+  /** Komprimiertes Produktbild (Data-URL, JPEG) oder null (dann Rückfall). */
+  bild: string | null;
+  brand: PinBrand | null;
+  brandLine: string | null;
+  /** Logo-Data-URL, mit der gerendert wurde (oder null). */
+  logo: string | null;
+}
+
+/** Server-Module, die beim Neurendern gebraucht werden (im Handler geladen). */
+export interface PaketLadeDeps {
+  /** Stellt die eingebettete Schrift bereit (`pin-font.ts`, `node:fs`). */
+  schriftenBereitstellen: () => Promise<void>;
+  /** Baut das Mockup neu (`compose.ts`, `sharp`) — 0 €, kein KI-Aufruf. */
+  mockupKomponieren: (foto: Uint8Array, vorlage: string) => Promise<PaketMockup | null>;
+}
+
 export class PaketSpeicherError extends Error {
-  code: 'db';
-  constructor(message: string) {
+  code: 'db' | 'zu_gross';
+  constructor(message: string, code: PaketSpeicherError['code'] = 'db') {
     super(message);
     this.name = 'PaketSpeicherError';
-    this.code = 'db';
+    this.code = code;
   }
 }
 
@@ -55,12 +128,23 @@ function isoOf(value: unknown): string {
   return '';
 }
 
+/** Data-URL → Bytes (nur serverseitig aufgerufen). */
+function dataUrlBytes(value: unknown): Uint8Array | null {
+  const parsed = parseImageDataUrl(typeof value === 'string' ? value : null);
+  if (!parsed) return null;
+  try {
+    return new Uint8Array(Buffer.from(parsed.base64, 'base64'));
+  } catch {
+    return null;
+  }
+}
+
 /**
  * `paket` kommt je nach Treiber als fertiges Objekt oder als Text zurück. Beides
  * wird akzeptiert; alles, was nicht nach einem Paket aussieht, wird verworfen
  * (fail-closed: lieber kein Ergebnis als ein halbes).
  */
-function parsePaket(value: unknown): PaketErgebnis | null {
+function parsePaket(value: unknown): Record<string, unknown> | null {
   let data: unknown = value;
   if (typeof value === 'string') {
     try {
@@ -70,35 +154,225 @@ function parsePaket(value: unknown): PaketErgebnis | null {
     }
   }
   if (!data || typeof data !== 'object') return null;
-  const d = data as Partial<PaketErgebnis>;
+  const d = data as Record<string, unknown>;
   if (!d.etsy || typeof d.etsy !== 'object') return null;
   if (!Array.isArray(d.pins)) return null;
-  return d as PaketErgebnis;
+  return d;
 }
 
-/** Einen Lauf speichern; gibt die gespeicherte Zeile zurück (oder null). */
+// ── Speicherform bauen ───────────────────────────────────────────────────────
+
+/** Pin ohne Bild, aber mit allem, was zum Neurendern nötig ist. */
+function pinOhneBild(pin: PaketPinErgebnis): Record<string, unknown> {
+  return {
+    index: pin.index,
+    design: pin.design,
+    designName: pin.designName,
+    overlay: pin.overlay ?? '',
+    unterzeile: pin.unterzeile ?? '',
+    titel: pin.titel,
+    beschreibung: pin.beschreibung,
+    keywords: pin.keywords,
+    fehler: pin.fehler ?? null,
+  };
+}
+
+/**
+ * Kompakte Zeile: Produktbild einmal + Render-Parameter. Gibt `null` zurück,
+ * wenn kein Produktbild vorliegt — dann schreibt `writePaket` die Alt-Form.
+ */
+function baueKompakt(paket: PaketErgebnis, quelle: PaketQuelle): Record<string, unknown> | null {
+  if (!quelle.bild || !parseImageDataUrl(quelle.bild)) return null;
+  const logo =
+    typeof quelle.logo === 'string' && quelle.logo.length > 0 && quelle.logo.length <= LOGO_MAX_BYTES
+      ? quelle.logo
+      : null;
+  return {
+    v: PAKET_SPEICHER_VERSION,
+    etsy: paket.etsy,
+    pins: paket.pins.map(pinOhneBild),
+    // Vom Mockup bleiben nur die Parameter — das PNG ist eine Komposition.
+    mockup: paket.mockup ? { vorlage: paket.mockup.vorlage ?? null } : null,
+    mockupHinweis: paket.mockupHinweis,
+    kiBild: paket.kiBild,
+    hinweise: paket.hinweise,
+    dauerSekunden: paket.dauerSekunden,
+    brandAngewendet: paket.brandAngewendet,
+    bild: quelle.bild,
+    render: { brand: quelle.brand ?? null, brandLine: quelle.brandLine ?? null, logo },
+  };
+}
+
+/** Ein Lauf speichern; gibt Zeitpunkt und Größe der Zeile zurück (oder null). */
 export async function writePaket(
   sql: PaketSqlTag,
   clerkId: string,
   paket: PaketErgebnis,
   produktIdee: string,
-): Promise<PaketRecord | null> {
-  const json = JSON.stringify(paket);
+  quelle: PaketQuelle,
+): Promise<PaketSchreibErgebnis | null> {
+  let kompakt = true;
+  let inhalt = baueKompakt(paket, quelle);
+  if (!inhalt) {
+    // Rückfall: kein Produktbild zum Neurendern ⇒ Bilder inline speichern.
+    // Die Zeile wird dann groß, aber die Bilder sind beim Neuladen da.
+    kompakt = false;
+    inhalt = paket as unknown as Record<string, unknown>;
+  }
+  let json = JSON.stringify(inhalt);
+
+  // Notbremse für die Zeilengröße: erst das Logo auslassen (es ist das einzige
+  // Feld, das ohne Qualitätsverlust verzichtbar ist), dann aufgeben.
+  if (kompakt && json.length > PAKET_ZEILE_MAX_BYTES) {
+    const ohneLogo = { ...inhalt, render: { ...(inhalt.render as object), logo: null } };
+    const ohneLogoJson = JSON.stringify(ohneLogo);
+    if (ohneLogoJson.length < json.length) {
+      inhalt = ohneLogo;
+      json = ohneLogoJson;
+    }
+  }
+  if (kompakt && json.length > PAKET_ZEILE_MAX_BYTES) {
+    throw new PaketSpeicherError(
+      `Die Paket-Zeile wäre ${json.length} B groß (Grenze ${PAKET_ZEILE_MAX_BYTES} B).`,
+      'zu_gross',
+    );
+  }
+
   const rows = await sql`
     INSERT INTO paket_runs (clerk_id, produkt_idee, paket)
     VALUES (${clerkId}, ${produktIdee ?? ''}, ${json}::jsonb)
-    RETURNING paket, created_at
+    RETURNING created_at
   `;
   if (rows.length === 0) return null;
-  const gespeichert = parsePaket(rows[0].paket);
-  if (!gespeichert) throw new PaketSpeicherError('Das gespeicherte Paket ist nicht lesbar.');
-  return { paket: gespeichert, gespeichertAm: isoOf(rows[0].created_at) };
+  return { gespeichertAm: isoOf(rows[0].created_at), groesseBytes: json.length, kompakt };
+}
+
+// ── Laden: Alt-Zeile unverändert, neue Zeile neu rendern ─────────────────────
+
+function istAltForm(zeile: Record<string, unknown>): boolean {
+  if (zeile.v === PAKET_SPEICHER_VERSION) return false;
+  return Array.isArray(zeile.pins) && zeile.pins.some((p) => typeof (p as PaketPinErgebnis)?.dataUrl === 'string');
+}
+
+/** Gespeicherte Pin-Parameter zurück in Paket-Pins (ohne KI, ohne Netz). */
+function gespeichertePins(zeile: Record<string, unknown>): PaketPin[] {
+  const roh = Array.isArray(zeile.pins) ? zeile.pins : [];
+  return roh.slice(0, PAKET_DESIGNS.length).map((item, i) => {
+    const p = item as Partial<PaketPinErgebnis>;
+    return {
+      index: typeof p.index === 'number' ? p.index : i + 1,
+      design: isPinLayoutId(p.design) ? p.design : PAKET_DESIGNS[i],
+      overlay: typeof p.overlay === 'string' ? p.overlay : '',
+      unterzeile: typeof p.unterzeile === 'string' ? p.unterzeile : '',
+      titel: typeof p.titel === 'string' ? p.titel : '',
+      beschreibung: typeof p.beschreibung === 'string' ? p.beschreibung : '',
+      keywords: Array.isArray(p.keywords) ? p.keywords.filter((k): k is string => typeof k === 'string') : [],
+    };
+  });
+}
+
+/**
+ * Pins aus Produktbild + Parametern NEU rendern (reine `sharp`-Arbeit: kein
+ * KI-Aufruf, 0 €, keine Einheit) und das Paket in der gewohnten Form
+ * zurückgeben — die Oberfläche und der ZIP-Export merken keinen Unterschied.
+ */
+async function renderePaket(
+  zeile: Record<string, unknown>,
+  deps: PaketLadeDeps,
+): Promise<PaketErgebnis> {
+  const bildBytes = dataUrlBytes(zeile.bild);
+  const pinsText = gespeichertePins(zeile);
+  const render = (zeile.render ?? {}) as { brand?: PinBrand | null; brandLine?: string | null; logo?: string | null };
+  const brand = render.brand ?? null;
+  const brandLine = typeof render.brandLine === 'string' ? render.brandLine : null;
+  const logoBytes = dataUrlBytes(render.logo);
+
+  const rohPins = (Array.isArray(zeile.pins) ? zeile.pins : []) as Partial<PaketPinErgebnis>[];
+  const pins: PaketPinErgebnis[] = pinsText.map((pin, i) => ({
+    index: pin.index,
+    design: pin.design,
+    designName:
+      typeof rohPins[i]?.designName === 'string' && rohPins[i]?.designName
+        ? String(rohPins[i]?.designName)
+        : (PIN_DESIGN_NAMES[pin.design] ?? pin.design),
+    overlay: pin.overlay,
+    unterzeile: pin.unterzeile,
+    titel: pin.titel,
+    beschreibung: pin.beschreibung,
+    keywords: pin.keywords,
+    dataUrl: null,
+    fehler: null,
+  }));
+
+  if (bildBytes) {
+    // Dieselbe Ableitung wie im Lauf (`paket-server.ts`): Paket-Pins →
+    // Pin-Entwürfe. Damit entstehen exakt dieselben Layouts, Farben und Texte.
+    const drafts = sanitizePinDrafts(
+      paketToPinDrafts({
+        etsy: zeile.etsy as PaketEtsy,
+        pins: pinsText,
+        hinweise: (zeile.hinweise ?? []) as PaketHinweis[],
+      }),
+    );
+    try {
+      await deps.schriftenBereitstellen();
+    } catch (err) {
+      console.error('[paket] Schriften für das Neurendern fehlten:', (err as Error).message);
+    }
+    for (let i = 0; i < drafts.length && i < pins.length; i++) {
+      const draft = drafts[i];
+      try {
+        const result = await renderPinPng({
+          photo: bildBytes,
+          layout: draft.layout,
+          crop: draft.crop ?? null,
+          overlay: {
+            textColor: draft.textColor,
+            align: draft.align,
+            offsetY: draft.offsetY,
+            fontId: draft.fontId ?? null,
+            panelColor: draft.panelColor ?? null,
+            accentColor: draft.accentColor ?? null,
+          },
+          brandLine,
+          brand,
+          logo: logoBytes,
+          title: draft.headline,
+          subtitle: draft.subline || null,
+          panelLimit: { maxShare: 0.25, forbidProductCover: true },
+        });
+        pins[i].dataUrl = `data:image/png;base64,${result.png.toString('base64')}`;
+      } catch (err) {
+        pins[i].fehler = (err as Error).message;
+      }
+    }
+  }
+
+  // Mockup: gespeichert sind nur die Parameter — die Komposition entsteht neu.
+  let mockup: PaketMockup | null = null;
+  const mockupRoh = zeile.mockup as { vorlage?: unknown } | null | undefined;
+  const vorlage = typeof mockupRoh?.vorlage === 'string' ? mockupRoh.vorlage : null;
+  if (vorlage && bildBytes) {
+    mockup = await deps.mockupKomponieren(bildBytes, vorlage);
+  }
+
+  return {
+    etsy: zeile.etsy as PaketEtsy,
+    pins,
+    mockup,
+    mockupHinweis: mockup ? null : ((zeile.mockupHinweis ?? null) as 'kein_foto' | null),
+    kiBild: zeile.kiBild === true,
+    hinweise: (zeile.hinweise ?? []) as PaketHinweis[],
+    dauerSekunden: typeof zeile.dauerSekunden === 'number' ? zeile.dauerSekunden : 0,
+    brandAngewendet: zeile.brandAngewendet === true,
+  };
 }
 
 /** Jüngstes Paket DIESES Nutzers lesen (`null` = noch keins gespeichert). */
 export async function readLetztesPaket(
   sql: PaketSqlTag,
   clerkId: string,
+  deps: PaketLadeDeps,
 ): Promise<PaketRecord | null> {
   const rows = await sql`
     SELECT paket, created_at
@@ -108,9 +382,14 @@ export async function readLetztesPaket(
     LIMIT 1
   `;
   if (rows.length === 0) return null;
-  const paket = parsePaket(rows[0].paket);
-  if (!paket) return null;
-  return { paket, gespeichertAm: isoOf(rows[0].created_at) };
+  const zeile = parsePaket(rows[0].paket);
+  if (!zeile) return null;
+  const gespeichertAm = isoOf(rows[0].created_at);
+  // Alt-Zeile (Bilder inline): unverändert zurückgeben, nichts neu rendern.
+  if (istAltForm(zeile)) {
+    return { paket: zeile as unknown as PaketErgebnis, gespeichertAm };
+  }
+  return { paket: await renderePaket(zeile, deps), gespeichertAm };
 }
 
 // ── ServerFn-Hülle (Sitzung → Clerk-ID) ──────────────────────────────────────
@@ -122,6 +401,27 @@ export const loadPaketServer = createServerFn({ method: 'GET' }).handler(
     const clerkId = await requireUserIdFromServerFn();
     const { getDb } = await import('~/db/index');
     const sql = getDb() as unknown as PaketSqlTag;
-    return readLetztesPaket(sql, clerkId);
+
+    // Server-only Module erst hier: `pin-font` (`node:fs`) und `compose`
+    // (`sharp`) dürfen nie in den Client-Graphen geraten.
+    const { ensurePinFonts } = await import('./pin-font');
+    const { composeMockup } = await import('~/lib/mockup/compose');
+    return readLetztesPaket(sql, clerkId, {
+      schriftenBereitstellen: ensurePinFonts,
+      mockupKomponieren: async (foto, vorlage) => {
+        try {
+          const ergebnis = await composeMockup({ vorlage: vorlage as never, design: foto });
+          return {
+            dataUrl: `data:image/png;base64,${ergebnis.png.toString('base64')}`,
+            breite: ergebnis.breite,
+            hoehe: ergebnis.hoehe,
+            vorlage,
+          };
+        } catch (err) {
+          console.error('[paket] Mockup beim Laden nicht neu baubar:', (err as Error).message);
+          return null;
+        }
+      },
+    });
   },
 );
