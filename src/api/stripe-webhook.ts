@@ -32,10 +32,15 @@
 import {
   qGetClerkIdByStripeCustomer,
   qGetSubscriptionByStripeId,
+  qInsertImageCredit,
   qUpsertSubscription,
 } from "../db/queries";
 import { periodEndOfSubscription, subscriptionCancelState } from "../stripe/invoices";
 import { planTierForLookupKey } from "../stripe/plan-tier";
+import {
+  bilderFuerLookupKey,
+  istBildpaketLookupKey,
+} from "../lib/bildpaket";
 import {
   billingCountryFromSession,
   customerEmailFromSession,
@@ -121,6 +126,16 @@ export interface StripeWebhookDeps {
     email: string,
     idempotencyKey: string,
   ) => Promise<void>;
+  /**
+   * Bildpaket (Owner-Entscheid 2026-12-02): die Positionen einer bezahlten
+   * Checkout-Session — daraus kommt der Preis-`lookup_key` des Einmalkaufs.
+   * Produktion: echter Stripe-Call (`sessions.listLineItems`, `price` expandiert);
+   * Tests: Fixture. Fehlt die Funktion im Test, gilt der im ServerFn gesetzte
+   * `metadata.bildpaketLookupKey` als Rückfall.
+   */
+  retrieveCheckoutLineItems?: (sessionId: string) => Promise<{
+    lookupKeys: (string | null | undefined)[];
+  }>;
 }
 
 /**
@@ -195,6 +210,161 @@ function subscriptionIdOf(id: unknown): string | null {
   return null;
 }
 
+// ── Bildpaket (Owner-Entscheid 2026-12-02) ───────────────────────────────────
+// Einmalkauf von Generierungs-Guthaben (10 / 30 / 60 Bilder). Der Pfad ist vom
+// Abo-Pfad vollständig getrennt: `mode === 'payment'` schreibt NIE in
+// `subscriptions`, und ein Abo-Event schreibt NIE in `image_credits`.
+//
+// Idempotenz ist hier die eigentliche Gefahr: Stripe stellt
+// `checkout.session.completed` ggf. mehrfach zu. Gutgeschrieben wird mit
+// `stripe_session_id` als UNIQUE-Schlüssel (ON CONFLICT DO NOTHING) — ein
+// zweites Event erzeugt KEIN zweites Guthaben.
+
+/** Bezahlt, aber Bildzahl nicht bestimmbar → 500 (Stripe wiederholt, nichts wird geraten). */
+export class UnresolvableImagePackError extends Error {
+  constructor(
+    readonly detail: { sessionId: string; lookupKey?: string | null; eventId?: string },
+  ) {
+    super(
+      `UNRESOLVABLE_IMAGE_PACK session=${detail.sessionId} key=${detail.lookupKey ?? "?"} event=${detail.eventId ?? "?"}`,
+    );
+    this.name = "UnresolvableImagePackError";
+  }
+}
+
+/**
+ * Guthaben für eine bezahlte Einmalkauf-Session gutschreiben.
+ *
+ * Reihenfolge (fail-closed):
+ *   1. `payment_status !== 'paid'` → ignorieren (kein Guthaben für unbezahlt).
+ *   2. Preis-`lookup_key` aus den Session-Positionen (Stripe ist die Autorität);
+ *      ohne lesbare Positionen der im ServerFn gesetzte
+ *      `metadata.bildpaketLookupKey` (NICHT aus dem Request-Body).
+ *   3. Kein `bildpaket_`-Schlüssel → ignorieren, nichts gutschreiben.
+ *   4. Schlüssel mit `bildpaket_`, aber unbekannter Bildzahl → Wurf (kein Raten).
+ *   5. Nicht-DE-Rechnung (DE-Launch-Gate wie beim Abo) → volle Erstattung, KEIN
+ *      Guthaben.
+ *   6. Gutschrift idempotent über die Session-ID.
+ */
+export async function handleImagePackPurchase(
+  event: { id?: string; type: string; data: { object: Record<string, unknown> } },
+  session: Record<string, unknown>,
+  deps: StripeWebhookDeps = {},
+): Promise<void> {
+  // 1. Nur bezahlte Einmalkäufe.
+  if (session.payment_status !== "paid") return;
+
+  const sessionId = typeof session.id === "string" ? session.id : "";
+  if (!sessionId) {
+    throw new Error("checkout.session.completed (payment) ohne session.id");
+  }
+
+  // 2. Preis-Schlüssel ermitteln (Positionen zuerst, dann Metadaten-Rückfall).
+  const positionen = deps.retrieveCheckoutLineItems
+    ? await deps.retrieveCheckoutLineItems(sessionId)
+    : await retrieveCheckoutLineItemsForEvent(sessionId);
+  const lookupKeys = positionen.lookupKeys.filter(
+    (k): k is string => typeof k === "string" && k.length > 0,
+  );
+  let lookupKey = lookupKeys.find((k) => istBildpaketLookupKey(k)) ?? null;
+  if (!lookupKey && lookupKeys.length === 0) {
+    const meta = session.metadata as Record<string, unknown> | null | undefined;
+    const ausMeta = typeof meta?.bildpaketLookupKey === "string" ? meta.bildpaketLookupKey : null;
+    if (ausMeta && istBildpaketLookupKey(ausMeta)) lookupKey = ausMeta;
+  }
+  // 3. Einmalkauf ohne Bildpaket-Preis → ignorieren (kein Guthaben).
+  if (!lookupKey) return;
+
+  // 4. Bildzahl exakt aus der Zuordnung — nie raten.
+  const bilder = bilderFuerLookupKey(lookupKey);
+  if (bilder == null) {
+    throw new UnresolvableImagePackError({
+      sessionId,
+      lookupKey,
+      eventId: event.id,
+    });
+  }
+
+  // 5. Nutzer zuordnen — derselbe Weg wie beim Abo (client_reference_id /
+  //    metadata.userId, danach die instanzneutrale Stripe-Kunden-Zuordnung).
+  const customerId =
+    typeof session.customer === "string"
+      ? session.customer
+      : (session.customer as { id?: string } | null)?.id ?? null;
+  const ausSession =
+    (typeof session.client_reference_id === "string" ? session.client_reference_id : null) ||
+    (typeof session.metadata === "object" && session.metadata
+      ? String((session.metadata as Record<string, unknown>).userId ?? "")
+      : "") ||
+    null;
+  const clerkIdByCustomer = customerId
+    ? await qGetClerkIdByStripeCustomer(customerId)
+    : null;
+  const clerkUserId = clerkIdByCustomer ?? ausSession;
+  if (!clerkUserId) {
+    // Bezahlt, aber keinem Konto zuordenbar → laut scheitern (500, Stripe
+    // wiederholt), statt still Guthaben zu verlieren.
+    throw new Error(`Bildpaket-Kauf ${sessionId} ist keinem Nutzer zuordenbar`);
+  }
+
+  // 6. DE-Launch-Gate (Owner 2026-10-26), identisch zum Abo: Rechnungsland
+  //    ≠ DE oder fehlt → volle Erstattung, KEIN Guthaben. Ein Einmalkauf hat
+  //    kein Abo zu kündigen, deshalb nur die Erstattung.
+  const billingPolicy = evaluateBillingCountryPolicy(
+    billingCountryFromSession(session),
+  );
+  if (!billingPolicy.allowed) {
+    const paymentIntentId = paymentIntentIdFromSession(session);
+    if (!paymentIntentId) {
+      throw new Error(
+        `Bildpaket-Kauf ${sessionId}: Rechnungsland ${billingPolicy.reason} und keine PaymentIntent-ID zum Erstatten`,
+      );
+    }
+    const gate = deps.deGate ?? productionDeGateDeps();
+    await gate.refundPaymentIntent(
+      paymentIntentId,
+      `bildpaket-degate:${event.id ?? sessionId}`,
+    );
+    console.error(
+      `[stripe-webhook] Bildpaket DE-Gate (${billingPolicy.reason}): ${sessionId} erstattet, kein Guthaben.`,
+    );
+    return;
+  }
+
+  // 7. Gutschrift — idempotent über stripe_session_id.
+  const neu = await qInsertImageCredit(clerkUserId, bilder, sessionId);
+  if (!neu) {
+    console.log(
+      `[stripe-webhook] Bildpaket ${lookupKey} für Session ${sessionId} war bereits gutgeschrieben — kein zweites Guthaben.`,
+    );
+    return;
+  }
+  console.log(
+    `[stripe-webhook] Bildpaket gutgeschrieben: ${bilder} Bilder (${lookupKey}), Session ${sessionId}.`,
+  );
+}
+
+/** Produktions-Retrieve: Positionen einer Checkout-Session inkl. Preis-Schlüssel. */
+async function retrieveCheckoutLineItemsForEvent(
+  sessionId: string,
+): Promise<{ lookupKeys: (string | null | undefined)[] }> {
+  const secretKey = process.env.STRIPE_SECRET_KEY;
+  if (!secretKey) {
+    throw new Error("Stripe is not configured. Set STRIPE_SECRET_KEY to enable payments.");
+  }
+  const { default: Stripe } = await import("stripe");
+  const stripe = new Stripe(secretKey);
+  const items = await stripe.checkout.sessions.listLineItems(sessionId, {
+    expand: ["data.price"],
+    limit: 10,
+  });
+  const lookupKeys = (items.data ?? []).map((item) => {
+    const price = (item as { price?: { lookup_key?: string | null } | null }).price;
+    return price?.lookup_key ?? null;
+  });
+  return { lookupKeys };
+}
+
 /**
  * Verarbeitet EIN Stripe-Event → subscriptions-Writes (idempotent, upsert über
  * stripe_subscription_id). Wirft bei Verarbeitungsfehlern (Aufrufer → 500, Stripe
@@ -212,6 +382,13 @@ export async function processStripeEvent(
 
   if (event.type === "checkout.session.completed") {
     const session = event.data.object as Record<string, unknown>;
+    // ── Bildpaket (Owner-Entscheid 2026-12-02): Einmalkauf ───────────────────
+    // `mode === 'payment'` ist NIE ein Abo: eigener Pfad, das bisherige
+    // Abo-Verhalten unten bleibt unverändert.
+    if (session.mode === "payment") {
+      await handleImagePackPurchase(event, session, deps);
+      return;
+    }
     // Nur Subscription-Checkouts aus unserer App: mode subscription + bezahlt.
     if (session.mode && session.mode !== "subscription") return;
     const paymentStatus = session.payment_status;

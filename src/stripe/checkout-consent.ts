@@ -1,3 +1,5 @@
+import { istBildpaketLookupKey } from '../lib/bildpaket';
+
 // ─────────────────────────────────────────────────────────────────────────────
 // WIDERRUFSRECHT IM CHECKOUT — ENTSCHEIDUNGS-LAYER (ENTWURF 2026-10-24)
 // ─────────────────────────────────────────────────────────────────────────────
@@ -85,6 +87,33 @@ export const WIDERRUF_CONSENT_HINT_DE =
   'erbrachten Leistungen anteiligen Wertersatz (§ 357a Abs. 1 BGB). Einzelheiten ' +
   'regelt die Widerrufsbelehrung.';
 
+// ── EINMALKAUF (Bildpaket, Owner-Entscheid 2026-12-02) ──────────────────────
+// Der Abo-Wortlaut oben ist für ein Einmal-Paket sachlich falsch: er nennt das
+// „Pro-Abo" und den Wertersatz für ein laufzeitgebundenes Abonnement. Beim Kauf
+// von Generierungs-Guthaben (digitale Inhalte, § 356 Abs. 4 BGB) erlischt das
+// Widerrufsrecht dagegen, SOBALD das Guthaben bereitgestellt wurde. Deshalb
+// eigener Wortlaut + eigene Textversion (der Nachweis muss auf den Text zeigen,
+// den der Nutzer wirklich gesehen hat).
+export const WIDERRUF_CONSENT_VERSION_PAKET = '2026-12-02-paket-v1' as const;
+
+export const WIDERRUF_CONSENT_TEXT_PAKET_DE =
+  'Ich stimme ausdrücklich zu, dass Growimo vor Ablauf der 14-tägigen ' +
+  'Widerrufsfrist mit der Bereitstellung der Generierungs-Guthaben beginnt. ' +
+  'Mir ist bekannt, dass ich dadurch mein Widerrufsrecht verliere, sobald das ' +
+  'Guthaben bereitgestellt wurde.';
+
+export const WIDERRUF_CONSENT_TEXT_PAKET_EN =
+  'I expressly agree that Growimo begins providing the generation credits ' +
+  'before the 14-day withdrawal period has expired. I am aware that I thereby ' +
+  'lose my right of withdrawal as soon as the credits have been provided.';
+
+/** Erwartete Textversion für einen Preis: Paket-Wortlaut oder Abo-Wortlaut. */
+export function consentVersionForLookupKey(lookupKey: string): string {
+  return istBildpaketLookupKey(lookupKey)
+    ? WIDERRUF_CONSENT_VERSION_PAKET
+    : WIDERRUF_CONSENT_VERSION;
+}
+
 export const WIDERRUF_CONSENT_TEXT_EN =
   'I expressly request that Growimo begins providing the service (access to the ' +
   "Pro subscription's AI features) immediately after payment, i.e. before the " +
@@ -169,39 +198,41 @@ export type ConsentDecision =
 export function evaluateEarlyStartConsent(
   input: EarlyStartConsentInput | undefined,
   mode: EarlyStartMode = earlyStartMode(),
+  expectedVersion: string = WIDERRUF_CONSENT_VERSION,
 ): ConsentDecision {
   if (mode === 'off') {
-    return { ok: true, required: false, reason: 'mode_off', version: WIDERRUF_CONSENT_VERSION };
+    return { ok: true, required: false, reason: 'mode_off', version: expectedVersion };
   }
   if (input?.earlyStartConsent !== true) {
     return {
       ok: false,
       required: true,
       reason: 'consent_missing',
-      version: WIDERRUF_CONSENT_VERSION,
+      version: expectedVersion,
     };
   }
   const version =
     typeof input.consentVersion === 'string' && input.consentVersion.trim()
       ? input.consentVersion.trim()
       : '';
-  if (version !== WIDERRUF_CONSENT_VERSION) {
+  if (version !== expectedVersion) {
     return {
       ok: false,
       required: true,
       reason: 'consent_version_mismatch',
-      version: WIDERRUF_CONSENT_VERSION,
+      version: expectedVersion,
     };
   }
-  return { ok: true, required: true, reason: 'consented', version: WIDERRUF_CONSENT_VERSION };
+  return { ok: true, required: true, reason: 'consented', version: expectedVersion };
 }
 
 /** Wirft bei fehlender/ungültiger Zustimmung — der Aufrufer baut dann KEINE Session. */
 export function assertEarlyStartConsent(
   input: EarlyStartConsentInput | undefined,
   mode: EarlyStartMode = earlyStartMode(),
+  expectedVersion: string = WIDERRUF_CONSENT_VERSION,
 ): ConsentDecision {
-  const decision = evaluateEarlyStartConsent(input, mode);
+  const decision = evaluateEarlyStartConsent(input, mode, expectedVersion);
   if (!decision.ok) throw new WiderrufConsentError();
   return decision;
 }
@@ -225,13 +256,15 @@ export function buildConsentRecord(input: {
   clerkUserId: string;
   priceLookupKey?: string | null;
   acceptedAt?: Date;
+  /** Textversion des tatsächlich angezeigten Wortlauts (Default: Abo-Text). */
+  textVersion?: string;
 }): ConsentRecord {
   if (!input.clerkUserId || input.clerkUserId === 'anonymous') {
     throw new Error('buildConsentRecord requires a real clerk user id');
   }
   return {
     kind: WIDERRUF_CONSENT_KIND,
-    textVersion: WIDERRUF_CONSENT_VERSION,
+    textVersion: input.textVersion ?? WIDERRUF_CONSENT_VERSION,
     clerkUserId: input.clerkUserId,
     priceLookupKey: input.priceLookupKey ?? null,
     acceptedAt: (input.acceptedAt ?? new Date()).toISOString(),

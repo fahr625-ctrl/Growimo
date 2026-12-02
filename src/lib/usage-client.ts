@@ -20,7 +20,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useRouterState } from '@tanstack/react-router';
 import { getSubscriptionStatus } from '~/stripe/subscription';
 import { OWNER_USER_ID } from '~/lib/tracking';
-import { hydrateUsageFromServer } from '~/store/subscriptions';
+import { hydrateCreditsFromServer, hydrateUsageFromServer } from '~/store/subscriptions';
 
 /** Einheitliches Anzeige-Format (identisch zum ServerFn-Feld `usage`). */
 export interface ClientUsage {
@@ -28,6 +28,8 @@ export interface ClientUsage {
   remaining: number;
   limit: number;
   planTier: 'free' | 'pro';
+  /** Restguthaben aus gekauften Bildpaketen (0 = kein Guthaben). */
+  creditRemaining: number;
 }
 
 /** Event, das jede Verbrauchsstelle nach einer Generierung auslöst. */
@@ -74,11 +76,25 @@ export function useServerUsage(userId?: string): ServerUsageState {
     try {
       const status = await getSubscriptionStatus();
       const u = status?.usage ?? null;
-      setUsage(u ? { used: u.used, remaining: u.remaining, limit: u.limit, planTier: u.planTier } : null);
+      setUsage(
+        u
+          ? {
+              used: u.used,
+              remaining: u.remaining,
+              limit: u.limit,
+              planTier: u.planTier,
+              creditRemaining: u.creditRemaining ?? 0,
+            }
+          : null,
+      );
       // Der Client-Store wird NUR gespiegelt (DB-Wert), damit auch die
       // Vorab-Prüfungen (canGenerate) und Legacy-Fallbacks nicht mehr auf einem
       // eigenständigen lokalen Zähler laufen.
-      if (u && userId) hydrateUsageFromServer(userId, u.used, u.planTier);
+      if (u && userId) {
+        hydrateUsageFromServer(userId, u.used, u.planTier);
+        // Bildpaket-Guthaben (Owner-Entscheid 2026-12-02): eigene Vorab-Prüfung.
+        hydrateCreditsFromServer(userId, u.creditRemaining ?? 0);
+      }
     } catch {
       // fail-silent: kein Wert ist besser als ein falscher Wert
       setUsage(null);

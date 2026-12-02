@@ -17,7 +17,11 @@ import { getSubscriptionStatus } from '~/stripe/subscription';
 import { getBillingOverview, type InvoiceSummary } from '~/stripe/invoices';
 import { createPortalSession } from '~/stripe/portal';
 import { createCheckoutSession } from '~/stripe/checkout';
-import { WIDERRUF_CONSENT_VERSION } from '~/stripe/checkout-consent';
+import {
+  WIDERRUF_CONSENT_VERSION,
+  WIDERRUF_CONSENT_VERSION_PAKET,
+} from '~/stripe/checkout-consent';
+import { BILDPAKETE } from '~/lib/bildpaket';
 import {
   BILLING_COUNTRY_DE,
   BillingCountryField,
@@ -57,8 +61,10 @@ function BillingContent() {
   // KEIN Druck-Upgrade-CTA — Billing bleibt neutral sichtbar (8.4b-Vorgabe).
   const isOwner = user?.id === OWNER_USER_ID;
 
-  const search = useSearch({ strict: false }) as { session_id?: string };
+  const search = useSearch({ strict: false }) as { session_id?: string; bildpaket?: string };
   const sessionId = typeof search?.session_id === 'string' ? search.session_id : undefined;
+  // Bildpaket-Kauf zurück aus dem Checkout (success_url setzt `bildpaket=1`).
+  const paketRueckkehr = search?.bildpaket === '1';
 
   const initialSub = getUserSubscription(userId);
   const [sub, setSub] = useState(initialSub);
@@ -67,6 +73,8 @@ function BillingContent() {
     remaining: number;
     limit: number;
     planTier: 'free' | 'pro';
+    creditRemaining: number;
+    creditTotal: number;
   } | null>(null);
   const [invoices, setInvoices] = useState<InvoiceSummary[] | null>(null);
   const [invoicesError, setInvoicesError] = useState<string | null>(null);
@@ -94,6 +102,13 @@ function BillingContent() {
   // DE-Launch-Gate (2026-10-26): Rechnungsland-Auswahl, Default Deutschland —
   // identisch zu /app/pricing. Nicht-DE blockiert den Upgrade-Button.
   const [billingCountry, setBillingCountry] = useState(BILLING_COUNTRY_DE);
+
+  // ── Bildpaket (Owner-Entscheid 2026-12-02) ────────────────────────────────
+  // Einmalkauf von Guthaben (`mode=payment`). Eigene Zustimmungs-Checkbox, weil
+  // das Paket auch Pro-Nutzer kaufen können (dort gibt es keinen Upgrade-Block).
+  const [paketLoading, setPaketLoading] = useState<string | null>(null);
+  const [paketError, setPaketError] = useState<string | null>(null);
+  const [paketConsentChecked, setPaketConsentChecked] = useState(false);
 
   // Server-Status laden (Phase 8.3): initial + wenn ein session_id zurückkommt
   // (Checkout abgeschlossen → Webhook ggf. noch unterwegs → manuell refreshen).
@@ -128,6 +143,8 @@ function BillingContent() {
               remaining: status.usage.remaining,
               limit: status.usage.limit,
               planTier: status.usage.planTier,
+              creditRemaining: status.usage.creditRemaining ?? 0,
+              creditTotal: status.usage.creditTotal ?? 0,
             }
           : null,
       );
@@ -231,6 +248,53 @@ function BillingContent() {
       );
     } finally {
       setCheckoutLoading(false);
+    }
+  };
+
+  /**
+   * Bildpaket kaufen (Owner-Entscheid 2026-12-02): eigener ServerFn-Aufruf mit
+   * `mode=payment` — dieselben Riegel wie beim Abo (Rechnungsland DE,
+   * Widerrufs-Zustimmung). Der Preis kommt aus Stripe (lookup_key), nie aus der UI.
+   */
+  const handleBuyPaket = async (lookupKey: string) => {
+    if (isBlockedBillingCountry(billingCountry)) {
+      setPaketError(t.pricing_billing_country_blocked);
+      return;
+    }
+    if (consentRequired && !paketConsentChecked) {
+      setPaketError(t.widerruf_consent_required);
+      return;
+    }
+    setPaketLoading(lookupKey);
+    setPaketError(null);
+    try {
+      const result = await createCheckoutSession({
+        data: {
+          userId,
+          priceLookupKey: lookupKey,
+          earlyStartConsent: consentRequired ? paketConsentChecked : false,
+          // Einmalkauf-Wortlaut hat eine eigene Textversion (Owner-Entscheid
+          // 2026-12-02) — der Server prüft genau diese Version für bildpaket_*.
+          consentVersion: WIDERRUF_CONSENT_VERSION_PAKET,
+          billingCountry,
+        },
+      });
+      if (result.url) {
+        window.location.href = result.url;
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : '';
+      setPaketError(
+        /widerruf_consent|Widerruf/i.test(message)
+          ? t.widerruf_consent_required
+          : /billing_country_not_de/i.test(message)
+            ? t.pricing_billing_country_blocked
+            : err instanceof Error
+              ? err.message
+              : t.billing_checkout_error,
+      );
+    } finally {
+      setPaketLoading(null);
     }
   };
 
@@ -675,6 +739,87 @@ function BillingContent() {
             </div>
           </div>
         ) : null}
+      </div>
+
+      {/* ── Bildpaket (Owner-Entscheid 2026-12-02) ────────────────────────── */}
+      <div className="mt-6 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-bold text-gray-900">{t.bildpaket_titel}</h2>
+            <p className="mt-1 text-sm text-gray-500">{t.bildpaket_untertitel}</p>
+          </div>
+          {(usage?.creditTotal ?? 0) > 0 && (
+            <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
+              {t.bildpaket_guthaben.replace('%d', String(usage?.creditRemaining ?? 0))}
+            </span>
+          )}
+        </div>
+
+        {/* Rückkehr aus dem Checkout: ehrlich sagen, dass die Gutschrift noch
+            unterwegs ist — kein „fertig", bevor die DB es zeigt. */}
+        {paketRueckkehr && (usage?.creditRemaining ?? 0) === 0 && (
+          <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3">
+            <p className="text-sm font-medium text-blue-800">{t.bildpaket_bestaetigung}</p>
+            <button
+              type="button"
+              onClick={refreshFromServer}
+              disabled={refreshing}
+              className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-3 py-1.5 text-xs font-semibold text-blue-700 transition-all hover:bg-blue-100 disabled:opacity-60"
+            >
+              {refreshing ? t.common_loading : t.billing_refresh_status}
+            </button>
+          </div>
+        )}
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          {BILDPAKETE.map((p) => (
+            <div key={p.lookupKey} className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+              <p className="text-2xl font-extrabold text-gray-900">
+                {formatMoney(p.preisCent, 'eur', locale)}
+              </p>
+              <p className="mt-1 text-sm font-semibold text-gray-700">
+                {t.bildpaket_bilder.replace('%d', String(p.bilder))}
+              </p>
+              <p className="mt-1 text-xs text-gray-500">{t.bildpaket_einmalig}</p>
+              <button
+                type="button"
+                onClick={() => handleBuyPaket(p.lookupKey)}
+                disabled={paketLoading !== null || isBlockedBillingCountry(billingCountry)}
+                className={`mt-3 inline-flex w-full items-center justify-center rounded-lg bg-gray-900 px-3 py-2 text-sm font-semibold text-white transition-all hover:bg-gray-800 ${
+                  paketLoading !== null ? 'cursor-wait opacity-60' : ''
+                }`}
+              >
+                {paketLoading === p.lookupKey ? t.billing_redirecting : t.bildpaket_kaufen}
+              </button>
+            </div>
+          ))}
+        </div>
+
+        {consentRequired && (
+          <label className="mt-4 flex items-start gap-2">
+            <input
+              type="checkbox"
+              checked={paketConsentChecked}
+              onChange={(e) => setPaketConsentChecked(e.target.checked)}
+              className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+            />
+            <span className="text-xs font-medium leading-relaxed text-gray-800">
+              {t.widerruf_consent_label_paket}
+            </span>
+          </label>
+        )}
+
+        <div className="mt-3">
+          <BillingCountryField value={billingCountry} onChange={setBillingCountry} />
+        </div>
+
+        {paketError && (
+          <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            {paketError}
+          </p>
+        )}
+
+        <p className="mt-3 text-xs text-gray-400">{t.bildpaket_hinweis}</p>
       </div>
 
       {/* Billing History (Phase 8.4b: echte Stripe-Invoices, Testmodus) */}

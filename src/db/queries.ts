@@ -1693,3 +1693,113 @@ export async function qIncrementUsageBy(
   `;
   return rows.length > 0 ? Number(rows[0].count) : null;
 }
+
+// ── Bildpaket (Owner-Entscheid 2026-12-02): gekauftes Guthaben ───────────────
+// Tabelle `image_credits` (src/db/schema-bildpaket.ts). Verrechnet wird ZUERST
+// das laufende Kontingent (`usage_monthly`), erst wenn das erschöpft ist, greift
+// dieses Guthaben — die Reihenfolge setzt der Aufrufer (usage-guard bzw.
+// Paket-Buchung), hier liegt nur die atomare Guthaben-Mechanik.
+// Keine Fremdschlüssel, `clerk_id` ist die Clerk-ID als TEXT (wie usage_monthly).
+
+/** Ergebnis eines atomaren Guthaben-Verbrauchs (eine Einheit). */
+export interface ImageCreditConsumption {
+  /** Primärschlüssel der Zeile — nötig für die Kompensation. */
+  id: number;
+  imagesTotal: number;
+  /** Zählerstand NACH dem Verbrauch. */
+  imagesUsed: number;
+}
+
+/**
+ * Guthaben gutschreiben (Webhook). Idempotent über `stripe_session_id`:
+ * ein zweites `checkout.session.completed` mit derselben Session-ID schreibt
+ * KEINE zweite Zeile (ON CONFLICT DO NOTHING) und erzeugt kein Gratis-Guthaben.
+ *
+ * @returns true, wenn die Zeile NEU entstanden ist; false bei einem Duplikat.
+ */
+export async function qInsertImageCredit(
+  clerkId: string,
+  imagesTotal: number,
+  stripeSessionId: string,
+): Promise<boolean> {
+  if (!clerkId || !stripeSessionId) return false;
+  const total = Math.trunc(Number(imagesTotal));
+  if (!Number.isFinite(total) || total <= 0) return false;
+  const sql = getDb();
+  const rows = await sql`
+    INSERT INTO image_credits (clerk_id, images_total, stripe_session_id)
+    VALUES (${clerkId}, ${total}, ${stripeSessionId})
+    ON CONFLICT (stripe_session_id) DO NOTHING
+    RETURNING id
+  `;
+  return rows.length > 0;
+}
+
+/**
+ * EINE Einheit Guthaben atomar verbrauchen.
+ *
+ * Ein einziges UPDATE mit Unterabwahl: es trifft genau eine Zeile, die noch
+ * offenes Guthaben hat (älteste zuerst), und prüft die Grenze am Ende der
+ * Anweisung ERNEUT (`AND images_used < images_total`) — damit kann auch ein
+ * paralleler Aufruf das Guthaben nie überziehen. Keine Zeile → null (kein
+ * Guthaben vorhanden, der Aufrufer sperrt wie bisher).
+ */
+export async function qConsumeImageCredit(
+  clerkId: string,
+): Promise<ImageCreditConsumption | null> {
+  if (!clerkId) return null;
+  const sql = getDb();
+  const rows = await sql`
+    UPDATE image_credits
+    SET images_used = images_used + 1
+    WHERE id = (
+      SELECT id FROM image_credits
+      WHERE clerk_id = ${clerkId} AND images_used < images_total
+      ORDER BY created_at ASC, id ASC
+      LIMIT 1
+    )
+    AND images_used < images_total
+    RETURNING id, images_total, images_used
+  `;
+  if (rows.length === 0) return null;
+  const row = rows[0] as Record<string, unknown>;
+  return {
+    id: Number(row.id),
+    imagesTotal: Number(row.images_total),
+    imagesUsed: Number(row.images_used),
+  };
+}
+
+/**
+ * Verbrauchte Einheit zurückgeben (gescheiterte Generierung, wie qReleaseUsage).
+ * Mindestens 0 — eine Kompensation darf nie unter null zählen.
+ */
+export async function qReleaseImageCredit(creditId: number): Promise<void> {
+  const id = Math.trunc(Number(creditId));
+  if (!Number.isFinite(id) || id <= 0) return;
+  const sql = getDb();
+  await sql`
+    UPDATE image_credits
+    SET images_used = GREATEST(images_used - 1, 0)
+    WHERE id = ${id} AND images_used > 0
+  `;
+}
+
+/** Restguthaben eines Nutzers (Bilder) und gekaufte Gesamtmenge. */
+export async function qGetImageCredits(
+  clerkId: string,
+): Promise<{ remaining: number; total: number }> {
+  if (!clerkId) return { remaining: 0, total: 0 };
+  const sql = getDb();
+  const rows = await sql`
+    SELECT
+      COALESCE(SUM(images_total - images_used), 0) AS remaining,
+      COALESCE(SUM(images_total), 0) AS total
+    FROM image_credits WHERE clerk_id = ${clerkId}
+  `;
+  const row = (rows[0] ?? {}) as Record<string, unknown>;
+  return {
+    remaining: Math.max(0, Number(row.remaining ?? 0)),
+    total: Math.max(0, Number(row.total ?? 0)),
+  };
+}

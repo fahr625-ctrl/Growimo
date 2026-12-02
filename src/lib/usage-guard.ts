@@ -40,10 +40,13 @@ import { analyticsPseudonymFor } from './analytics-pseudonym';
 import { isQualityError } from './result-quality';
 import { analyticsChannelForContentType, qInsertAnalyticsEvent } from '../db/analytics';
 import {
+  qConsumeImageCredit,
+  qGetImageCredits,
   qGetPlanTier,
   qGetRemaining,
   qIncrementUsage,
   qInsertUsageEvent,
+  qReleaseImageCredit,
   qReleaseUsage,
   qTryThrottle,
 } from '../db/queries';
@@ -164,8 +167,153 @@ export interface UsageInfo {
   limit: number;
   planTier: 'free' | 'pro';
   period: string;
+  /**
+   * Restguthaben aus gekauften Bildpaketen (Owner-Entscheid 2026-12-02), in
+   * Bildern/Einheiten. 0 = kein Guthaben (dann gilt ausschließlich das
+   * Kontingent wie bisher). Wird ERST verbraucht, wenn das Kontingent
+   * erschöpft ist, und verfällt nie.
+   */
+  creditRemaining: number;
+  /** Gekaufte Bilder insgesamt (Anzeige; 0 = nie ein Paket gekauft). */
+  creditTotal: number;
 }
 
+/**
+ * Guthaben-Stand (fail-soft): fehlt die Tabelle (noch) oder schlägt der Read
+ * fehl, gilt 0 Guthaben — das Verhalten für Nutzer ohne Guthaben bleibt damit
+ * exakt das bisherige (Sperre am Kontingent), statt an einem DB-Fehler zu
+ * scheitern.
+ */
+async function creditStand(
+  clerkUserId: string,
+): Promise<{ remaining: number; total: number }> {
+  try {
+    return await qGetImageCredits(clerkUserId);
+  } catch (err) {
+    console.error(
+      '[usage-guard] Bildpaket-Guthaben nicht lesbar (gilt als 0):',
+      err instanceof Error ? err.message : String(err),
+    );
+    return { remaining: 0, total: 0 };
+  }
+}
+
+/**
+ * EINE Einheit aus gekauftem Guthaben verbrauchen (atomar, siehe
+ * qConsumeImageCredit). Fail-soft: ohne Tabelle/bei Fehler → null, der Aufrufer
+ * sperrt dann wie bisher am Kontingent.
+ */
+async function consumeOneCredit(
+  clerkUserId: string,
+): Promise<{ id: number; imagesTotal: number; imagesUsed: number } | null> {
+  try {
+    return await qConsumeImageCredit(clerkUserId);
+  } catch (err) {
+    console.error(
+      '[usage-guard] Bildpaket-Guthaben nicht verbrauchbar (gilt als 0):',
+      err instanceof Error ? err.message : String(err),
+    );
+    return null;
+  }
+}
+
+/**
+ * Woher eine reservierte Einheit kommt:
+ *   · 'quota'  — laufendes Kontingent (usage_monthly, wie seit Phase 8.2)
+ *   · 'credit' — gekauftes Bildpaket-Guthaben (image_credits)
+ * Die Herkunft entscheidet über Kompensation und Ledger-Zeile; sonst sind die
+ * beiden Wege identisch.
+ */
+type UsageReservation =
+  | { kind: 'quota'; period: string; limit: number; countAfter: number }
+  | { kind: 'credit'; creditId: number; total: number; used: number };
+
+/**
+ * EINE Einheit reservieren — Verrechnungs-Reihenfolge nach Owner-Entscheid
+ * 2026-12-02: ERST das laufende Kontingent, DANN das gekaufte Guthaben. Ohne
+ * Guthaben wirft die Funktion exakt denselben UsageLimitError wie vorher.
+ */
+async function reserveOneUnit(
+  clerkUserId: string,
+  planTier: 'free' | 'pro',
+  limit: number,
+  period: string,
+  lang: 'de' | 'en',
+): Promise<UsageReservation> {
+  const next = await qIncrementUsage(clerkUserId, period, limit);
+  if (next != null) {
+    return { kind: 'quota', period, limit, countAfter: next };
+  }
+  const credit = await consumeOneCredit(clerkUserId);
+  if (credit) {
+    return { kind: 'credit', creditId: credit.id, total: credit.imagesTotal, used: credit.imagesUsed };
+  }
+  throw new UsageLimitError(usageLimitMessage(lang, planTier, limit), {
+    remaining: 0,
+    limit,
+    planTier,
+  });
+}
+
+/** Reservierung zurückgeben (gescheiterte Generierung → netto 0 Verbrauch). */
+async function releaseReservation(
+  clerkUserId: string,
+  reservation: UsageReservation,
+): Promise<void> {
+  if (reservation.kind === 'credit') {
+    await qReleaseImageCredit(reservation.creditId);
+    return;
+  }
+  await qReleaseUsage(clerkUserId, reservation.period);
+}
+
+/** Ledger-Zeile (usage_events) für eine erfolgreiche Reservierung. */
+async function logReservation(
+  clerkUserId: string,
+  reservation: UsageReservation,
+  ctx?: UsageEventContext,
+): Promise<void> {
+  const common = {
+    action: ctx?.action ?? 'generation',
+    detail: ctx?.detail ?? null,
+    contentId: ctx?.contentId ?? null,
+  };
+  if (reservation.kind === 'credit') {
+    // Guthaben-Verbrauch ist als solcher erkennbar (period 'credit'), damit im
+    // Ledger nie der Eindruck entsteht, das Monatskontingent sei gezählt worden.
+    await qInsertUsageEvent(clerkUserId, {
+      ...common,
+      period: 'credit',
+      countAfter: reservation.used,
+      limit: reservation.total,
+    });
+    return;
+  }
+  await qInsertUsageEvent(clerkUserId, {
+    ...common,
+    period: reservation.period,
+    countAfter: reservation.countAfter,
+    limit: reservation.limit,
+  });
+}
+
+/** Lese-Info über Kontingent eines Nutzers (clerk_id). Verbraucht nichts. */
+export async function getUsageInfo(clerkUserId: string): Promise<UsageInfo> {
+  const planTier = await qGetPlanTier(clerkUserId);
+  const limit = limitForPlan(planTier);
+  const period = usagePeriodForPlan(planTier);
+  const remaining = await qGetRemaining(clerkUserId, period, limit);
+  const credits = await creditStand(clerkUserId);
+  return {
+    used: limit - remaining,
+    remaining,
+    limit,
+    planTier,
+    period,
+    creditRemaining: credits.remaining,
+    creditTotal: credits.total,
+  };
+}
 /**
  * FIX-BLOCK 1 (Owner-Auftrag 2026-10-08) — Zuordnung einer verbrauchten
  * Generierung für das Usage-Event-Ledger (usage_events). Jede Verbrauchsstelle
@@ -195,15 +343,6 @@ export const USAGE_ACTIONS = {
   imageStream: 'image_stream',
 } as const;
 
-/** Lese-Info über Kontingent eines Nutzers (clerk_id). Verbraucht nichts. */
-export async function getUsageInfo(clerkUserId: string): Promise<UsageInfo> {
-  const planTier = await qGetPlanTier(clerkUserId);
-  const limit = limitForPlan(planTier);
-  const period = usagePeriodForPlan(planTier);
-  const remaining = await qGetRemaining(clerkUserId, period, limit);
-  return { used: limit - remaining, remaining, limit, planTier, period };
-}
-
 /**
  * Reine Prüfung (verbraucht NICHTS): wirft UsageLimitError, wenn 0 übrig.
  * Wird für Early-Fail-Punkte genutzt (z. B. Paket-Kernel: nichts verbrennen,
@@ -220,7 +359,10 @@ export async function assertCanGenerate(
     return { ok: true, remaining: Number.MAX_SAFE_INTEGER, limit: Number.MAX_SAFE_INTEGER, planTier: 'free' };
   }
   const info = await getUsageInfo(clerkUserId);
-  if (info.remaining <= 0) {
+  // Bildpaket (Owner-Entscheid 2026-12-02): erschöpftes Kontingent sperrt NICHT,
+  // solange gekauftes Guthaben vorhanden ist — die Sperre greift erst, wenn
+  // beides leer ist (ohne Guthaben exakt das bisherige Verhalten).
+  if (info.remaining <= 0 && info.creditRemaining <= 0) {
     throw new UsageLimitError(usageLimitMessage(lang, info.planTier, info.limit), {
       remaining: 0,
       limit: info.limit,
@@ -249,24 +391,18 @@ export async function recordGeneration(
   const planTier = await qGetPlanTier(clerkUserId);
   const limit = limitForPlan(planTier);
   const period = usagePeriodForPlan(planTier);
-  const next = await qIncrementUsage(clerkUserId, period, limit);
-  if (next == null) {
-    throw new UsageLimitError(usageLimitMessage(lang, planTier, limit), {
-      remaining: 0,
-      limit,
-      planTier,
-    });
-  }
+  // Kontingent zuerst, dann Bildpaket-Guthaben (Owner-Entscheid 2026-12-02).
+  const reservation = await reserveOneUnit(clerkUserId, planTier, limit, period, lang);
   // FIX-BLOCK 1: Verbrauch im Ledger festhalten (fail-soft, wirft nie).
-  await qInsertUsageEvent(clerkUserId, {
-    action: ctx?.action ?? 'generation',
-    detail: ctx?.detail ?? null,
-    contentId: ctx?.contentId ?? null,
-    period,
-    countAfter: next,
+  await logReservation(clerkUserId, reservation, ctx);
+  if (reservation.kind === 'credit') {
+    return { remaining: 0, limit, used: limit };
+  }
+  return {
+    remaining: Math.max(limit - reservation.countAfter, 0),
     limit,
-  });
-  return { remaining: Math.max(limit - next, 0), limit, used: next };
+    used: reservation.countAfter,
+  };
 }
 
 /**
@@ -357,31 +493,19 @@ export async function withGenerationGuard<T>(
   const planTier = await qGetPlanTier(callerId);
   const limit = limitForPlan(planTier);
   const period = usagePeriodForPlan(planTier);
-  const next = await qIncrementUsage(callerId, period, limit);
-  if (next == null) {
-    throw new UsageLimitError(usageLimitMessage(lang, planTier, limit), {
-      remaining: 0,
-      limit,
-      planTier,
-    });
-  }
+  // ERST Kontingent, DANN Bildpaket-Guthaben (Owner-Entscheid 2026-12-02).
+  // Ohne Guthaben wirft reserveOneUnit exakt den bisherigen UsageLimitError.
+  const reservation = await reserveOneUnit(callerId, planTier, limit, period, lang);
   try {
     const result = await fn();
     // FIX-BLOCK 1: NUR ein erfolgreicher Lauf ist ein Verbrauch — der Eintrag
     // entsteht nach Erfolg, damit das Ledger netto exakt dem Zähler entspricht
     // (kompensierte Fehlläufe schreiben nichts).
-    await qInsertUsageEvent(callerId, {
-      action: ctx?.action ?? 'generation',
-      detail: ctx?.detail ?? null,
-      contentId: ctx?.contentId ?? null,
-      period,
-      countAfter: next,
-      limit,
-    });
+    await logReservation(callerId, reservation, ctx);
     return result;
   } catch (err) {
     try {
-      await qReleaseUsage(callerId, period);
+      await releaseReservation(callerId, reservation);
     } catch {
       // Kompensation darf den Originalfehler nie verschlucken.
     }

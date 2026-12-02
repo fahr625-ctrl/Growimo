@@ -34,6 +34,10 @@ export function UsageStatus({ userId }: { userId?: string }) {
   if (usage === null) return null;
 
   const limitReached = usage.remaining <= 0 && usage.limit > 0;
+  // Bildpaket (Owner-Entscheid 2026-12-02): gekauftes Guthaben ist KEINE
+  // Sackgasse — das Kontingent ist erschöpft, aber es geht weiter.
+  const creditRemaining = usage.creditRemaining ?? 0;
+  const hasCredit = creditRemaining > 0;
   // Free (Owner-Entscheidung 2026-10-22): eigenes Wording („X von 3
   // kostenlosen Generierungen"), weil das Kontingent einmalig ist. Pro bleibt
   // unverändert („X von 200 Generierungen verbleibend").
@@ -48,6 +52,33 @@ export function UsageStatus({ userId }: { userId?: string }) {
   const remainingText = remainingTemplate
     .replace('%d', String(usage.remaining))
     .replace('%d', String(usage.limit));
+
+  if (limitReached && hasCredit) {
+    // Guthaben vorhanden → KEIN rotes „Limit erreicht", sondern der ehrliche
+    // Hinweis, woraus jetzt generiert wird (kein Druck-Upgrade, keine Sackgasse).
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="mb-6 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3"
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-bold text-blue-800">
+              {t.usage_banner_credit_title.replace('%d', String(creditRemaining))}
+            </p>
+            <p className="mt-0.5 text-sm text-blue-700">{t.usage_banner_credit_desc}</p>
+          </div>
+          <Link
+            to="/app/billing"
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-blue-200 bg-white px-4 py-2 text-sm font-semibold text-blue-700 transition-all hover:bg-blue-100"
+          >
+            {t.bildpaket_cta}
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   if (limitReached) {
     const countLabel = t.usage_banner_count
@@ -132,6 +163,11 @@ export function UsageStatus({ userId }: { userId?: string }) {
         />
         {remainingText}
       </span>
+      {hasCredit && (
+        <span className="ml-2 inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700 shadow-sm">
+          {t.usage_credit_chip.replace('%d', String(creditRemaining))}
+        </span>
+      )}
     </div>
   );
 }

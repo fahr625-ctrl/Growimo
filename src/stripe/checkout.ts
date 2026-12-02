@@ -3,6 +3,7 @@ import { getOrigin } from './origin';
 import {
   assertEarlyStartConsent,
   buildConsentRecord,
+  consentVersionForLookupKey,
   earlyStartMode,
 } from './checkout-consent';
 import {
@@ -15,6 +16,7 @@ import {
   footerCustomerSessionParams,
   resolveInvoiceFooterCustomer,
 } from './invoice-footer';
+import { BILDPAKET_LOOKUP_KEYS, bildpaketFuerLookupKey } from '../lib/bildpaket';
 
 /**
  * Creates a Stripe Checkout Session for upgrading to Pro.
@@ -57,7 +59,13 @@ export const createCheckoutSession = createServerFn({ method: 'POST' })
       throw new Error('userId is required');
     }
     const lookupKey = d.priceLookupKey ?? 'pro_monthly';
-    if (lookupKey !== 'pro_monthly' && lookupKey !== 'pro_yearly') {
+    // Abo-Preise ODER Bildpaket-Einmalkäufe (Owner-Entscheid 2026-12-02) — sonst
+    // fail-closed. Alles andere wird abgelehnt, bevor irgendein Stripe-Call läuft.
+    if (
+      lookupKey !== 'pro_monthly' &&
+      lookupKey !== 'pro_yearly' &&
+      !BILDPAKET_LOOKUP_KEYS.includes(lookupKey)
+    ) {
       throw new Error(`Unknown price lookup key: ${lookupKey}`);
     }
     return {
@@ -102,10 +110,14 @@ export const createCheckoutSession = createServerFn({ method: 'POST' })
     // Widerrufs-Gate (ENTWURF 2026-10-24): VOR jedem Stripe-Call. Wirft
     // WiderrufConsentError (code 'widerruf_consent_required'), wenn im Modus
     // 'required' die Zustimmung fehlt oder die Textversion veraltet ist.
+    // Für Bildpakete gilt der Einmalkauf-Wortlaut (eigene Textversion), nicht
+    // der Abo-Wortlaut (Owner-Entscheid 2026-12-02).
+    const consentVersion = consentVersionForLookupKey(data.priceLookupKey);
     const consentMode = earlyStartMode();
     const consent = assertEarlyStartConsent(
       { earlyStartConsent: data.earlyStartConsent, consentVersion: data.consentVersion },
       consentMode,
+      consentVersion,
     );
 
     // Dynamic import so the stripe package is only loaded server-side
@@ -125,12 +137,19 @@ export const createCheckoutSession = createServerFn({ method: 'POST' })
       );
     }
 
+    // ── Bildpaket (Owner-Entscheid 2026-12-02) ──────────────────────────────
+    // Einmalkauf von Guthaben (`mode: 'payment'`), kein Abo. Bildzahl und
+    // Anzeige-Preis kommen aus der einen Zuordnung (`src/lib/bildpaket.ts`);
+    // der KAUF läuft über den Stripe-Preis mit demselben lookup_key.
+    const paket = bildpaketFuerLookupKey(data.priceLookupKey);
+
     // Beta-50-%-Rabatt: serverseitig über die echte Nutzer-E-Mail (users-Tabelle →
     // beta_signups approved=true). Nie vom Client behauptet (fail-closed).
+    // Für Bildpakete NICHT anwenden (BETA50 ist ein Pro-Abo-Rabatt).
     const { isBetaUserEmail } = await import('../api/beta');
     const { qGetUserEmailByClerkId } = await import('../db/queries');
     const email = await qGetUserEmailByClerkId(userId);
-    const isBeta = email ? await isBetaUserEmail(email) : false;
+    const isBeta = !paket && email ? await isBetaUserEmail(email) : false;
 
     // Beta-Rabatt auflösen (bevorzugt Promotion-Code, sonst Coupon):
     // discounts[].promotion_code erwartet die promo_…-ID, NICHT den Code-String
@@ -169,6 +188,7 @@ export const createCheckoutSession = createServerFn({ method: 'POST' })
         buildConsentRecord({
           clerkUserId: userId,
           priceLookupKey: data.priceLookupKey,
+          textVersion: consent.version,
         }),
       );
       if (!consentId) {
@@ -191,7 +211,8 @@ export const createCheckoutSession = createServerFn({ method: 'POST' })
     );
 
     const session = await stripe.checkout.sessions.create({
-      mode: 'subscription',
+      // Abo (wie bisher) ODER Einmalkauf eines Bildpakets.
+      mode: paket ? 'payment' : 'subscription',
       line_items: [
         {
           price: prices.data[0].id,
@@ -212,8 +233,12 @@ export const createCheckoutSession = createServerFn({ method: 'POST' })
       // DE-Gate liest das Land weiterhin aus der Session/customer_details).
       ...footerCustomerSessionParams(footerCustomer.customerId),
       client_reference_id: userId,
-      success_url: `${origin}/app/billing?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${origin}/app/pricing`,
+      // Bildpaket: zurück auf die Billing-Seite (dort steht das Guthaben),
+      // mit `bildpaket=1` für den ehrlichen „Zahlung wird bestätigt"-Hinweis.
+      success_url: paket
+        ? `${origin}/app/billing?session_id={CHECKOUT_SESSION_ID}&bildpaket=1`
+        : `${origin}/app/billing?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: paket ? `${origin}/app/billing` : `${origin}/app/pricing`,
       ...(isBeta
         ? {
             discounts: [
@@ -231,6 +256,9 @@ export const createCheckoutSession = createServerFn({ method: 'POST' })
         // DE-Launch-Gate: welches Land der Kunde in der App angegeben hat
         // (der Webhook prüft zusätzlich das echte Checkout-Land).
         [DE_BILLING_METADATA_KEY]: DE_BILLING_COUNTRY,
+        // Bildpaket: der gekaufte Schlüssel (Rückfall für den Webhook, wenn die
+        // Session-Positionen nicht lesbar sind — NICHT aus dem Request-Body).
+        ...(paket ? { bildpaketLookupKey: paket.lookupKey } : {}),
       },
     });
 

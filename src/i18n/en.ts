@@ -953,6 +953,24 @@ export const en: EnShape = {
     'You have used all %d free generations. With Pro you get 200 AI generations per month and the full Growimo feature set.',
   usage_limit_cta: 'View plans',
   usage_limit_later: 'Maybe later',
+  // ── Image pack (owner decision 2026-12-02): one-time credit purchase ───────
+  bildpaket_titel: 'Image pack',
+  bildpaket_untertitel:
+    'Extra generations as credit — buy once, no subscription, no expiry.',
+  bildpaket_bilder: '%d images',
+  bildpaket_einmalig: 'One-time purchase · no subscription · never expires',
+  bildpaket_kaufen: 'Buy image pack',
+  bildpaket_guthaben: 'Credit: %d images',
+  bildpaket_bestaetigung:
+    'Payment received. The credit appears as soon as Stripe has confirmed the payment — usually within seconds.',
+  bildpaket_hinweis:
+    'Your current allowance is used first, then this credit. A full package costs 3 units (2 with your own photo).',
+  bildpaket_cta: 'Image pack',
+  usage_banner_credit_title: 'Allowance used up — you are generating from your image pack (%d images left).',
+  usage_banner_credit_desc:
+    'Your purchased credit never expires. You can top up at any time.',
+  usage_credit_chip: '%d images credit',
+  usage_limit_bildpaket_cta: 'Buy image pack',
   usage_limit_alert: 'Limit reached. Upgrade to Pro for 200 generations per month.',
   usage_limit_generation_error: 'Generation error. Please try again.',
   // Phase 8.2 — server-side limit. Owner decision 2026-10-22: Free is ONE-TIME
@@ -2137,6 +2155,11 @@ export const en: EnShape = {
     'For a monthly subscription the service is fully performed only at the end of the paid month, not at its start. Until then your right of withdrawal remains in force; if you withdraw, you pay proportionate compensation for the services provided up to that point (Sec. 357a(1) BGB). Details are set out in the withdrawal policy.',
   widerruf_consent_required:
     'Please confirm that the service may begin before the withdrawal period expires in order to complete the subscription.',
+  // One-off purchase (image package, owner decision 2026-12-02): own wording,
+  // because for credits the right of withdrawal ends once they are provided.
+  // Wording = WIDERRUF_CONSENT_TEXT_PAKET_EN.
+  widerruf_consent_label_paket:
+    'I expressly agree that Growimo begins providing the generation credits before the 14-day withdrawal period has expired. I am aware that I thereby lose my right of withdrawal as soon as the credits have been provided.',
   // ── Account deletion (self-service), owner decision 2026-10-24 ────────────
   // The warnings are mandatory (owner: "inform clearly about data loss and the
   // effect on the subscription contract beforehand").

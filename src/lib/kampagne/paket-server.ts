@@ -503,12 +503,16 @@ export const runPaketServer = createServerFn({ method: 'POST' })
 
     const info = await guard.getUsageInfo(clerkId);
     const istOwner = guard.isAdminOverride(clerkId);
-    if (!istOwner && info.remaining < kosten) {
+    // Bildpaket (Owner-Entscheid 2026-12-02): verfügbar ist Kontingent PLUS
+    // gekauftes Guthaben — verrechnet wird trotzdem zuerst das Kontingent.
+    // Ohne Guthaben ist der Wert identisch zu vorher (`info.remaining`).
+    const verfuegbar = info.remaining + info.creditRemaining;
+    if (!istOwner && verfuegbar < kosten) {
       throw new PaketError(
         'usage_limit',
-        `Ein komplettes Paket kostet ${kosten} Einheiten — verfügbar sind ${info.remaining}.`,
+        `Ein komplettes Paket kostet ${kosten} Einheiten — verfügbar sind ${verfuegbar}.`,
         ['einheiten'],
-        info.remaining,
+        verfuegbar,
       );
     }
 
@@ -540,12 +544,14 @@ export const runPaketServer = createServerFn({ method: 'POST' })
         vorpruefen: async () => {
           if (istOwner) return;
           const jetzt = await guard.getUsageInfo(clerkId);
-          if (jetzt.remaining < kosten) {
+          // Kontingent + Bildpaket-Guthaben (Owner-Entscheid 2026-12-02).
+          const jetztVerfuegbar = jetzt.remaining + jetzt.creditRemaining;
+          if (jetztVerfuegbar < kosten) {
             throw new PaketError(
               'usage_limit',
-              `Ein komplettes Paket kostet ${kosten} Einheiten — verfügbar sind ${jetzt.remaining}.`,
+              `Ein komplettes Paket kostet ${kosten} Einheiten — verfügbar sind ${jetztVerfuegbar}.`,
               ['einheiten'],
-              jetzt.remaining,
+              jetztVerfuegbar,
             );
           }
         },
@@ -585,25 +591,76 @@ export const runPaketServer = createServerFn({ method: 'POST' })
           if (istOwner) {
             return { verbraucht: 0, verbleibend: Number.MAX_SAFE_INTEGER, limit: Number.MAX_SAFE_INTEGER };
           }
-          const { qIncrementUsageBy, qInsertUsageEvent } = await import('~/db/queries');
-          const neu = await qIncrementUsageBy(clerkId, info.period, info.limit, kosten);
-          if (neu == null) {
-            throw new PaketError(
-              'usage_limit',
-              `Ein komplettes Paket kostet ${kosten} Einheiten — verfügbar sind zu wenige.`,
-              ['einheiten'],
-              0,
-            );
+          const {
+            qIncrementUsageBy,
+            qInsertUsageEvent,
+            qReleaseUsage,
+            qConsumeImageCredit,
+            qReleaseImageCredit,
+          } = await import('~/db/queries');
+          // ── Verrechnung (Owner-Entscheid 2026-12-02) ───────────────────────
+          // ERST das laufende Kontingent, DANN das gekaufte Bildpaket-Guthaben.
+          // Ohne Guthaben ist der Weg identisch zu vorher (alles aus dem
+          // Kontingent, sonst usage_limit).
+          const ausKontingent = Math.max(0, Math.min(kosten, info.remaining));
+          let gebuchtKontingent = 0;
+          let neu: number | null = null;
+          if (ausKontingent > 0) {
+            neu = await qIncrementUsageBy(clerkId, info.period, info.limit, ausKontingent);
+            if (neu != null) gebuchtKontingent = ausKontingent;
           }
-          await qInsertUsageEvent(clerkId, {
-            action: 'paket_run',
-            detail: 'komplettes_paket',
-            contentId: null,
-            period: info.period,
-            countAfter: neu,
+          const ausGuthaben = kosten - gebuchtKontingent;
+          const guthabenZeilen: number[] = [];
+          if (ausGuthaben > 0) {
+            for (let i = 0; i < ausGuthaben; i += 1) {
+              const verbrauch = await qConsumeImageCredit(clerkId);
+              if (!verbrauch) break;
+              guthabenZeilen.push(verbrauch.id);
+            }
+            if (guthabenZeilen.length < ausGuthaben) {
+              // Wettlauf: Guthaben reicht doch nicht → ALLES zurück, nichts
+              // gebucht (keine halbe Abbuchung, keine Doppelabbuchung).
+              for (const id of guthabenZeilen) await qReleaseImageCredit(id);
+              for (let i = 0; i < gebuchtKontingent; i += 1) {
+                await qReleaseUsage(clerkId, info.period);
+              }
+              throw new PaketError(
+                'usage_limit',
+                `Ein komplettes Paket kostet ${kosten} Einheiten — verfügbar sind zu wenige.`,
+                ['einheiten'],
+                0,
+              );
+            }
+          }
+          if (gebuchtKontingent > 0 && neu != null) {
+            await qInsertUsageEvent(clerkId, {
+              action: 'paket_run',
+              detail: 'komplettes_paket',
+              contentId: null,
+              period: info.period,
+              countAfter: neu,
+              limit: info.limit,
+            });
+          }
+          if (guthabenZeilen.length > 0) {
+            // Als Guthaben-Verbrauch erkennbar (period 'credit'), damit im Ledger
+            // nie der Eindruck entsteht, das Monatskontingent sei gezählt worden.
+            await qInsertUsageEvent(clerkId, {
+              action: 'paket_run',
+              detail: 'komplettes_paket_guthaben',
+              contentId: null,
+              period: 'credit',
+              countAfter: guthabenZeilen.length,
+              limit: kosten,
+            });
+          }
+          const restKontingent = Math.max(info.limit - (neu ?? info.used), 0);
+          const restGuthaben = Math.max(0, info.creditRemaining - guthabenZeilen.length);
+          return {
+            verbraucht: kosten,
+            verbleibend: restKontingent + restGuthaben,
             limit: info.limit,
-          });
-          return { verbraucht: kosten, verbleibend: Math.max(info.limit - neu, 0), limit: info.limit };
+          };
         },
       },
     );

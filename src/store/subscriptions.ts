@@ -27,6 +27,13 @@ const subscriptionsMap = new Map<string, UserSubscription>();
 // Server-Wert (siehe src/lib/usage-client.ts) — dadurch kann kein Banner mehr
 // von der DB abweichen.
 const usageMap = new Map<string, number>(); // userId -> generation count this month
+/**
+ * Bildpaket-Guthaben (Owner-Entscheid 2026-12-02) — SPIEGEL des Server-Werts
+ * (`getSubscriptionStatus` → usage-guard → image_credits). Nur für die
+ * Vorab-Prüfung `canGenerate`: erschöpftes Kontingent sperrt NICHT, solange
+ * Guthaben da ist. Die verbindliche Abbuchung macht ausschließlich der Server.
+ */
+const creditsMap = new Map<string, number>(); // userId -> verbleibende Bilder
 
 // ── Subscription API ───────────────────────────────────────────────────────────
 
@@ -108,7 +115,25 @@ export function canGenerate(userId: string): boolean {
   const sub = getUserSubscription(userId);
   const limit = getGenerationLimit(sub.tier);
   if (limit === Infinity) return true;
+  // Bildpaket (Owner-Entscheid 2026-12-02): gekauftes Guthaben hebt die Sperre
+  // am Kontingent auf — der Server verrechnet Kontingent zuerst, dann Guthaben.
+  if (getCreditBalance(userId) > 0) return true;
   return getUsageThisMonth(userId) < limit;
+}
+
+/**
+ * Bildpaket-Guthaben setzen (Spiegel des Server-Werts, kein eigener Zähler).
+ * 0 = kein Guthaben → es gilt ausschließlich das Kontingent wie bisher.
+ */
+export function hydrateCreditsFromServer(userId: string, remaining: number): void {
+  if (!userId) return;
+  const value = Number.isFinite(remaining) ? Math.max(0, Math.floor(remaining)) : 0;
+  creditsMap.set(userId, value);
+}
+
+/** Verbleibendes Bildpaket-Guthaben (Bilder) — 0, wenn nichts gekauft ist. */
+export function getCreditBalance(userId: string): number {
+  return creditsMap.get(userId) ?? 0;
 }
 
 export function getRemainingGenerations(userId: string): number {

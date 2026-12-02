@@ -42,6 +42,10 @@ export interface SubscriptionStatus {
     limit: number;
     planTier: 'free' | 'pro';
     period: string;
+    /** Restguthaben aus gekauften Bildpaketen (Owner-Entscheid 2026-12-02). */
+    creditRemaining: number;
+    /** Gekaufte Bilder insgesamt (0 = nie ein Paket gekauft). */
+    creditTotal: number;
   } | null;
 }
 

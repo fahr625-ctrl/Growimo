@@ -1981,6 +1981,13 @@ function UpsellModal({
             </svg>
             {t.usage_limit_cta}
           </Link>
+          <Link
+            to="/app/billing"
+            onClick={onClose}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-5 py-3 text-sm font-semibold text-blue-700 transition-all hover:bg-blue-100"
+          >
+            {t.usage_limit_bildpaket_cta}
+          </Link>
           <button
             type="button"
             onClick={onClose}

@@ -963,6 +963,24 @@ export const de = {
     'Du hast alle %d kostenlosen Generierungen genutzt. Mit Pro erhältst du 200 KI-Generierungen pro Monat und den vollen Funktionsumfang von Growimo.',
   usage_limit_cta: 'Pläne ansehen',
   usage_limit_later: 'Vielleicht später',
+  // ── Bildpaket (Owner-Entscheid 2026-12-02): Einmalkauf von Guthaben ─────────
+  bildpaket_titel: 'Bildpaket',
+  bildpaket_untertitel:
+    'Zusätzliche Generierungen als Guthaben — einmalig kaufen, kein Abo, kein Ablauf.',
+  bildpaket_bilder: '%d Bilder',
+  bildpaket_einmalig: 'Einmalkauf · kein Abo · verfällt nicht',
+  bildpaket_kaufen: 'Bildpaket kaufen',
+  bildpaket_guthaben: 'Guthaben: %d Bilder',
+  bildpaket_bestaetigung:
+    'Zahlung eingegangen. Das Guthaben erscheint, sobald Stripe die Zahlung bestätigt hat — meist in wenigen Sekunden.',
+  bildpaket_hinweis:
+    'Verrechnet wird zuerst dein laufendes Kontingent, danach dieses Guthaben. Ein komplettes Paket kostet 3 Einheiten (mit eigenem Foto 2).',
+  bildpaket_cta: 'Bildpaket',
+  usage_banner_credit_title: 'Kontingent aufgebraucht — du generierst aus deinem Bildpaket (%d Bilder übrig).',
+  usage_banner_credit_desc:
+    'Dein gekauftes Guthaben verfällt nicht. Weitere Bilder kannst du jederzeit nachkaufen.',
+  usage_credit_chip: '%d Bilder Guthaben',
+  usage_limit_bildpaket_cta: 'Bildpaket kaufen',
   usage_limit_alert: 'Limit erreicht. Wechsle zu Pro für 200 Generierungen pro Monat.',
   usage_limit_generation_error: 'Fehler beim Generieren. Bitte versuche es erneut.',
   // Phase 8.2 — serverseitiges Limit. Owner-Entscheidung 2026-10-22: Free ist
@@ -2155,6 +2173,11 @@ export const de = {
     'Bei einem Monatsabo ist die Leistung nicht mit dem Beginn, sondern erst mit Ablauf des bezahlten Monats vollständig erbracht. Bis dahin bleibt dein Widerrufsrecht bestehen; bei einem Widerruf zahlst du für die bis dahin erbrachten Leistungen anteiligen Wertersatz (§ 357a Abs. 1 BGB). Einzelheiten regelt die Widerrufsbelehrung.',
   widerruf_consent_required:
     'Bitte bestätige den Beginn vor Ablauf der Widerrufsfrist, um das Abo abzuschließen.',
+  // Einmalkauf (Bildpaket, Owner-Entscheid 2026-12-02): eigener Wortlaut, weil
+  // beim Guthaben-Kauf das Widerrufsrecht mit der Bereitstellung erlischt und
+  // kein Abo/Wertersatz im Spiel ist. Wortlaut = WIDERRUF_CONSENT_TEXT_PAKET_DE.
+  widerruf_consent_label_paket:
+    'Ich stimme ausdrücklich zu, dass Growimo vor Ablauf der 14-tägigen Widerrufsfrist mit der Bereitstellung der Generierungs-Guthaben beginnt. Mir ist bekannt, dass ich dadurch mein Widerrufsrecht verliere, sobald das Guthaben bereitgestellt wurde.',
   // ── Kontolöschung (Selbstbedienung), Owner-Entscheidung 2026-10-24 ─────────
   // Die Warnhinweise sind PFLICHT (Owner: „vorher deutlich über Datenverlust
   // und mögliche Auswirkungen auf den Abonnementvertrag informieren").
