@@ -250,9 +250,25 @@ function saeubereTextzeile(raw: unknown, max: number): string {
 }
 
 /**
+ * Warum der Textaufruf ausgefallen ist — in die Serverlogs, damit ein stiller
+ * Rückfall auf den Produktnamen nie wieder unerklärt bleibt. Ohne Geheimnisse:
+ * nur Grund, Status und ein gekürzter Ausschnitt der Fehlerantwort.
+ */
+function meldeTextAusfall(grund: string, detail?: unknown): void {
+  const zusatz =
+    typeof detail === 'string'
+      ? detail.replace(/\s+/g, ' ').slice(0, 240)
+      : detail === undefined
+        ? ''
+        : String(detail);
+  console.warn(`[foto-pin] Textaufruf fehlgeschlagen (${grund}) — Rückfall auf Produktname`, zusatz);
+}
+
+/**
  * Überschrift + Unterzeile erzeugen. Jeder Ausfall (kein Schlüssel, Netzfehler,
  * Timeout, unlesbares JSON, leerer Text) führt zum Rückfall auf den
- * Produktnamen — der Besucher sieht NIE eine leere Fläche.
+ * Produktnamen — der Besucher sieht NIE eine leere Fläche. Jeder dieser Wege
+ * wird geloggt (`meldeTextAusfall`), damit der Grund nachvollziehbar ist.
  */
 export async function erzeugePinText(produktName: string): Promise<FotoPinText> {
   const rueckfall: FotoPinText = {
@@ -261,7 +277,14 @@ export async function erzeugePinText(produktName: string): Promise<FotoPinText> 
     rueckfall: true,
   };
   const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey || !produktName) return rueckfall;
+  if (!apiKey) {
+    meldeTextAusfall('kein_api_key');
+    return rueckfall;
+  }
+  if (!produktName) {
+    meldeTextAusfall('kein_produktname');
+    return rueckfall;
+  }
 
   try {
     const antwort = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -280,18 +303,44 @@ export async function erzeugePinText(produktName: string): Promise<FotoPinText> 
       // Kurz halten: der Besucher soll in Sekunden ein Bild sehen, nicht warten.
       signal: AbortSignal.timeout(6_000),
     });
-    if (!antwort.ok) return rueckfall;
+    if (!antwort.ok) {
+      let koerper = '';
+      try {
+        koerper = await antwort.text();
+      } catch {
+        /* Körper nicht lesbar — der Status genügt */
+      }
+      meldeTextAusfall(`http_${String(antwort.status)}`, koerper);
+      return rueckfall;
+    }
     const daten = (await antwort.json()) as {
       choices?: { message?: { content?: string } }[];
     };
     const roh = daten.choices?.[0]?.message?.content;
-    if (typeof roh !== 'string' || !roh.trim()) return rueckfall;
-    const geparst = JSON.parse(roh) as { headline?: unknown; unterzeile?: unknown };
+    if (typeof roh !== 'string' || !roh.trim()) {
+      meldeTextAusfall('leere_antwort');
+      return rueckfall;
+    }
+    let geparst: { headline?: unknown; unterzeile?: unknown };
+    try {
+      geparst = JSON.parse(roh) as { headline?: unknown; unterzeile?: unknown };
+    } catch {
+      meldeTextAusfall('json_unlesbar', roh);
+      return rueckfall;
+    }
     const headline = saeubereTextzeile(geparst.headline, FOTO_PIN_HEADLINE_MAX);
-    if (!headline) return rueckfall;
+    if (!headline) {
+      meldeTextAusfall('headline_leer', roh);
+      return rueckfall;
+    }
     const unterzeile = saeubereTextzeile(geparst.unterzeile, FOTO_PIN_UNTENZEILE_MAX);
     return { headline, unterzeile: unterzeile || null, rueckfall: false };
-  } catch {
+  } catch (err) {
+    const fehler = err as { name?: string; message?: string };
+    meldeTextAusfall(
+      fehler?.name === 'TimeoutError' ? 'timeout' : 'aufruf',
+      fehler?.message ?? err,
+    );
     return rueckfall;
   }
 }

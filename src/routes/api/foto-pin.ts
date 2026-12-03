@@ -1,6 +1,6 @@
 /**
  * POST /api/foto-pin?name=<Produktname> — Foto zu Pin (ohne Anmeldung)
- * GET  /api/foto-pin/bild?t=<token> — das fertige Pin-PNG
+ * GET  /api/foto-pin?t=<token>   — das fertige Pin-PNG (dieselbe Route, GET)
  *
  * Body: die Bytes des Fotos ROH (image/jpeg, image/png, image/webp) — nicht als
  * Data-URL: als Base64 wären dieselben Bytes 33 % größer und würden die

@@ -65,7 +65,7 @@ export interface FotoPinZeile {
   fotoMime: string;
   /** Verkleinertes Foto als Base64 (JPEG) — Übergabe ins Paket-Tool. */
   fotoData: string;
-  /** Fertiges PNG als Base64 — Auslieferung über /api/foto-pin/bild. */
+  /** Fertiges PNG als Base64 — Auslieferung über GET /api/foto-pin?t=… */
   pinData: string;
   ttlMs: number;
 }

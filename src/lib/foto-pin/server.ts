@@ -211,7 +211,10 @@ export async function verarbeiteFotoPin(request: Request): Promise<Response> {
       {
         ok: true,
         token,
-        bild: `/api/foto-pin/bild?t=${token}`,
+        // Dieselbe Route, nur per GET (siehe `lieferePinBild`): eine eigene
+        // Adresse /api/foto-pin/bild gibt es im Routenbaum nicht — sie lief
+        // ins 404 und der Pin erschien als kaputtes Bild.
+        bild: `/api/foto-pin?t=${token}`,
         headline: bild.headline,
         unterzeile: bild.unterzeile,
         design: bild.design,
