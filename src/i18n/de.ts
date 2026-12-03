@@ -3093,8 +3093,8 @@ export const de = {
   fp_download: 'Pin herunterladen',
   fp_cta_title: 'Gefällt dir dein Pin?',
   fp_cta_body:
-    'Hol dir jetzt das komplette Paket (ohne Wasserzeichen, 3 verschiedene Pin-Designs, Produkt-Mockup + fertiger Etsy-SEO-Text & 13 Tags) für genau dieses Produkt!',
-  fp_cta_button: 'Jetzt komplettes Paket freischalten (3x gratis testen)',
+    'Du willst dazu noch klickstarke Pinterest-Titel, SEO-Beschreibungen und bis zu 3 Design-Varianten im eigenen Brand-Kit? Starte jetzt mit Growimo.',
+  fp_cta_button: 'Jetzt kostenlos bei Growimo starten',
   fp_limit:
     'Du hast deinen kostenlosen Schnell-Test bereits genutzt – registriere dich jetzt gratis für 3 komplette Pakete!',
   fp_tageslimit:
@@ -3103,6 +3103,7 @@ export const de = {
     'Mit diesem Bild können wir keinen Pin gestalten. Bitte versuche es mit einem anderen Foto.',
   fp_fehler: 'Das hat gerade nicht geklappt. Bitte versuche es noch einmal.',
   fp_fehler_datei: 'Diese Datei passt nicht: erlaubt sind JPEG, PNG oder WebP bis 8 MB.',
+  fp_fehler_foto: 'Bitte wähle zuerst ein Produktfoto aus.',
   fp_fehler_name: 'Bitte gib zwei bis drei Wörter zum Produkt ein.',
   fp_wasserzeichen: 'Mit dezentem growimo.app-Hinweis im Bild.',
   legal_privacy_fotopin_heading: '3.6a Foto-zu-Pin ohne Anmeldung (Startseite)',

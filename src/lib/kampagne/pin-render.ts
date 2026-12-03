@@ -768,6 +768,13 @@ export interface PinRenderInput {
   brandLine?: string | null;
   title: string;
   subtitle?: string | null;
+  /**
+   * Vergrößerung NUR der Unterzeile (2026-12-03, Foto-zu-Pin): 1 = Designwert.
+   * Gedacht für dunkle Textkästen, deren Unterzeile im Smartphone-Feed zu klein
+   * wirkt. Die Fläche wächst mit; alle Prüfungen (sicherer Rand, Bandgrenze)
+   * laufen unverändert über die gemessene Textbox.
+   */
+  subtitleScale?: number;
   /** Markenprofil — null/undefined ⇒ neutrale Farben. */
   brand?: PinBrand | null;
   /**
@@ -1039,7 +1046,10 @@ function geometry(input: PinRenderInput, scale = 1): TextGeometry {
       : spec.align;
 
   const titleSize = Math.round(spec.titleSize * scale);
-  const subtitleSize = Math.round(spec.subtitleSize * scale);
+  // Unterzeile darf unabhängig von der Überschrift größer gesetzt werden
+  // (2026-12-03, Foto-zu-Pin: Lesbarkeit im Smartphone-Feed).
+  const subtitleScale = Math.max(1, Math.min(1.6, Number(input.subtitleScale ?? 1) || 1));
+  const subtitleSize = Math.round(spec.subtitleSize * scale * subtitleScale);
   const lineGap = Math.round(18 * scale);
   const ruleGap = Math.round(34 * scale);
 
@@ -1050,7 +1060,12 @@ function geometry(input: PinRenderInput, scale = 1): TextGeometry {
 
   const titleLines = wrapText(input.title || '', charsFor(spec.titleChars));
   const subtitleLines = input.subtitle
-    ? wrapText(input.subtitle, charsFor(spec.subtitleChars))
+    ? wrapText(
+        input.subtitle,
+        spec.widthBound
+          ? spec.subtitleChars
+          : Math.max(6, Math.round(spec.subtitleChars / (scale * subtitleScale))),
+      )
     : [];
 
   const blockHeight =
@@ -1985,7 +2000,7 @@ export async function renderPinPng(input: PinRenderInput): Promise<PinRenderResu
 /** Text-Felder, die die Passung bestimmen (Foto/Kontrast spielen keine Rolle). */
 export type PinTextInput = Pick<
   PinRenderInput,
-  'title' | 'subtitle' | 'layout' | 'brand' | 'brandLine' | 'overlay'
+  'title' | 'subtitle' | 'layout' | 'brand' | 'brandLine' | 'overlay' | 'subtitleScale'
 >;
 
 export type PinTextFitCode =

@@ -3048,8 +3048,8 @@ export const en: EnShape = {
   fp_download: 'Download the pin',
   fp_cta_title: 'Do you like your pin?',
   fp_cta_body:
-    'Get the complete package for exactly this product (no watermark, 3 different pin designs, product mockup plus a ready Etsy SEO text and 13 tags)!',
-  fp_cta_button: 'Unlock the complete package (3 free runs)',
+    'Want click-worthy Pinterest titles, SEO descriptions and up to 3 design variants in your own brand kit on top? Get started with Growimo now.',
+  fp_cta_button: 'Get started with Growimo for free',
   fp_limit:
     'You have already used your free quick test — sign up now for free and get 3 complete packages!',
   fp_tageslimit:
@@ -3057,6 +3057,7 @@ export const en: EnShape = {
   fp_moderation: 'We cannot compose a pin from this image. Please try another photo.',
   fp_fehler: 'That did not work just now. Please try again.',
   fp_fehler_datei: 'This file does not fit: JPEG, PNG or WebP up to 8 MB.',
+  fp_fehler_foto: 'Please choose a product photo first.',
   fp_fehler_name: 'Please add two or three words about the product.',
   fp_wasserzeichen: 'With a discreet growimo.app note in the image.',
   legal_privacy_fotopin_heading: '3.6a Photo-to-pin without an account (home page)',

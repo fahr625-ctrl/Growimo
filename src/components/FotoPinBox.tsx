@@ -73,7 +73,7 @@ export default function FotoPinBox() {
     const datei = dateiRef.current?.files?.[0] ?? null;
     const produktName = normalisiereProduktName(name);
     if (!datei) {
-      setHinweis(t.fp_fehler_datei);
+      setHinweis(t.fp_fehler_foto);
       setZustand('leer');
       return;
     }

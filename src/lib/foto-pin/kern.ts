@@ -226,11 +226,12 @@ export interface FotoPinText {
 /** Günstigstes verfügbares Textmodell; per Env tauschbar, ohne Deploy-Zwang. */
 export const FOTO_PIN_TEXT_MODELL = process.env.FOTO_PIN_TEXT_MODELL ?? 'gpt-4o-mini';
 
-const TEXT_SYSTEM = `Du gestaltest die Textfläche eines Pinterest-Pins (Format 1000 x 1500 px) für ein kleines Handarbeits- oder Handwerksprodukt.
+const TEXT_SYSTEM = `Du schreibst die Textfläche eines Pinterest-Pins (Format 1000 x 1500 px) für ein kleines Handarbeits- oder Handwerksprodukt. Der Pin soll im Feed auffallen und zum Klick verleiten.
 Antworte AUSSCHLIESSLICH mit JSON in dieser Form: {"headline": "...", "unterzeile": "..."}
 Regeln:
 - Sprache: Deutsch, mit korrekten Umlauten und ß.
-- headline: 2 bis 4 Wörter, höchstens 40 Zeichen, keine Anführungszeichen, kein Punkt am Ende. Sie benennt das Produkt und den Anlass, kein Werbe-Reißer, keine Frage, kein Ausrufezeichen.
+- headline: 3 bis 5 Wörter, höchstens 48 Zeichen, klickstark und emotional — sie weckt im Feed ein Gefühl oder eine Erwartung und macht neugierig auf den Klick. Keine Anführungszeichen, kein Punkt am Ende, keine Frage, kein Ausrufezeichen.
+- Die headline wiederholt den Produktnamen NICHT und enthält ihn auch nicht wörtlich. Formuliere stattdessen Nutzen, Gefühl oder Anlass (z. B. „Für stimmungsvolle Abende", „Das Geschenk mit Gefühl").
 - unterzeile: 2 bis 5 Wörter, höchstens 48 Zeichen, ruhig und konkret, kein Ausrufezeichen. Wenn dir nichts Substanzielles einfällt: leerer String.
 - Erfinde NICHTS über Material, Herstellung, Herkunft, Maße, Preise oder Zahlen. Nur Wörter, die aus dem genannten Produktnamen ableitbar sind.
 - Keine Emojis, keine Hashtags, keine Markennamen.`;
@@ -411,6 +412,12 @@ export async function gestaltePin(foto: Uint8Array, produktName: string): Promis
   const design = waehleDesign(produktName, pinRender.PIN_DESIGN_IDS);
   const layout = design as (typeof pinRender.PIN_DESIGN_IDS)[number];
   const vorgaben = pinRender.designDefaults(layout);
+  // Lesbarkeit im Smartphone-Feed: auf dem SCHWARZEN Textkasten (Signal,
+  // Kontrast — weiße Schrift auf fast schwarzer Fläche) ist die Unterzeile zu
+  // klein, sie wird dort rund ein Drittel größer gesetzt. Die hellen Designs
+  // behalten ihre Größe.
+  const dunklerKasten = layout === 'bold-block' || layout === 'kontrast-ribbon';
+  const subtitleScale = dunklerKasten ? 1.35 : 1;
   const text = await erzeugePinText(produktName);
 
   const versuche: { headline: string; unterzeile: string | null }[] = [
@@ -435,6 +442,7 @@ export async function gestaltePin(foto: Uint8Array, produktName: string): Promis
         },
         title: versuch.headline,
         subtitle: versuch.unterzeile,
+        subtitleScale,
       });
       const png = await mitWasserzeichen(ergebnis.png, ergebnis.width, ergebnis.height);
       return {
@@ -445,7 +453,9 @@ export async function gestaltePin(foto: Uint8Array, produktName: string): Promis
         designName: pinRender.PIN_DESIGN_NAMES[design] ?? design,
         breite: ergebnis.width,
         hoehe: ergebnis.height,
-        textRueckfall: text.rueckfall || versuch.headline === rueckfallHeadline,
+        // Nur ein ECHTER Ausfall des Textaufrufs zählt als Rückfall. Dass die
+        // Überschrift (zufällig) dem Produktnamen gleicht, ist keiner.
+        textRueckfall: text.rueckfall,
       };
     } catch (err) {
       letzterFehler = err;
