@@ -3077,4 +3077,41 @@ export const de = {
   home_adv_trend_point2: 'Countdown bis zum Peak, ein Klick füllt das Paket mit der Produktidee',
   home_adv_trend_point3: 'Gemessen an Wikipedia-Aufrufen — Kaufinteresse ist nicht belegt',
   home_adv_trend_cta: 'Trends ansehen',
+  // ── Foto-zu-Pin (Startseite, Owner-Auftrag 2026-12-03) ────────────────────
+  fp_badge: 'Ohne Anmeldung testen',
+  fp_title: 'Verwandle dein Produktfoto in einen fertigen Pinterest-Pin',
+  fp_sub:
+    'Foto hochladen, zwei Wörter zum Produkt — Growimo gestaltet daraus einen Pin im Pinterest-Format 1000 × 1500 px, sofort sichtbar.',
+  fp_upload_label: 'Produktfoto (JPEG, PNG oder WebP, max. 8 MB)',
+  fp_name_label: 'Produktname (2–3 Wörter)',
+  fp_name_placeholder: 'z. B. Handgemachte Sojawachskerze',
+  fp_button: 'Kostenlosen Pinterest-Pin erstellen',
+  fp_running: 'Dein Pin wird gestaltet …',
+  fp_privacy:
+    'Dein Foto wird nur für diesen Pin verwendet und nach spätestens 24 Stunden gelöscht. Keine Weitergabe, kein Training.',
+  fp_privacy_link: 'Datenschutz',
+  fp_fertig: 'Dein Pin ist fertig',
+  fp_download: 'Pin herunterladen',
+  fp_cta_title: 'Gefällt dir dein Pin?',
+  fp_cta_body:
+    'Hol dir jetzt das komplette Paket (ohne Wasserzeichen, 3 verschiedene Pin-Designs, Produkt-Mockup + fertiger Etsy-SEO-Text & 13 Tags) für genau dieses Produkt!',
+  fp_cta_button: 'Jetzt komplettes Paket freischalten (3x gratis testen)',
+  fp_limit:
+    'Du hast deinen kostenlosen Schnell-Test bereits genutzt – registriere dich jetzt gratis für 3 komplette Pakete!',
+  fp_tageslimit:
+    'Heute sind alle kostenlosen Pins vergeben. Registriere dich gratis und erstelle dein Paket mit 3 Gratis-Läufen.',
+  fp_moderation:
+    'Mit diesem Bild können wir keinen Pin gestalten. Bitte versuche es mit einem anderen Foto.',
+  fp_fehler: 'Das hat gerade nicht geklappt. Bitte versuche es noch einmal.',
+  fp_fehler_datei: 'Diese Datei passt nicht: erlaubt sind JPEG, PNG oder WebP bis 8 MB.',
+  fp_fehler_name: 'Bitte gib zwei bis drei Wörter zum Produkt ein.',
+  fp_wasserzeichen: 'Mit dezentem growimo.app-Hinweis im Bild.',
+  legal_privacy_fotopin_heading: '3.6a Foto-zu-Pin ohne Anmeldung (Startseite)',
+  legal_privacy_fotopin_body:
+    'Auf der Startseite kannst du ohne Konto ein Produktfoto hochladen und daraus einen Pinterest-Pin erstellen lassen. Das Foto wird zur Prüfung auf unzulässige Inhalte an OpenAI übermittelt (Moderation) und dient außerdem dazu, den Pin aus Foto und Text zusammenzusetzen — es entsteht kein KI-Bild. Den Text auf dem Pin schreibt ein Sprachmodell von OpenAI; dabei wird ausschließlich der eingegebene Produktname übermittelt, nicht das Foto. Ohne Konto gespeichert werden das verkleinerte Foto, der Produktname und das fertige Pin-Bild — ohne Zuordnung zu einer Person.',
+  legal_privacy_fotopin_basis:
+    'Art. 6 Abs. 1 lit. b DSGVO (Bereitstellung der angefragten Funktion) und lit. f DSGVO (Schutz vor Missbrauch).',
+  legal_privacy_fotopin_retention:
+    'Foto und Pin werden spätestens 24 Stunden nach der Erstellung automatisch gelöscht; danach ist der Pin auch über seinen Link nicht mehr abrufbar. Zur Begrenzung auf einen Gratis-Pin je Besucher speichern wir für 7 Tage einen nicht rückführbaren Prüfwert (Hash) aus IP-Adresse und einem signierten Browser-Cookie — ohne Klartext-IP. Die Moderation übermittelt das Foto an OpenAI; zur Missbrauchsprüfung können Eingaben dort bis zu 30 Tage gespeichert werden.',
+
 } as const;

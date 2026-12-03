@@ -86,6 +86,16 @@ export function DatenschutzPage() {
       retention: t.legal_privacy_images_retention,
     },
     {
+      // Owner-Auftrag 2026-12-03: Foto-zu-Pin auf der Startseite (ohne Konto).
+      // Beschrieben ist genau das, was der Code tut: Moderation des Fotos durch
+      // OpenAI, Sprachmodell für den Pin-Text (nur der Produktname geht dorthin),
+      // 24-Stunden-Löschung, 7-Tage-Prüfwert ohne Klartext-IP.
+      heading: t.legal_privacy_fotopin_heading,
+      body: t.legal_privacy_fotopin_body,
+      basis: t.legal_privacy_fotopin_basis,
+      retention: t.legal_privacy_fotopin_retention,
+    },
+    {
       heading: t.legal_privacy_feedback_heading,
       body: t.legal_privacy_feedback_body,
       basis: t.legal_privacy_feedback_basis,

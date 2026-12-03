@@ -3032,4 +3032,40 @@ export const en: EnShape = {
   home_adv_trend_point2: 'Countdown to the peak, one click fills the package with the product idea',
   home_adv_trend_point3: 'Measured on Wikipedia page views — purchase intent is not evidenced',
   home_adv_trend_cta: 'See the trends',
+  // ── Photo-to-pin (home page, owner order 2026-12-03) ──────────────────────
+  fp_badge: 'Try it without signing up',
+  fp_title: 'Turn your product photo into a finished Pinterest pin',
+  fp_sub:
+    'Upload a photo, add two words about the product — Growimo composes a pin in the Pinterest format 1000 × 1500 px, visible right away.',
+  fp_upload_label: 'Product photo (JPEG, PNG or WebP, max. 8 MB)',
+  fp_name_label: 'Product name (2–3 words)',
+  fp_name_placeholder: 'e.g. Hand-poured soy candle',
+  fp_button: 'Create your free Pinterest pin',
+  fp_running: 'Your pin is being composed …',
+  fp_privacy:
+    'Your photo is used for this pin only and deleted after 24 hours at the latest. No sharing, no training.',
+  fp_privacy_link: 'Privacy policy',
+  fp_fertig: 'Your pin is ready',
+  fp_download: 'Download the pin',
+  fp_cta_title: 'Do you like your pin?',
+  fp_cta_body:
+    'Get the complete package for exactly this product (no watermark, 3 different pin designs, product mockup plus a ready Etsy SEO text and 13 tags)!',
+  fp_cta_button: 'Unlock the complete package (3 free runs)',
+  fp_limit:
+    'You have already used your free quick test — sign up now for free and get 3 complete packages!',
+  fp_tageslimit:
+    'All free pins are taken for today. Sign up for free and create your package with 3 free runs.',
+  fp_moderation: 'We cannot compose a pin from this image. Please try another photo.',
+  fp_fehler: 'That did not work just now. Please try again.',
+  fp_fehler_datei: 'This file does not fit: JPEG, PNG or WebP up to 8 MB.',
+  fp_fehler_name: 'Please add two or three words about the product.',
+  fp_wasserzeichen: 'With a discreet growimo.app note in the image.',
+  legal_privacy_fotopin_heading: '3.6a Photo-to-pin without an account (home page)',
+  legal_privacy_fotopin_body:
+    'On the home page you can upload a product photo without an account and have a Pinterest pin created from it. The photo is sent to OpenAI to check it for inadmissible content (moderation) and is also used to compose the pin from photo and text — no AI image is generated. The text on the pin is written by an OpenAI language model; only the product name you typed is sent, never the photo. Without an account we store the downsized photo, the product name and the finished pin image, with no link to any person.',
+  legal_privacy_fotopin_basis:
+    'Art. 6(1)(b) GDPR (providing the requested feature) and Art. 6(1)(f) GDPR (preventing abuse).',
+  legal_privacy_fotopin_retention:
+    'Photo and pin are deleted automatically no later than 24 hours after creation; after that the pin can no longer be opened through its link. To limit visitors to one free pin each, we keep a non-reversible hash of the IP address and a signed browser cookie for 7 days — never the plain IP address. Moderation sends the photo to OpenAI, where inputs may be stored for up to 30 days for abuse review.',
+
 }

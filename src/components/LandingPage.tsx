@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "~/i18n";
 import LanguageSwitcher from "~/components/LanguageSwitcher";
 import { featuresOfChannel, type FeatureChannel } from "~/lib/feature-status";
+import FotoPinBox from "~/components/FotoPinBox";
 // ── Teil B der Neuausrichtung (Owner-Vorgabe 2026-11-12) ───────────────────────
 // Die Startseite verspricht nur, was gebaut ist: Pinterest-Texte, Etsy-Texte und
 // TikTok-Skript sind fertig; Pin-Bild und Etsy-Mockup sind ausdrücklich als
@@ -1055,6 +1056,8 @@ export default function LandingPage() {
     <div className="min-h-dvh overflow-x-hidden bg-white bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] bg-[length:24px_24px]">
       <NavBar />
       <HomeHero />
+      {/* Owner-Auftrag 2026-12-03: Foto-zu-Pin direkt unter dem Hero. */}
+      <FotoPinBox />
       <AdvantageSection />
       <GallerySection />
       <ToolsSection />

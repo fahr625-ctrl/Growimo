@@ -1,0 +1,98 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Foto-zu-Pin-Verwandler — Grenzen und reine Text-Hilfen
+// ─────────────────────────────────────────────────────────────────────────────
+// Dieses Modul ist ABSICHTLICH frei von Server-Importen (kein `sharp`, kein
+// `node:fs`, keine DB): es wird auch von der Startseiten-Komponente geladen.
+// Die Zahlen stehen hier EINMAL und werden von Oberfläche und Server benutzt —
+// so kann die Box nicht „8 MB" versprechen, während der Server 4 MB prüft.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Obergrenze des Uploads (Owner-Vorgabe: max. 8 MB). */
+export const FOTO_PIN_MAX_BYTES = 8_000_000;
+
+/** Erlaubte Formate. Geprüft wird am Inhalt (sharp), nicht am Dateinamen. */
+export const FOTO_PIN_MIME_TYPEN = ['image/jpeg', 'image/png', 'image/webp'] as const;
+
+/** Kleinste erlaubte Bildkante — kleiner ist kein Produktfoto. */
+export const FOTO_PIN_MIN_KANTE = 240;
+
+/** Obergrenze der Bildpixel (Schutz vor Speicherlast beim Dekodieren). */
+export const FOTO_PIN_MAX_PIXEL = 40_000_000;
+
+/** Ein Gratis-Pin je IP UND Cookie in diesem Zeitraum. */
+export const FOTO_PIN_SPERRE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Aufbewahrung von Foto und Pin (Übergabe ins Paket-Tool). */
+export const FOTO_PIN_TTL_MS = 24 * 60 * 60 * 1000;
+
+/** Globales Tageslimit (Kill-Switch) — Default, per Env änderbar. */
+export const FOTO_PIN_TAGESLIMIT_DEFAULT = 100;
+
+/** Name der Env-Variable des Tageslimits (ohne Deploy änderbar). */
+export const FOTO_PIN_TAGESLIMIT_ENV = 'FOTO_PIN_TAGESLIMIT';
+
+/** Signiertes Besucher-Cookie (HttpOnly, nicht auslesbar). */
+export const FOTO_PIN_COOKIE = 'growimo_fp';
+
+/** Obergrenze des Produktnamens (2–3 Wörter laut Auftrag). */
+export const FOTO_PIN_NAME_MAX = 60;
+
+/** Obergrenze der Überschrift auf dem Pin. */
+export const FOTO_PIN_HEADLINE_MAX = 48;
+
+/** Obergrenze der Unterzeile auf dem Pin. */
+export const FOTO_PIN_UNTENZEILE_MAX = 52;
+
+/** Schlüssel im Browser, über den das Token die Anmeldung übersteht. */
+export const FOTO_PIN_TOKEN_STORAGE = 'growimo_fotopin';
+
+/** Wasserzeichen — dezent am unteren Rand. */
+export const FOTO_PIN_WASSERZEICHEN = 'growimo.app';
+
+/** Was der Besucher im Browser sieht, wenn etwas nicht geht (Codes der API). */
+export type FotoPinFehlerCode =
+  | 'name'
+  | 'datei'
+  | 'zu_gross'
+  | 'moderation'
+  | 'limit'
+  | 'tageslimit'
+  | 'nicht_verfuegbar'
+  | 'server';
+
+/**
+ * Produktnamen normalisieren: Steuerzeichen und doppelte Leerzeichen weg,
+ * Anführungszeichen/Escape-Reste entfernt (der Pin-Renderer verweigert sonst
+ * das Zeichnen), auf {@link FOTO_PIN_NAME_MAX} gekürzt — nie mitten im Wort.
+ */
+export function normalisiereProduktName(raw: unknown): string {
+  const text = typeof raw === 'string' ? raw : '';
+  const cleaned = text
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/[\\"'„“”‚‘’]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return kuerzeAufWort(cleaned, FOTO_PIN_NAME_MAX);
+}
+
+/**
+ * Kürzt auf höchstens `max` Zeichen — an der letzten Wortgrenze, damit kein
+ * halbes Wort auf dem Pin steht. Ein einzelnes überlanges Wort wird hart
+ * gekürzt (sonst gäbe es gar keinen Text).
+ */
+export function kuerzeAufWort(text: string, max: number): string {
+  const value = text.trim();
+  if (value.length <= max) return value;
+  const cut = value.slice(0, max);
+  const space = cut.lastIndexOf(' ');
+  const out = space > 0 ? cut.slice(0, space) : cut;
+  return out.trim();
+}
+
+/**
+ * Wie viele Wörter hat der Name? Der Auftrag verlangt 2–3 Wörter; mehr als
+ * fünf werden abgeschnitten, damit die Überschrift auf dem Pin nicht überläuft.
+ */
+export function produktNameWoerter(raw: string): string {
+  return raw.split(/\s+/).filter(Boolean).slice(0, 5).join(' ');
+}

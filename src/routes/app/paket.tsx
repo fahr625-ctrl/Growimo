@@ -32,6 +32,8 @@ import {
   pinterestCsvDateiname,
 } from '~/lib/kampagne/paket-export';
 import { sanitizeEtsyTags } from '~/lib/etsy-tags';
+import { FOTO_PIN_TOKEN_STORAGE } from '~/lib/foto-pin/grenzen';
+import { loadFotoPinVorschlag } from '~/lib/foto-pin/vorschlag';
 
 // Modul 4 (2026-12-01): Das Trend-Widget schickt die Produktidee als
 // `?idee=…` mit („Jetzt Kampagne dazu erstellen"). Der Parameter füllt NUR das
@@ -39,12 +41,19 @@ import { sanitizeEtsyTags } from '~/lib/etsy-tags';
 // Einheiten. Ohne Parameter bleibt die Seite unverändert.
 export interface PaketSearch {
   idee?: string;
+  /**
+   * Foto-zu-Pin (Owner-Auftrag 2026-12-03): Token aus dem CTA unter dem
+   * Gratis-Pin auf der Startseite. Füllt Foto + Produktname vor — gestartet
+   * wird wie immer per Klick, ein Lauf kostet wie immer Einheiten.
+   */
+  fotopin?: string;
 }
 
 export const Route = createFileRoute('/app/paket')({
   head: () => seoHead({ titleKey: 'meta_app_paket_title' }),
   validateSearch: (search: Record<string, unknown>): PaketSearch => ({
     idee: typeof search.idee === 'string' ? search.idee : undefined,
+    fotopin: typeof search.fotopin === 'string' ? search.fotopin : undefined,
   }),
   component: PaketPage,
 });
@@ -160,6 +169,45 @@ function PaketInhalt() {
     // Nur beim ersten Rendern laden.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uebernehmen]);
+
+  // Foto-zu-Pin (Owner-Auftrag 2026-12-03): Kommt der Besucher über den CTA unter
+  // seinem Gratis-Pin, liegen Foto und Produktname als Token bereit (24 h gültig).
+  // Übernommen werden NUR die Felder — gestartet wird wie immer per Klick, und
+  // es wird nichts gebucht. Der Token steht im Link und zusätzlich im Browser,
+  // weil die Registrierung nicht immer auf dieselbe Adresse zurückführt.
+  useEffect(() => {
+    let token = search.fotopin ?? '';
+    if (!token) {
+      try {
+        token = localStorage.getItem(FOTO_PIN_TOKEN_STORAGE) ?? '';
+      } catch {
+        token = '';
+      }
+    }
+    if (!token) return;
+    let aktiv = true;
+    void (async () => {
+      try {
+        const vorschlag = await loadFotoPinVorschlag({ data: { token } });
+        if (!aktiv || !vorschlag) return;
+        setIdee((bisher) => bisher || vorschlag.produktName.slice(0, PAKET_LIMITS.produktIdeeMax));
+        setFoto((bisher) => bisher ?? vorschlag.fotoDataUrl);
+      } catch {
+        // Ohne Vorschlag bleibt die Seite im Eingabe-Zustand — kein Fehler.
+      } finally {
+        try {
+          localStorage.removeItem(FOTO_PIN_TOKEN_STORAGE);
+        } catch {
+          /* ohne localStorage bleibt der Link */
+        }
+      }
+    })();
+    return () => {
+      aktiv = false;
+    };
+    // Nur beim ersten Rendern einlösen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const starten = useCallback(async () => {
     if (laeuft) return;

@@ -18,6 +18,7 @@ import { Route as ImpressumRouteImport } from './routes/impressum'
 import { Route as MockupsRouteImport } from './routes/mockups'
 import { Route as MusterRouteImport } from './routes/muster'
 import { Route as WiderrufRouteImport } from './routes/widerruf'
+import { Route as ApiFotoPinRouteImport } from './routes/api/foto-pin'
 import { Route as ApiMockupRouteImport } from './routes/api/mockup'
 import { Route as AppIndexRouteImport } from './routes/app/index'
 import { Route as AppAdminAnalyticsRouteImport } from './routes/app/admin-analytics'
@@ -92,6 +93,11 @@ const MusterRoute = MusterRouteImport.update({
 const WiderrufRoute = WiderrufRouteImport.update({
   id: '/widerruf',
   path: '/widerruf',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFotoPinRoute = ApiFotoPinRouteImport.update({
+  id: '/api/foto-pin',
+  path: '/api/foto-pin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMockupRoute = ApiMockupRouteImport.update({
@@ -255,6 +261,7 @@ export interface FileRoutesByFullPath {
   '/mockups': typeof MockupsRoute
   '/muster': typeof MusterRoute
   '/widerruf': typeof WiderrufRoute
+  '/api/foto-pin': typeof ApiFotoPinRoute
   '/api/mockup': typeof ApiMockupRoute
   '/app/admin-analytics': typeof AppAdminAnalyticsRoute
   '/app/admin-tracking': typeof AppAdminTrackingRoute
@@ -295,6 +302,7 @@ export interface FileRoutesByTo {
   '/mockups': typeof MockupsRoute
   '/muster': typeof MusterRoute
   '/widerruf': typeof WiderrufRoute
+  '/api/foto-pin': typeof ApiFotoPinRoute
   '/api/mockup': typeof ApiMockupRoute
   '/app/admin-analytics': typeof AppAdminAnalyticsRoute
   '/app/admin-tracking': typeof AppAdminTrackingRoute
@@ -337,6 +345,7 @@ export interface FileRoutesById {
   '/mockups': typeof MockupsRoute
   '/muster': typeof MusterRoute
   '/widerruf': typeof WiderrufRoute
+  '/api/foto-pin': typeof ApiFotoPinRoute
   '/api/mockup': typeof ApiMockupRoute
   '/app/admin-analytics': typeof AppAdminAnalyticsRoute
   '/app/admin-tracking': typeof AppAdminTrackingRoute
@@ -380,6 +389,7 @@ export interface FileRouteTypes {
     | '/mockups'
     | '/muster'
     | '/widerruf'
+    | '/api/foto-pin'
     | '/api/mockup'
     | '/app/admin-analytics'
     | '/app/admin-tracking'
@@ -420,6 +430,7 @@ export interface FileRouteTypes {
     | '/mockups'
     | '/muster'
     | '/widerruf'
+    | '/api/foto-pin'
     | '/api/mockup'
     | '/app/admin-analytics'
     | '/app/admin-tracking'
@@ -461,6 +472,7 @@ export interface FileRouteTypes {
     | '/mockups'
     | '/muster'
     | '/widerruf'
+    | '/api/foto-pin'
     | '/api/mockup'
     | '/app/admin-analytics'
     | '/app/admin-tracking'
@@ -503,6 +515,7 @@ export interface RootRouteChildren {
   MockupsRoute: typeof MockupsRoute
   MusterRoute: typeof MusterRoute
   WiderrufRoute: typeof WiderrufRoute
+  ApiFotoPinRoute: typeof ApiFotoPinRoute
   ApiMockupRoute: typeof ApiMockupRoute
 }
 
@@ -569,6 +582,13 @@ declare module '@tanstack/react-router' {
       path: '/widerruf'
       fullPath: '/widerruf'
       preLoaderRoute: typeof WiderrufRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/foto-pin': {
+      id: '/api/foto-pin'
+      path: '/api/foto-pin'
+      fullPath: '/api/foto-pin'
+      preLoaderRoute: typeof ApiFotoPinRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/mockup': {
@@ -860,6 +880,7 @@ const rootRouteChildren: RootRouteChildren = {
   MockupsRoute: MockupsRoute,
   MusterRoute: MusterRoute,
   WiderrufRoute: WiderrufRoute,
+  ApiFotoPinRoute: ApiFotoPinRoute,
   ApiMockupRoute: ApiMockupRoute,
 }
 export const routeTree = rootRouteImport
