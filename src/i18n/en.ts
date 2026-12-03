@@ -2484,7 +2484,6 @@ export const en: EnShape = {
   home_feat_etsy_produktbilder: 'Etsy product image from the product idea: one image, 1:1',
   home_feat_tiktok_script: 'TikTok script: hook, scenes, spoken lines, exactly 5 hashtags',
   home_feat_tiktok_lengths: 'TikTok script in selectable lengths 10/15/30/60 s',
-  home_feat_tiktok_video: 'Video creation',
   home_feat_bild_studio: 'Image studio: AI images from a description',
 
   // ── Phase 2: campaign scaffold (2026-11-15) ────────────────────────────────

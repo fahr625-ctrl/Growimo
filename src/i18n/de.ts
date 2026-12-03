@@ -2506,7 +2506,6 @@ export const de = {
   home_feat_etsy_produktbilder: 'Etsy-Produktbild aus der Produktidee: ein Bild, 1:1',
   home_feat_tiktok_script: 'TikTok-Skript: Hook, Szenen, Sprechtext, genau 5 Hashtags',
   home_feat_tiktok_lengths: 'TikTok-Skript in wählbaren Längen 10/15/30/60 s',
-  home_feat_tiktok_video: 'Video-Erstellung',
   home_feat_bild_studio: 'Bild-Studio: KI-Bilder aus einer Beschreibung',
 
   // ── Phase 2: Kampagne (Gerüst, 2026-11-15) ─────────────────────────────────
