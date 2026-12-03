@@ -412,12 +412,11 @@ export async function gestaltePin(foto: Uint8Array, produktName: string): Promis
   const design = waehleDesign(produktName, pinRender.PIN_DESIGN_IDS);
   const layout = design as (typeof pinRender.PIN_DESIGN_IDS)[number];
   const vorgaben = pinRender.designDefaults(layout);
-  // Lesbarkeit im Smartphone-Feed: auf dem SCHWARZEN Textkasten (Signal,
-  // Kontrast — weiße Schrift auf fast schwarzer Fläche) ist die Unterzeile zu
-  // klein, sie wird dort rund ein Drittel größer gesetzt. Die hellen Designs
-  // behalten ihre Größe.
-  const dunklerKasten = layout === 'bold-block' || layout === 'kontrast-ribbon';
-  const subtitleScale = dunklerKasten ? 1.35 : 1;
+  // Lesbarkeit im Smartphone-Feed: die Unterzeile wird in ALLEN Designs rund
+  // ein Drittel größer gesetzt (Owner-Entscheid 2026-12-03 nach echtem Test —
+  // der Testpin war Design „Galerie", also ein heller Kasten; gemeint war die
+  // Lesbarkeit des Kastens insgesamt, nicht nur der dunklen Varianten).
+  const subtitleScale = 1.35;
   const text = await erzeugePinText(produktName);
 
   const versuche: { headline: string; unterzeile: string | null }[] = [
