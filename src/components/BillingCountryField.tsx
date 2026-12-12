@@ -60,6 +60,11 @@ export function BillingCountryField({
           {t.pricing_billing_country_hint}
         </p>
       )}
+      {/* Owner-Auftrag 2026-12-03: Endpreis-Hinweis (§ 19 UStG) direkt unter dem
+          Rechnungsland — gilt für alle hier angezeigten Preise. */}
+      <p className="mt-1 text-[11px] leading-relaxed text-gray-500">
+        {t.pricing_vat_note}
+      </p>
     </div>
   );
 }

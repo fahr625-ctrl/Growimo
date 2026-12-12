@@ -129,7 +129,7 @@ export const en: EnShape = {
   landing_pricing_free_period: '/month',
   landing_pricing_free_desc: 'Perfect to try it out',
   landing_pricing_free_features: [
-    '3 free generations (one-time)',
+    '3 free test generations (after sign-up)',
     'All 8 content types',
     'Basic analytics',
     'Community support',
@@ -140,11 +140,10 @@ export const en: EnShape = {
   landing_pricing_pro_period: '/month',
   landing_pricing_pro_desc: 'For active creators and sellers',
   landing_pricing_pro_features: [
-    '40 AI generations per month',
-    'All content types',
-    'Full analytics dashboard',
-    'Priority support',
-    'Image prompts (DALL·E)',
+    '40 generations per month — about 8 complete 1-click packages',
+    'Pin designs + Etsy & Pinterest SEO copy',
+    'Your own brand kit (colours, fonts & logo)',
+    'ZIP & Pinterest CSV export + DACH trend sniper',
   ],
   landing_pricing_pro_cta: 'Subscribe to Pro',
   landing_pricing_enterprise_name: 'Enterprise',
@@ -598,7 +597,7 @@ export const en: EnShape = {
   pricing_free_name: 'Free',
   pricing_free_desc: 'Perfect for trying out Growimo.',
   pricing_free_features: [
-    '3 AI generations (one-time)',
+    '3 free test generations (after sign-up)',
     'All 8 content types',
     'Pinterest, Etsy, SEO & more',
     'Basic support',
@@ -607,10 +606,10 @@ export const en: EnShape = {
   pricing_pro_name: 'Pro',
   pricing_pro_desc: 'For creators and businesses that need more.',
   pricing_pro_features: [
-    '40 AI generations per month',
-    'All 8 content types',
-    'Priority support',
-    'Early access to new features',
+    '40 generations per month — about 8 complete 1-click packages',
+    'Pin designs + Etsy & Pinterest SEO copy',
+    'Your own brand kit (colours, fonts & logo)',
+    'ZIP & Pinterest CSV export + DACH trend sniper',
   ],
   pricing_pro_monthly_note: '€%d/month billed annually',
   pricing_pro_upgrade: 'Upgrade to Pro',
@@ -627,6 +626,9 @@ export const en: EnShape = {
     'For now, a subscription can only be completed with a billing address in Germany.',
   pricing_billing_country_hint:
     'Billed in euro (EUR). You receive your invoices by email and in your customer account.',
+  // Owner request 2026-12-03: final-price notice right below the billing country.
+  pricing_vat_note:
+    'All prices are final prices (no VAT shown under Sec. 19 of the German VAT Act).',
   // ── Billing ───────────────────────────────────────────────────────────────────
   billing_title: 'Billing & Plan', billing_subtitle: 'Manage your subscription and monitor your usage.',
   billing_current_plan: 'Current Plan', billing_status_active: 'Active', billing_status_cancelled: 'Cancelled', billing_status_expired: 'Expired',
@@ -2156,6 +2158,12 @@ export const en: EnShape = {
     'For a monthly subscription the service is fully performed only at the end of the paid month, not at its start. Until then your right of withdrawal remains in force; if you withdraw, you pay proportionate compensation for the services provided up to that point (Sec. 357a(1) BGB). Details are set out in the withdrawal policy.',
   widerruf_consent_required:
     'Please confirm that the service may begin before the withdrawal period expires in order to complete the subscription.',
+  // Owner request 2026-12-03: short consent line (2 lines) visible, the full
+  // statutory wording (label + hint) sits behind "Show more".
+  widerruf_consent_label_short:
+    'I request that Growimo starts immediately after payment — before the 14-day withdrawal period ends (Sec. 356(4)/(5) BGB).',
+  widerruf_consent_more: 'Show more',
+  widerruf_consent_less: 'Show less',
   // One-off purchase (image package, owner decision 2026-12-02): own wording,
   // because for credits the right of withdrawal ends once they are provided.
   // Wording = WIDERRUF_CONSENT_TEXT_PAKET_EN.

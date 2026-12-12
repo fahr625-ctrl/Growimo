@@ -126,7 +126,7 @@ export const de = {
   landing_pricing_free_period: '/Monat',
   landing_pricing_free_desc: 'Perfekt zum Ausprobieren',
   landing_pricing_free_features: [
-    '3 kostenlose Generierungen (einmalig)',
+    '3 kostenlose Test-Generierungen (nach Registrierung)',
     'Alle 8 Content-Typen',
     'Basis-Analyse',
     'Community-Support',
@@ -137,11 +137,10 @@ export const de = {
   landing_pricing_pro_period: '/Monat',
   landing_pricing_pro_desc: 'Für aktive Creator und Verkäufer',
   landing_pricing_pro_features: [
-    '40 KI-Generierungen pro Monat',
-    'Alle Content-Typen',
-    'Volles Analyse-Dashboard',
-    'Priority-Support',
-    'Bild-Prompts (DALL·E)',
+    '40 Generierungen pro Monat — rund 8 komplette 1-Klick-Pakete',
+    'Pin-Designs + Etsy- & Pinterest-SEO-Texte',
+    'Eigenes Brand Kit (Farben, Schriften & Logo)',
+    'ZIP- & Pinterest-CSV-Export + DACH Trend-Sniper',
   ],
   landing_pricing_pro_cta: 'Pro abonnieren',
   landing_pricing_enterprise_name: 'Enterprise',
@@ -600,7 +599,7 @@ export const de = {
   pricing_free_name: 'Free',
   pricing_free_desc: 'Perfekt zum Ausprobieren von Growimo.',
   pricing_free_features: [
-    '3 KI-Generierungen (einmalig)',
+    '3 kostenlose Test-Generierungen (nach Registrierung)',
     'Alle 8 Inhaltstypen',
     'Pinterest, Etsy, SEO & mehr',
     'Basis-Support',
@@ -609,10 +608,10 @@ export const de = {
   pricing_pro_name: 'Pro',
   pricing_pro_desc: 'Für Creator und Unternehmen, die mehr brauchen.',
   pricing_pro_features: [
-    '40 KI-Generierungen pro Monat',
-    'Alle 8 Inhaltstypen',
-    'Priority-Support',
-    'Frühzeitiger Zugang zu neuen Features',
+    '40 Generierungen pro Monat — rund 8 komplette 1-Klick-Pakete',
+    'Pin-Designs + Etsy- & Pinterest-SEO-Texte',
+    'Eigenes Brand Kit (Farben, Schriften & Logo)',
+    'ZIP- & Pinterest-CSV-Export + DACH Trend-Sniper',
   ],
   pricing_pro_monthly_note: '%d €/Monat bei jährlicher Abrechnung',
   pricing_pro_upgrade: 'Zu Pro wechseln',
@@ -629,6 +628,9 @@ export const de = {
     'Vorerst ist ein Abschluss nur mit Rechnungsadresse in Deutschland möglich.',
   pricing_billing_country_hint:
     'Abrechnung in Euro (EUR). Rechnungen erhältst du per E-Mail und in deinem Kundenkonto.',
+  // Owner-Auftrag 2026-12-03: Endpreis-Hinweis direkt unter dem Rechnungsland.
+  pricing_vat_note:
+    'Alle Preise sind Endpreise (keine Ausweisung der Umsatzsteuer gem. § 19 UStG).',
   // ── Billing ───────────────────────────────────────────────────────────────────
   billing_title: 'Abrechnung & Plan', billing_subtitle: 'Verwalte dein Abonnement und überwache deine Nutzung.',
   billing_current_plan: 'Aktueller Plan', billing_status_active: 'Aktiv', billing_status_cancelled: 'Gekündigt', billing_status_expired: 'Abgelaufen',
@@ -2174,6 +2176,12 @@ export const de = {
     'Bei einem Monatsabo ist die Leistung nicht mit dem Beginn, sondern erst mit Ablauf des bezahlten Monats vollständig erbracht. Bis dahin bleibt dein Widerrufsrecht bestehen; bei einem Widerruf zahlst du für die bis dahin erbrachten Leistungen anteiligen Wertersatz (§ 357a Abs. 1 BGB). Einzelheiten regelt die Widerrufsbelehrung.',
   widerruf_consent_required:
     'Bitte bestätige den Beginn vor Ablauf der Widerrufsfrist, um das Abo abzuschließen.',
+  // Owner-Auftrag 2026-12-03: kurzer Zustimmungssatz (2 Zeilen) sichtbar,
+  // der vollständige gesetzliche Wortlaut (label + hint) hinter „Mehr anzeigen".
+  widerruf_consent_label_short:
+    'Ich verlange, dass Growimo sofort nach Zahlung beginnt — vor Ablauf der 14-tägigen Widerrufsfrist (§ 356 Abs. 4/5 BGB).',
+  widerruf_consent_more: 'Mehr anzeigen',
+  widerruf_consent_less: 'Weniger anzeigen',
   // Einmalkauf (Bildpaket, Owner-Entscheid 2026-12-02): eigener Wortlaut, weil
   // beim Guthaben-Kauf das Widerrufsrecht mit der Bereitstellung erlischt und
   // kein Abo/Wertersatz im Spiel ist. Wortlaut = WIDERRUF_CONSENT_TEXT_PAKET_DE.

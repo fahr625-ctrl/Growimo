@@ -57,6 +57,10 @@ function PricingPage() {
   // ENTWURF 2026-10-24: Zustimmung zum vorzeitigen Beginn der Leistung
   // (§§ 356 Abs. 4/5, 357a Abs. 1 BGB). Startwert false = nicht zugestimmt.
   const [consentChecked, setConsentChecked] = useState(false);
+  // Owner-Auftrag 2026-12-03: der lange Widerrufs-Wortlaut liegt hinter
+  // „Mehr anzeigen" (Standard: zu), damit der Kauf-Button auf dem Handy früher
+  // sichtbar ist. Der kurze Zustimmungssatz bleibt immer sichtbar.
+  const [consentDetailsOpen, setConsentDetailsOpen] = useState(false);
   // Fail-closed-Default true: solange der Server den Modus nicht gemeldet hat,
   // wird die Zustimmung verlangt (nicht stillschweigend weggelassen).
   const [consentRequired, setConsentRequired] = useState(true);
@@ -159,8 +163,10 @@ function PricingPage() {
   // ENTWURF 2026-10-24: Checkbox „vorzeitiger Beginn" — steht bewusst VOR dem
   // Kauf-Button, damit die Zustimmung vor der Zahlung sichtbar und abwählbar
   // ist (Art. 246a § 1 Abs. 2 EGBGB / § 312j BGB: Informationen vor der
-  // Bestellung). Der Text ist vollständig inline; die Widerrufsbelehrung ist
-  // seit 2026-10-25 eine echte Route (/widerruf) und wird darunter verlinkt.
+  // Bestellung). Owner-Auftrag 2026-12-03: sichtbar nur der kurze Zustimmungs-
+  // satz (zwei Zeilen); der vollständige gesetzliche Wortlaut (label + hint)
+  // steht unverändert hinter „Mehr anzeigen" — dadurch erscheint der Kauf-Button
+  // auf dem Handy deutlich früher. Die Widerrufsbelehrung bleibt verlinkt.
   const consentBlock =
     userTier === 'pro' || !consentRequired ? null : (
       <div className="mb-4 rounded-xl border border-gray-200 bg-gray-50 p-3 text-left">
@@ -172,30 +178,45 @@ function PricingPage() {
             className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
           />
           <span className="text-xs font-medium leading-relaxed text-gray-800">
-            {t.widerruf_consent_label}
+            {t.widerruf_consent_label_short}
           </span>
         </label>
-        <p className="mt-2 text-[11px] leading-relaxed text-gray-500">
-          {t.widerruf_consent_hint}
-        </p>
-        <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px]">
-          <a
-            href="/widerruf"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-blue-600 underline hover:text-blue-700"
-          >
-            {t.legal_widerruf_title}
-          </a>
-          <a
-            href="/agb"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-blue-600 underline hover:text-blue-700"
-          >
-            {t.legal_agb_title}
-          </a>
-        </div>
+        <button
+          type="button"
+          onClick={() => setConsentDetailsOpen((open) => !open)}
+          aria-expanded={consentDetailsOpen}
+          className="mt-1.5 text-[11px] font-medium text-blue-600 underline hover:text-blue-700"
+        >
+          {consentDetailsOpen ? t.widerruf_consent_less : t.widerruf_consent_more}
+        </button>
+        {consentDetailsOpen && (
+          <div className="mt-2">
+            <p className="text-[11px] leading-relaxed text-gray-600">
+              {t.widerruf_consent_label}
+            </p>
+            <p className="mt-2 text-[11px] leading-relaxed text-gray-500">
+              {t.widerruf_consent_hint}
+            </p>
+            <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px]">
+              <a
+                href="/widerruf"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-blue-600 underline hover:text-blue-700"
+              >
+                {t.legal_widerruf_title}
+              </a>
+              <a
+                href="/agb"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-blue-600 underline hover:text-blue-700"
+              >
+                {t.legal_agb_title}
+              </a>
+            </div>
+          </div>
+        )}
       </div>
     );
 
