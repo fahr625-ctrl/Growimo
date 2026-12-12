@@ -140,7 +140,7 @@ export const en: EnShape = {
   landing_pricing_pro_period: '/month',
   landing_pricing_pro_desc: 'For active creators and sellers',
   landing_pricing_pro_features: [
-    '40 generations per month — about 8 complete 1-click packages',
+    '40 generations per month — about 13 complete 1-click packages',
     'Pin designs + Etsy & Pinterest SEO copy',
     'Your own brand kit (colours, fonts & logo)',
     'ZIP & Pinterest CSV export',
@@ -592,7 +592,6 @@ export const en: EnShape = {
   pricing_monthly: 'Monthly',
   pricing_yearly: 'Yearly',
   pricing_save: 'Save 17%',
-  pricing_beta_badge: 'Beta: 50% off Pro forever',
   pricing_per_month: '/month',
   pricing_per_year: '/year',
   pricing_free_name: 'Free',
@@ -606,14 +605,24 @@ export const en: EnShape = {
   pricing_free_current: 'Current plan',
   pricing_pro_name: 'Pro',
   pricing_pro_desc: 'For creators and businesses that need more.',
+  // Owner request 2026-12-12: the first Pro line is CALCULATED
+  // (Pro allowance ÷ units of one complete 1-click package without photo:
+  // 40 / 3 → about 13). It previously said "about 8" (wrong, 5 units/package).
+  pricing_pro_feature_pakete:
+    '%d generations per month — about %d complete 1-click packages',
   pricing_pro_features: [
-    '40 generations per month — about 8 complete 1-click packages',
     'Pin designs + Etsy & Pinterest SEO copy',
     'Your own brand kit (colours, fonts & logo)',
     'ZIP & Pinterest CSV export',
     'DACH trends & seasonal sniper with countdown',
   ],
   pricing_pro_monthly_note: '€%d/month billed annually',
+  // ── One-time image packs on the pricing page (owner request 2026-12-12) ──────
+  pricing_einmal_title: 'Prefer no subscription? One-time packs, no term',
+  pricing_einmal_subtitle:
+    'Buy a pack, keep the credit — no monthly payment. An image pack is credit, not a subscription.',
+  pricing_einmal_pakete: '≈ %d complete 1-click packages',
+  pricing_einmal_note: 'One-time payment, no subscription – your credit never expires.',
   pricing_pro_beta_price_note: 'Beta price: €19/month, locked in for good',
   pricing_pro_upgrade: 'Upgrade to Pro',
   pricing_pro_manage: 'Manage billing',

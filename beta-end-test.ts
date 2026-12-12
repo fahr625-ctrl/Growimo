@@ -190,7 +190,11 @@ console.log("\n── (d) Öffentliche Registrierung, Gate offen ─────
     && de.beta_ended_text.length > 10 && en.beta_ended_text.length > 10);
   check("(d) i18n de/en Parität unverändert", Object.keys(de).length === Object.keys(en).length,
     `${Object.keys(de).length} vs ${Object.keys(en).length}`);
-  check("(d) Pricing-Badge für Bestands-Beta-Nutzer bleibt erhalten", de.pricing_beta_badge.includes("Beta"));
+  // Owner-Auftrag 2026-12-12: das lila Beta-Badge ist von der Preisseite
+  // entfernt — der i18n-Key darf nicht zurückkommen (der grüne Beta-Preis-Satz
+  // bleibt).
+  check("(d) Pricing-Badge entfernt (Key pricing_beta_badge in de+en weg)",
+    !("pricing_beta_badge" in de) && !("pricing_beta_badge" in en));
 }
 
 // ── DB-Snapshot (read-only, ohne personenbezogene Daten) ────────────────────

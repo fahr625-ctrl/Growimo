@@ -8,7 +8,13 @@ import {
   isStripeConfigured,
 } from '~/store/subscriptions';
 import { createCheckoutSession } from '~/stripe/checkout';
-import { WIDERRUF_CONSENT_VERSION } from '~/stripe/checkout-consent';
+import {
+  WIDERRUF_CONSENT_VERSION,
+  WIDERRUF_CONSENT_VERSION_PAKET,
+} from '~/stripe/checkout-consent';
+import { BILDPAKETE } from '~/lib/bildpaket';
+import { paketEinheiten } from '~/lib/kampagne/paket';
+import { PRO_LIMIT } from '~/lib/plan-limits';
 import {
   BILLING_COUNTRY_DE,
   BillingCountryField,
@@ -28,8 +34,21 @@ export const Route = createFileRoute('/app/pricing')({
   component: PricingPage,
 });
 
+/** Anzeige-Preis aus Cent — identisch zu `/app/billing` (eine Formatierung). */
+function formatMoney(cents: number, currency: string, locale: string): string {
+  const cur = (currency || 'eur').toUpperCase();
+  try {
+    return new Intl.NumberFormat(locale === 'de' ? 'de-DE' : 'en-US', {
+      style: 'currency',
+      currency: cur,
+    }).format(cents / 100);
+  } catch {
+    return `${(cents / 100).toFixed(2)} ${cur}`;
+  }
+}
+
 function PricingPage() {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const [isAnnual, setIsAnnual] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +71,6 @@ function PricingPage() {
     }
   })();
   const [userTier, setUserTier] = useState<'free' | 'pro'>(initialSub.tier);
-  const [isBeta, setIsBeta] = useState(false);
   const [stripeConfigured, setStripeConfigured] = useState<boolean | null>(null);
   // ENTWURF 2026-10-24: Zustimmung zum vorzeitigen Beginn der Leistung
   // (§§ 356 Abs. 4/5, 357a Abs. 1 BGB). Startwert false = nicht zugestimmt.
@@ -67,6 +85,11 @@ function PricingPage() {
   // DE-Launch-Gate (2026-10-26): Rechnungsland, Default Deutschland. Alles
   // andere blockiert den Kauf-Button (keine Session, kein Stripe-Call).
   const [billingCountry, setBillingCountry] = useState(BILLING_COUNTRY_DE);
+  // Einmal-Bildpakete (Owner-Auftrag 2026-12-12): eigener Zustimmungs-Haken,
+  // eigener Lade-/Fehlerzustand — der Einmalkauf hat seinen eigenen Wortlaut.
+  const [paketConsentChecked, setPaketConsentChecked] = useState(false);
+  const [paketLoading, setPaketLoading] = useState<string | null>(null);
+  const [paketError, setPaketError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -86,7 +109,6 @@ function PricingPage() {
           });
           setUserTier(status.tier);
         }
-        setIsBeta(status.isBeta);
         if (status.earlyStartConsentRequired !== undefined) {
           setConsentRequired(status.earlyStartConsentRequired);
         }
@@ -160,6 +182,54 @@ function PricingPage() {
     }
   };
 
+  /**
+   * Bildpaket kaufen (Owner-Auftrag 2026-12-12): derselbe ServerFn wie auf
+   * `/app/billing` (`mode=payment`) und dieselben Riegel (Rechnungsland DE,
+   * Widerrufs-Zustimmung mit dem Einmalkauf-Wortlaut). Der Preis kommt aus
+   * Stripe (`lookup_key`), nie aus der UI. Ohne Häkchen: keine Session.
+   */
+  const handleBuyPaket = async (lookupKey: string) => {
+    if (isBlockedBillingCountry(billingCountry)) {
+      setPaketError(t.pricing_billing_country_blocked);
+      return;
+    }
+    if (consentRequired && !paketConsentChecked) {
+      setPaketError(t.widerruf_consent_required);
+      return;
+    }
+    setPaketLoading(lookupKey);
+    setPaketError(null);
+    try {
+      const result = await createCheckoutSession({
+        data: {
+          userId,
+          priceLookupKey: lookupKey,
+          earlyStartConsent: consentRequired ? paketConsentChecked : false,
+          // Einmalkauf hat eine eigene Textversion — der Server prüft genau
+          // diese Version für `bildpaket_*`.
+          consentVersion: WIDERRUF_CONSENT_VERSION_PAKET,
+          billingCountry,
+        },
+      });
+      if (result.url) {
+        window.location.href = result.url;
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : '';
+      setPaketError(
+        /widerruf_consent|Widerruf/i.test(message)
+          ? t.widerruf_consent_required
+          : /billing_country_not_de/i.test(message)
+            ? t.pricing_billing_country_blocked
+            : err instanceof Error
+              ? err.message
+              : t.pricing_error_generic,
+      );
+    } finally {
+      setPaketLoading(null);
+    }
+  };
+
   // ENTWURF 2026-10-24: Checkbox „vorzeitiger Beginn" — steht bewusst VOR dem
   // Kauf-Button, damit die Zustimmung vor der Zahlung sichtbar und abwählbar
   // ist (Art. 246a § 1 Abs. 2 EGBGB / § 312j BGB: Informationen vor der
@@ -219,6 +289,16 @@ function PricingPage() {
         )}
       </div>
     );
+
+  // Pro-Bullet: die Zahl der kompletten 1-Klick-Pakete wird GERECHNET, nicht
+  // getippt (Pro-Kontingent / Einheiten je Paket ohne Foto → 40 / 3 = 13).
+  // Vorher stand dort „rund 8" — das käme aus 5 Einheiten je Paket und war falsch.
+  const proFeatures = [
+    t.pricing_pro_feature_pakete
+      .replace('%d', String(PRO_LIMIT))
+      .replace('%d', String(Math.floor(PRO_LIMIT / paketEinheiten(false)))),
+    ...t.pricing_pro_features,
+  ];
 
   return (
     <div>
@@ -291,13 +371,12 @@ function PricingPage() {
           price={isAnnual ? annualPrice : monthlyPrice}
           period={isAnnual ? t.pricing_per_year : t.pricing_per_month}
           description={t.pricing_pro_desc}
-          features={t.pricing_pro_features}
+          features={proFeatures}
           monthlyNote={
             isAnnual
               ? t.pricing_pro_monthly_note.replace('%d', String(annualMonthlyEquivalent))
               : undefined
           }
-          betaBadge={isBeta ? t.pricing_beta_badge : undefined}
           betaPriceNote={t.pricing_pro_beta_price_note}
           cta={
             <div>
@@ -363,6 +442,90 @@ function PricingPage() {
         />
       </div>
 
+      {/* ── Einmal-Bildpakete (Owner-Auftrag 2026-12-12) ──────────────────────
+          Direkt unter den beiden Abo-Karten: dieselben drei Pakete wie auf
+          `/app/billing`, Preis und Einheiten ausschließlich aus BILDPAKETE —
+          nichts davon steht hier im Code. */}
+      <section className="mx-auto mt-14 max-w-4xl">
+        <h2 className="text-center text-xl font-extrabold text-gray-900">
+          {t.pricing_einmal_title}
+        </h2>
+        <p className="mx-auto mt-2 max-w-lg text-center text-sm text-gray-500">
+          {t.pricing_einmal_subtitle}
+        </p>
+
+        <div className="mt-6 grid gap-4 sm:grid-cols-3">
+          {BILDPAKETE.map((p) => (
+            <div
+              key={p.lookupKey}
+              className="flex flex-col rounded-2xl border border-gray-200 bg-white p-6 shadow-sm"
+            >
+              <p className="text-3xl font-extrabold text-gray-900">
+                {formatMoney(p.preisCent, 'eur', locale)}
+              </p>
+              <p className="mt-1 text-sm font-semibold text-gray-700">
+                {t.bildpaket_bilder.replace('%d', String(p.bilder))}
+              </p>
+              {/* Gerechnet aus den Einheiten des Pakets und den Einheiten eines
+                  kompletten 1-Klick-Pakets ohne Foto (3) — nicht getippt. */}
+              <p className="mt-1 text-xs text-gray-500">
+                {t.pricing_einmal_pakete.replace(
+                  '%d',
+                  String(Math.floor(p.bilder / paketEinheiten(false))),
+                )}
+              </p>
+              <p className="mt-1 text-xs text-gray-400">{t.bildpaket_einmalig}</p>
+              <button
+                type="button"
+                onClick={() => handleBuyPaket(p.lookupKey)}
+                disabled={
+                  paketLoading !== null || isBlockedBillingCountry(billingCountry)
+                }
+                className={`mt-4 inline-flex w-full items-center justify-center rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all ${
+                  paketLoading !== null
+                    ? 'cursor-wait bg-gray-400'
+                    : isBlockedBillingCountry(billingCountry)
+                      ? 'cursor-not-allowed bg-gray-400 shadow-none'
+                      : 'bg-gray-900 hover:bg-gray-800'
+                }`}
+              >
+                {paketLoading === p.lookupKey
+                  ? t.billing_redirecting
+                  : t.bildpaket_kaufen}
+              </button>
+            </div>
+          ))}
+        </div>
+
+        {/* Einmalkauf-Wortlaut (eigene Textversion, s. checkout-consent.ts):
+            ohne Häkchen erzeugt `handleBuyPaket` keine Session. */}
+        {consentRequired && (
+          <label className="mx-auto mt-6 flex max-w-2xl items-start gap-2 rounded-xl border border-gray-200 bg-gray-50 p-3">
+            <input
+              type="checkbox"
+              checked={paketConsentChecked}
+              onChange={(e) => setPaketConsentChecked(e.target.checked)}
+              className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+            />
+            <span className="text-xs font-medium leading-relaxed text-gray-800">
+              {t.widerruf_consent_label_paket}
+            </span>
+          </label>
+        )}
+
+        {paketError && (
+          <p className="mx-auto mt-3 max-w-2xl rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-center text-xs text-red-700">
+            {paketError}
+          </p>
+        )}
+
+        <div className="mt-5 text-center">
+          <p className="text-xs text-gray-500">{t.pricing_einmal_note}</p>
+          {/* Derselbe Endpreis-Hinweis wie im Rechnungsland-Feld (§ 19 UStG). */}
+          <p className="mt-1 text-xs text-gray-500">{t.pricing_vat_note}</p>
+        </div>
+      </section>
+
       {/* Stripe not configured warning */}
       {!stripeReady && (
         <div className="mx-auto mt-8 max-w-2xl rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-center">
@@ -395,7 +558,6 @@ function PlanCard({
   highlighted,
   badge,
   monthlyNote,
-  betaBadge,
   betaPriceNote,
 }: {
   name: string;
@@ -407,7 +569,6 @@ function PlanCard({
   highlighted: boolean;
   badge?: string;
   monthlyNote?: string;
-  betaBadge?: string;
   betaPriceNote?: string;
 }) {
   return (
@@ -437,11 +598,6 @@ function PlanCard({
       </div>
       {betaPriceNote && (
         <p className="mt-2 text-xs font-semibold text-emerald-700">{betaPriceNote}</p>
-      )}
-      {betaBadge && (
-        <p className="mt-2 inline-flex w-fit items-center rounded-full bg-purple-50 px-2.5 py-0.5 text-xs font-semibold text-purple-700 ring-1 ring-purple-200">
-          {betaBadge}
-        </p>
       )}
       {monthlyNote && (
         <p className="mt-1 text-xs text-gray-400">{monthlyNote}</p>

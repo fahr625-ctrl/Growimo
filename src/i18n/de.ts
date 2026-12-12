@@ -137,7 +137,7 @@ export const de = {
   landing_pricing_pro_period: '/Monat',
   landing_pricing_pro_desc: 'Für aktive Creator und Verkäufer',
   landing_pricing_pro_features: [
-    '40 Generierungen pro Monat — rund 8 komplette 1-Klick-Pakete',
+    '40 Generierungen pro Monat — rund 13 komplette 1-Klick-Pakete',
     'Pin-Designs + Etsy- & Pinterest-SEO-Texte',
     'Eigenes Brand Kit (Farben, Schriften & Logo)',
     'ZIP- & Pinterest-CSV-Export',
@@ -594,7 +594,6 @@ export const de = {
   pricing_monthly: 'Monatlich',
   pricing_yearly: 'Jährlich',
   pricing_save: 'Spare 17%',
-  pricing_beta_badge: 'Beta: 50 % Rabatt für immer auf Pro',
   pricing_per_month: '/Monat',
   pricing_per_year: '/Jahr',
   pricing_free_name: 'Free',
@@ -608,14 +607,24 @@ export const de = {
   pricing_free_current: 'Aktueller Plan',
   pricing_pro_name: 'Pro',
   pricing_pro_desc: 'Für Creator und Unternehmen, die mehr brauchen.',
+  // Owner-Auftrag 2026-12-12: die erste Pro-Zeile wird GERECHNET
+  // (Pro-Kontingent ÷ Einheiten eines kompletten 1-Klick-Pakets ohne Foto:
+  // 40 / 3 → rund 13). Vorher stand hier „rund 8" (falsch, 5 Einheiten/Paket).
+  pricing_pro_feature_pakete:
+    '%d Generierungen pro Monat — rund %d komplette 1-Klick-Pakete',
   pricing_pro_features: [
-    '40 Generierungen pro Monat — rund 8 komplette 1-Klick-Pakete',
     'Pin-Designs + Etsy- & Pinterest-SEO-Texte',
     'Eigenes Brand Kit (Farben, Schriften & Logo)',
     'ZIP- & Pinterest-CSV-Export',
     'DACH-Trends & Saison-Sniper mit Countdown',
   ],
   pricing_pro_monthly_note: '%d €/Monat bei jährlicher Abrechnung',
+  // ── Einmal-Bildpakete auf der Preisseite (Owner-Auftrag 2026-12-12) ──────────
+  pricing_einmal_title: 'Lieber ohne Abo? Einmal-Pakete ohne Laufzeit',
+  pricing_einmal_subtitle:
+    'Ein Paket kaufen, Guthaben behalten — ohne monatliche Zahlung. Ein Bildpaket ist Guthaben, kein Abo.',
+  pricing_einmal_pakete: '≈ %d komplette 1-Klick-Pakete',
+  pricing_einmal_note: 'Einmalzahlung, kein Abo – dein Guthaben verfällt nicht.',
   pricing_pro_beta_price_note: 'Beta-Preis: 19 €/Monat, dauerhaft gesichert',
   pricing_pro_upgrade: 'Zu Pro wechseln',
   pricing_pro_manage: 'Abrechnung verwalten',

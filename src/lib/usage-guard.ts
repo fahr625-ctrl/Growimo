@@ -51,7 +51,11 @@ import {
   qTryThrottle,
 } from '../db/queries';
 
-export const FREE_ONCE_GRANT = 3;
+// Die Grenzen selbst stehen in einem reinen Modul (auch für die Oberfläche
+// lesbar, ohne DB-/JWKS-Import). Hier nur weitergereicht — eine Quelle bleibt
+// `src/lib/plan-limits.ts`.
+import { FREE_ONCE_GRANT, PRO_LIMIT } from './plan-limits';
+export { FREE_ONCE_GRANT, PRO_LIMIT };
 /**
  * Alias auf {@link FREE_ONCE_GRANT} — Bestandsname für Aufrufer/Suiten, die das
  * Free-Limit unter „FREE_LIMIT" lesen. Einzige Quelle bleibt FREE_ONCE_GRANT
@@ -65,7 +69,6 @@ export const FREE_LIMIT = FREE_ONCE_GRANT;
  * immer bestehen — auch nach einer Kündigung des Pro-Abos (kein Reset).
  */
 export const FREE_ONCE_PERIOD = 'once';
-export const PRO_LIMIT = 40;
 /** Minimaler Abstand zwischen zwei Generierungen desselben Nutzers (Drossel). */
 export const RATE_WINDOW_MS = 2000;
 
