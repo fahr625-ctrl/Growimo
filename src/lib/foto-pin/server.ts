@@ -88,6 +88,20 @@ function fehler(status: number, code: FotoPinFehlerCode): Response {
   return jsonAntwort(status, { ok: false, fehler: code });
 }
 
+/**
+ * Warum die Komposition abgebrochen ist, in einen Code der API übersetzt.
+ *
+ * `crop_rejected` kommt aus dem Zuschnitt (`chooseProductCrop`, Regel 1/2):
+ * Das FOTO passt nicht — zu viel leerer Hintergrund. Das ist kein Serverfehler,
+ * sondern eine Aussage über die Aufnahme, deshalb ein eigener Code. Alles
+ * andere bleibt der generische Fall.
+ */
+export function kompositionsFehlerCode(err: unknown): FotoPinFehlerCode {
+  const code =
+    err && typeof err === 'object' && 'code' in err ? String((err as { code: unknown }).code) : '';
+  return code === 'crop_rejected' ? 'foto_passt_nicht' : 'server';
+}
+
 async function holeSql(): Promise<FotoPinSqlTag | null> {
   try {
     const { initDb, dbSchemaReady } = await import('~/db/init');
@@ -207,7 +221,9 @@ export async function verarbeiteFotoPin(request: Request): Promise<Response> {
       bild = await gestaltePin(bytes, name);
     } catch (err) {
       console.warn('[foto-pin] Komposition fehlgeschlagen:', (err as Error)?.message ?? err);
-      return fehler(422, 'server');
+      // Passt das FOTO nicht (Zuschnitt-Regel), sagt der Code das konkret —
+      // sonst bliebe für den Besucher nur „Das hat gerade nicht geklappt".
+      return fehler(422, kompositionsFehlerCode(err));
     }
 
     const foto = await fotoFuerSpeicherung(bytes);

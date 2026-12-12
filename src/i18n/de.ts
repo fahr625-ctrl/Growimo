@@ -3122,6 +3122,8 @@ export const de = {
   fp_moderation:
     'Mit diesem Bild können wir keinen Pin gestalten. Bitte versuche es mit einem anderen Foto.',
   fp_fehler: 'Das hat gerade nicht geklappt. Bitte versuche es noch einmal.',
+  fp_fehler_zuschnitt:
+    'Auf diesem Foto ist zu viel leerer Hintergrund. Bitte nimm ein Foto, auf dem das Produkt das Bild fast ausfüllt.',
   fp_fehler_datei: 'Diese Datei passt nicht: erlaubt sind JPEG, PNG oder WebP bis 8 MB.',
   fp_fehler_foto: 'Bitte wähle zuerst ein Produktfoto aus.',
   fp_fehler_name: 'Bitte gib zwei bis drei Wörter zum Produkt ein.',

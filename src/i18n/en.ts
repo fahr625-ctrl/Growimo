@@ -3076,6 +3076,8 @@ export const en: EnShape = {
     'All free pins are taken for today. Sign up for free and create your package with 3 free runs.',
   fp_moderation: 'We cannot compose a pin from this image. Please try another photo.',
   fp_fehler: 'That did not work just now. Please try again.',
+  fp_fehler_zuschnitt:
+    'There is too much empty background in this photo. Please use a photo in which the product fills almost the whole image.',
   fp_fehler_datei: 'This file does not fit: JPEG, PNG or WebP up to 8 MB.',
   fp_fehler_foto: 'Please choose a product photo first.',
   fp_fehler_name: 'Please add two or three words about the product.',

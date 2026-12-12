@@ -55,6 +55,7 @@ export type FotoPinFehlerCode =
   | 'datei'
   | 'zu_gross'
   | 'moderation'
+  | 'foto_passt_nicht'
   | 'limit'
   | 'tageslimit'
   | 'nicht_verfuegbar'

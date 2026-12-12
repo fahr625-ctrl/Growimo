@@ -116,7 +116,12 @@ export default function FotoPinBox() {
       if (code === 'limit') setZustand('gesperrt');
       else if (code === 'tageslimit') setZustand('tageslimit');
       else if (code === 'moderation') setZustand('abgelehnt');
-      else if (code === 'name') {
+      else if (code === 'foto_passt_nicht') {
+        // Das Foto selbst passt nicht (zu viel leerer Hintergrund) — der
+        // Besucher kann es sofort mit einem anderen Foto erneut versuchen.
+        setHinweis(t.fp_fehler_zuschnitt);
+        setZustand('leer');
+      } else if (code === 'name') {
         setHinweis(t.fp_fehler_name);
         setZustand('leer');
       } else if (code === 'datei' || code === 'zu_gross') {
