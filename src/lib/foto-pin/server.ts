@@ -55,7 +55,7 @@ async function leseSitzungNutzerId(request: Request): Promise<string | null> {
   try {
     const cookie = request.headers.get('cookie') ?? '';
     if (!cookie.includes('__session=')) return null;
-    const { verifySessionSubject } = await import('../api/tracking');
+    const { verifySessionSubject } = await import('../../api/tracking');
     return await verifySessionSubject(request);
   } catch {
     return null;
