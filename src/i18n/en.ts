@@ -612,6 +612,7 @@ export const en: EnShape = {
     'ZIP & Pinterest CSV export + DACH trend sniper',
   ],
   pricing_pro_monthly_note: '€%d/month billed annually',
+  pricing_pro_beta_price_note: 'Beta price: €19/month, locked in for good',
   pricing_pro_upgrade: 'Upgrade to Pro',
   pricing_pro_manage: 'Manage billing',
   pricing_popular: 'Most Popular',

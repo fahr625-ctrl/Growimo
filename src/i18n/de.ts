@@ -614,6 +614,7 @@ export const de = {
     'ZIP- & Pinterest-CSV-Export + DACH Trend-Sniper',
   ],
   pricing_pro_monthly_note: '%d €/Monat bei jährlicher Abrechnung',
+  pricing_pro_beta_price_note: 'Beta-Preis: 19 €/Monat, dauerhaft gesichert',
   pricing_pro_upgrade: 'Zu Pro wechseln',
   pricing_pro_manage: 'Abrechnung verwalten',
   pricing_popular: 'Beliebteste Wahl',

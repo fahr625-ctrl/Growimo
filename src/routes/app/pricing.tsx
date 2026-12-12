@@ -298,6 +298,7 @@ function PricingPage() {
               : undefined
           }
           betaBadge={isBeta ? t.pricing_beta_badge : undefined}
+          betaPriceNote={t.pricing_pro_beta_price_note}
           cta={
             <div>
               {userTier === 'pro' ? null : (
@@ -395,6 +396,7 @@ function PlanCard({
   badge,
   monthlyNote,
   betaBadge,
+  betaPriceNote,
 }: {
   name: string;
   price: number;
@@ -406,6 +408,7 @@ function PlanCard({
   badge?: string;
   monthlyNote?: string;
   betaBadge?: string;
+  betaPriceNote?: string;
 }) {
   return (
     <div
@@ -432,6 +435,9 @@ function PlanCard({
         </span>
         <span className="text-sm text-gray-500">{period}</span>
       </div>
+      {betaPriceNote && (
+        <p className="mt-2 text-xs font-semibold text-emerald-700">{betaPriceNote}</p>
+      )}
       {betaBadge && (
         <p className="mt-2 inline-flex w-fit items-center rounded-full bg-purple-50 px-2.5 py-0.5 text-xs font-semibold text-purple-700 ring-1 ring-purple-200">
           {betaBadge}

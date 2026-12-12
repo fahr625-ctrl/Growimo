@@ -30,7 +30,15 @@ export async function raeumeAbgelaufeneAuf(sql: FotoPinSqlTag): Promise<number> 
   return rows.length;
 }
 
-/** Wie viele Pins hat dieses Paar aus IP UND Cookie in den letzten 7 Tagen? */
+/**
+ * Wie viele Pins hat dieser Besucher in den letzten 7 Tagen erzeugt?
+ *
+ * Die IP allein sperrt (Owner-Auftrag 2026-12-03: ein zweiter Gratis-Pin von
+ * derselben IP muss auch OHNE Cookie abgelehnt werden — vorher griff die
+ * Sperre nur, wenn IP UND Cookie passten, ein Client ohne Cookie kam also
+ * beliebig oft durch). Das Cookie bleibt zusätzliches Signal: es sperrt auch
+ * dann, wenn jemand die IP wechselt, den Cookie aber behält.
+ */
 export async function zaehleSperre(
   sql: FotoPinSqlTag,
   ipHash: string,
@@ -39,8 +47,7 @@ export async function zaehleSperre(
   const rows = await sql`
     SELECT COUNT(*)::int AS n
     FROM foto_pins
-    WHERE ip_hash = ${ipHash}
-      AND cookie_hash = ${cookieHash}
+    WHERE (ip_hash = ${ipHash} OR cookie_hash = ${cookieHash})
       AND created_at > NOW() - INTERVAL '7 days'
   `;
   return zahl(rows);
