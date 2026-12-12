@@ -784,6 +784,19 @@ export interface PinRenderInput {
    * unverändert (Einzelbild-Ablauf bleibt wie am 30.11. freigegeben).
    */
   panelLimit?: { maxShare: number; forbidProductCover?: boolean } | null;
+  /**
+   * Grenze für leere sichtbare Fläche (Zuschnitt-Regel 2, 2026-12-12). Nicht
+   * gesetzt ⇒ 30 % wie bisher (Paket-Pins bleiben unverändert). Nur der
+   * Gratis-Box-Pfad setzt hier 45 % (`FOTO_PIN_MAX_EMPTY_SHARE`), weil
+   * freigestellte Etsy-Fotos viel ruhigen Hintergrund mitbringen.
+   */
+  maxEmptyShare?: number | null;
+  /**
+   * Nur Gratis-Box (2026-12-12): das erkannte Motiv zählt nicht als leere
+   * Fläche — gesetzt wird das erst NACH dem Rand-Beschnitt, damit Regel 2 den
+   * Hintergrund misst und nicht die glatte Produktoberfläche.
+   */
+  emptyIgnoresProduct?: boolean | null;
 }
 
 export class PinRenderError extends Error {
@@ -1808,7 +1821,11 @@ export async function renderPinPng(input: PinRenderInput): Promise<PinRenderResu
   let productCropReport: ProductCropReport | null = null;
   let crop: PinCrop;
   if (!input.crop && layoutSpec.productCrop) {
-    productCropReport = await chooseProductCrop(sharp, input.photo, { panel });
+    productCropReport = await chooseProductCrop(sharp, input.photo, {
+      panel,
+      maxEmptyShare: input.maxEmptyShare ?? undefined,
+      emptyIgnoresProduct: input.emptyIgnoresProduct === true,
+    });
     if (!productCropReport.ok) {
       throw new PinRenderError('crop_rejected', productCropReport.note);
     }

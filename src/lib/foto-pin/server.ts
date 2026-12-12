@@ -12,8 +12,13 @@
 
 import {
   FOTO_PIN_MAX_BYTES,
+  FOTO_PIN_MAX_EMPTY_SHARE,
   FOTO_PIN_MAX_PIXEL,
   FOTO_PIN_MIN_KANTE,
+  FOTO_PIN_RAND_TRIM_MARGE,
+  FOTO_PIN_RAND_TRIM_MIN_ANTEIL,
+  FOTO_PIN_RAND_TRIM_MIN_KANTE,
+  FOTO_PIN_RAND_TRIM_SCHWELLE,
   FOTO_PIN_TAGESLIMIT_DEFAULT,
   FOTO_PIN_TAGESLIMIT_ENV,
   FOTO_PIN_TTL_MS,
@@ -146,6 +151,116 @@ async function fotoFuerSpeicherung(bytes: Uint8Array): Promise<Buffer> {
 }
 
 /**
+ * Rand-Beschnitt VOR dem Zuschnitt (Owner-Freigabe 2026-12-12).
+ *
+ * Typische Etsy-Fotos sind freigestellt und tragen viel einfarbigen Rand. Der
+ * Zuschnitt (`chooseProductCrop`) sieht das ganze Bild und lehnt solche Fotos
+ * ab, obwohl das Motiv in Ordnung ist. Deshalb wird der einfarbige Rand hier
+ * mit `sharp.trim` entfernt — mit einer Sicherheitsmarge, damit das Motiv nicht
+ * am Bildrand klebt.
+ *
+ * Fail-closed in zwei Stufen:
+ *   • Bleibt weniger als `FOTO_PIN_RAND_TRIM_MIN_KANTE` je Seite oder weniger
+ *     als `FOTO_PIN_RAND_TRIM_MIN_ANTEIL` der Originalfläche übrig, ist der
+ *     Beschnitt unbrauchbar (z. B. ein einzelner Fleck im Weiß) → Original.
+ *   • Jeder Fehler (kaputtes Bild, sharp-Problem) → Original.
+ * Das Original ist immer der Rückfall; es wird nichts erfunden und nichts
+ * abgeschnitten, was nicht eindeutig Rand ist.
+ *
+ * `zugeschnitten` sagt dem Aufrufer, ob der Beschnitt wirklich gegriffen hat —
+ * nur dann darf Regel 2 das Produkt selbst als „nicht leer" behandeln.
+ */
+export async function schneideRandAb(
+  bytes: Uint8Array,
+): Promise<{ foto: Uint8Array; zugeschnitten: boolean }> {
+  const unveraendert = { foto: bytes, zugeschnitten: false };
+  try {
+    const { default: sharp } = await import('sharp');
+    const meta = await sharp(bytes).metadata();
+    // EXIF-Orientierung 5…8 dreht das Bild — dann sind Breite/Höhe vertauscht.
+    const gedreht = (meta.orientation ?? 1) >= 5;
+    const breite = (gedreht ? meta.height : meta.width) ?? 0;
+    const hoehe = (gedreht ? meta.width : meta.height) ?? 0;
+    if (breite <= 0 || hoehe <= 0) return unveraendert;
+
+    const getrimmt = await sharp(bytes)
+      .rotate()
+      .trim({ threshold: FOTO_PIN_RAND_TRIM_SCHWELLE })
+      .toBuffer({ resolveWithObject: true });
+    const tw = getrimmt.info.width ?? 0;
+    const th = getrimmt.info.height ?? 0;
+    if (tw <= 0 || th <= 0) return unveraendert;
+    // Nichts weggeschnitten (oder trim hat nicht gegriffen) → Original.
+    if (tw >= breite && th >= hoehe) return unveraendert;
+
+    // Lage des Motivs im gedrehten Original (sharp meldet negative Offsets).
+    const links = Math.max(0, -(getrimmt.info.trimOffsetLeft ?? 0));
+    const oben = Math.max(0, -(getrimmt.info.trimOffsetTop ?? 0));
+
+    const marge = Math.max(12, Math.round(Math.max(tw, th) * FOTO_PIN_RAND_TRIM_MARGE));
+    const x0 = Math.max(0, links - marge);
+    const y0 = Math.max(0, oben - marge);
+    const x1 = Math.min(breite, links + tw + marge);
+    const y1 = Math.min(hoehe, oben + th + marge);
+    const bw = x1 - x0;
+    const bh = y1 - y0;
+
+    if (bw < FOTO_PIN_RAND_TRIM_MIN_KANTE || bh < FOTO_PIN_RAND_TRIM_MIN_KANTE) return unveraendert;
+    if ((bw * bh) / (breite * hoehe) < FOTO_PIN_RAND_TRIM_MIN_ANTEIL) return unveraendert;
+
+    // Auf das Pin-Verhältnis (1000 × 1500) auffüllen — mit der Farbe des
+    // Rands, der gerade entfernt wurde. Sonst schneidet der `cover`-Zuschnitt
+    // des Renderers ein enger beschnittenes Foto wieder an den Seiten ab, und
+    // „Produkt vollständig sichtbar" wäre nur noch auf dem Papier erfüllt.
+    const ecke = await sharp(bytes)
+      .rotate()
+      .extract({ left: 0, top: 0, width: Math.min(4, breite), height: Math.min(4, hoehe) })
+      .resize(1, 1)
+      .raw()
+      .toBuffer();
+    const hintergrund = { r: ecke[0], g: ecke[1], b: ecke[2] };
+
+    const ziel = 1000 / 1500;
+    let padOben = 0;
+    let padUnten = 0;
+    let padLinks = 0;
+    let padRechts = 0;
+    if (bw / bh > ziel) {
+      const zielHoehe = Math.round(bw / ziel);
+      const extra = Math.max(0, zielHoehe - bh);
+      padOben = Math.floor(extra / 2);
+      padUnten = extra - padOben;
+    } else {
+      const zielBreite = Math.round(bh * ziel);
+      const extra = Math.max(0, zielBreite - bw);
+      padLinks = Math.floor(extra / 2);
+      padRechts = extra - padLinks;
+    }
+
+    let bild = sharp(bytes).rotate().extract({ left: x0, top: y0, width: bw, height: bh });
+    if (padOben || padUnten || padLinks || padRechts) {
+      bild = bild.extend({
+        top: padOben,
+        bottom: padUnten,
+        left: padLinks,
+        right: padRechts,
+        background: hintergrund,
+      });
+    }
+    const zugeschnitten = await bild.png().toBuffer();
+    console.info(
+      `[foto-pin] Rand entfernt: ${breite}×${hoehe} → ${bw}×${bh} px ` +
+        `(${Math.round((1 - (bw * bh) / (breite * hoehe)) * 100)} % Fläche), ` +
+        `aufgefühlt auf ${bw + padLinks + padRechts}×${bh + padOben + padUnten} px`,
+    );
+    return { foto: new Uint8Array(zugeschnitten), zugeschnitten: true };
+  } catch (err) {
+    console.warn('[foto-pin] Rand-Beschnitt nicht möglich, Original wird benutzt:', (err as Error)?.message ?? err);
+    return unveraendert;
+  }
+}
+
+/**
  * Ein kompletter Gratis-Pin. Gibt bei Erfolg das JSON mit Bildadresse und
  * Token zurück; bei jedem Hindernis einen Code, den die Oberfläche in einen
  * freundlichen Satz übersetzt (nie einen Stacktrace).
@@ -216,9 +331,15 @@ export async function verarbeiteFotoPin(request: Request): Promise<Response> {
     }
 
     // 3) Bild bauen (Komposition, kein KI-Bild)
+    //    Vorher den einfarbigen Rand entfernen: freigestellte Etsy-Fotos füllen
+    //    sonst den Zuschnitt mit leerer Fläche und werden abgelehnt.
+    const beschnitt = await schneideRandAb(bytes);
     let bild: Awaited<ReturnType<typeof gestaltePin>>;
     try {
-      bild = await gestaltePin(bytes, name);
+      bild = await gestaltePin(beschnitt.foto, name, {
+        maxEmptyShare: FOTO_PIN_MAX_EMPTY_SHARE,
+        emptyIgnoresProduct: beschnitt.zugeschnitten,
+      });
     } catch (err) {
       console.warn('[foto-pin] Komposition fehlgeschlagen:', (err as Error)?.message ?? err);
       // Passt das FOTO nicht (Zuschnitt-Regel), sagt der Code das konkret —

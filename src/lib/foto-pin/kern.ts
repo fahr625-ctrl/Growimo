@@ -13,6 +13,7 @@ import { createHmac, createHash, randomUUID } from 'node:crypto';
 import {
   FOTO_PIN_COOKIE,
   FOTO_PIN_HEADLINE_MAX,
+  FOTO_PIN_MAX_EMPTY_SHARE,
   FOTO_PIN_NAME_MAX,
   FOTO_PIN_SPERRE_MS,
   FOTO_PIN_UNTENZEILE_MAX,
@@ -392,11 +393,26 @@ async function mitWasserzeichen(png: Buffer, breite: number, hoehe: number): Pro
 }
 
 /**
+ * Zuschnitt-Vorgaben der Gratis-Box. `maxEmptyShare` ist immer 45 % (Owner-
+ * Freigabe 2026-12-12); `emptyIgnoresProduct` gilt nur, wenn der Rand-Beschnitt
+ * in `server.ts` tatsächlich gegriffen hat — sonst misst Regel 2 wie bisher das
+ * ganze Bild (fail-closed: ein leeres Foto fällt weiter durch).
+ */
+export interface GestaltePinOptionen {
+  maxEmptyShare?: number;
+  emptyIgnoresProduct?: boolean;
+}
+
+/**
  * Baut den fertigen Pin: Foto (EXIF entfernt) + eines der fünf Designs + Text +
  * Wasserzeichen. Ist der Text zu lang für die Fläche, wird EINMAL mit dem
  * Produktnamen als Überschrift nachgerendert; erst danach gibt es keinen Pin.
  */
-export async function gestaltePin(foto: Uint8Array, produktName: string): Promise<FotoPinBild> {
+export async function gestaltePin(
+  foto: Uint8Array,
+  produktName: string,
+  optionen: GestaltePinOptionen = {},
+): Promise<FotoPinBild> {
   const [{ ensurePinFonts }, pinRender] = await Promise.all([
     import('~/lib/kampagne/pin-font'),
     import('~/lib/kampagne/pin-render'),
@@ -442,6 +458,10 @@ export async function gestaltePin(foto: Uint8Array, produktName: string): Promis
         title: versuch.headline,
         subtitle: versuch.unterzeile,
         subtitleScale,
+        // Nur die Gratis-Box: 45 % statt 30 % leere Fläche (Owner-Freigabe
+        // 2026-12-12). Paket-Pins rufen den Renderer ohne diesen Wert auf.
+        maxEmptyShare: optionen.maxEmptyShare ?? FOTO_PIN_MAX_EMPTY_SHARE,
+        emptyIgnoresProduct: optionen.emptyIgnoresProduct === true,
       });
       const png = await mitWasserzeichen(ergebnis.png, ergebnis.width, ergebnis.height);
       return {

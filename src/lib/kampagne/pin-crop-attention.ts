@@ -289,11 +289,18 @@ export function productFullyVisible(
 /**
  * REGEL 2: Anteil leerer Fläche an der SICHTBAREN Fläche. Verdeckt die
  * Textfläche einen Teil des Ausschnitts, zählt dieser Teil nicht mit.
+ *
+ * `productBox` (2026-12-12, nur Gratis-Box): Zellen INNERHALB des erkannten
+ * Motivs zählen nie als leer. Nach dem Rand-Beschnitt füllt das Produkt den
+ * Rahmen, und ein glattes Produkt (Wachs, Glas, Keramik) wäre sonst selbst
+ * „leere Fläche" — gemessen würde die Beschaffenheit des Produkts statt des
+ * Hintergrunds. Ohne diese Box bleibt alles wie bisher.
  */
 export function emptyShareInWindow(
   grid: AttentionGrid,
   window: Rect,
   panel: Rect | null,
+  productBox: Box | null = null,
 ): { share: number; visible: number; empty: number } {
   let visible = 0;
   let empty = 0;
@@ -303,6 +310,15 @@ export function emptyShareInWindow(
       const y = cy * CELL + CELL / 2;
       if (x < window.x || x >= window.x + window.width) continue;
       if (y < window.y || y >= window.y + window.height) continue;
+      if (
+        productBox &&
+        x >= productBox.left &&
+        x <= productBox.right &&
+        y >= productBox.top &&
+        y <= productBox.bottom
+      ) {
+        continue;
+      }
       if (panel) {
         const px = ((x - window.x) / window.width) * W;
         const py = ((y - window.y) / window.height) * H;
@@ -324,6 +340,13 @@ export interface ChooseProductCropOptions {
   /** Textfläche des Layouts (Pin-Koordinaten) — verdeckte Fläche zählt nicht. */
   panel?: Rect | null;
   maxEmptyShare?: number;
+  /**
+   * Nur Gratis-Box (2026-12-12): das erkannte Motiv zählt NICHT als leere
+   * Fläche. Sinnvoll erst NACH dem Rand-Beschnitt — dann ist der Rahmen das
+   * Produkt und Regel 2 misst den Hintergrund, nicht die Produktoberfläche.
+   * Nicht gesetzt ⇒ unverändert (Paket-Pins).
+   */
+  emptyIgnoresProduct?: boolean;
 }
 
 /**
@@ -348,7 +371,12 @@ export async function chooseProductCrop(
     for (const focus of CANDIDATE_FOCUSES) {
       const window = candidateWindow(zoom, focus);
       const productInside = productFullyVisible(window, productBox);
-      const { share } = emptyShareInWindow(grid, window, panel);
+      const { share } = emptyShareInWindow(
+        grid,
+        window,
+        panel,
+        options.emptyIgnoresProduct ? productBox : null,
+      );
       const emptyOk = share <= maxEmptyShare;
       const attempt: ProductCropAttempt = {
         zoom,

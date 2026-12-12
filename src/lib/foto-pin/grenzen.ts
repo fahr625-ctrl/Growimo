@@ -49,6 +49,39 @@ export const FOTO_PIN_TOKEN_STORAGE = 'growimo_fotopin';
 /** Wasserzeichen — dezent am unteren Rand. */
 export const FOTO_PIN_WASSERZEICHEN = 'growimo.app';
 
+/**
+ * Regel 2 der Komposition („keine leere Fläche über einem Schwellwert") für die
+ * GRATIS-BOX. Die gemeinsame Vorgabe im Renderer sind 30 % (Paket-Pins, dort
+ * bleibt es so). Typische freigestellte Etsy-Fotos haben viel ruhigen, hellen
+ * Hintergrund und fielen mit 30 % regelmäßig durch — Owner-Freigabe 2026-12-12:
+ * 45 % nur hier, zusammen mit dem Rand-Beschnitt unten.
+ */
+export const FOTO_PIN_MAX_EMPTY_SHARE = 0.45;
+
+/**
+ * Rand-Beschnitt vor dem Zuschnitt: `sharp.trim` entfernt den einfarbigen Rand
+ * (weißes/freigestelltes Studio), damit das Motiv die Fläche füllt.
+ * `FOTO_PIN_RAND_TRIM_SCHWELLE` ist die Farbtoleranz (0…255) des Trim.
+ */
+export const FOTO_PIN_RAND_TRIM_SCHWELLE = 12;
+
+/**
+ * Sicherheitsmarge um das Motiv (Anteil der längeren Motivseite, mind. 12 px).
+ * 8 % ist kein Schönheitswert: die Motiv-Erkennung des Zuschnitts erweitert die
+ * Box um 3 Zellen (30 px) und verlangt 20 px Abstand zum Ausschnittrand — bei
+ * knapperem Beschnitt stünde das Motiv im Pin an der Kante und der Zuschnitt
+ * würde fail-closed abbrechen.
+ */
+export const FOTO_PIN_RAND_TRIM_MARGE = 0.08;
+
+/**
+ * Fail-closed-Grenzen des Rand-Beschnitts: bleibt weniger als diese Kante bzw.
+ * weniger als dieser Anteil der Originalfläche übrig, ist das Ergebnis
+ * unbrauchbar (z. B. ein einzelner Fleck im Weiß) — dann gilt das Original.
+ */
+export const FOTO_PIN_RAND_TRIM_MIN_KANTE = 240;
+export const FOTO_PIN_RAND_TRIM_MIN_ANTEIL = 0.15;
+
 /** Was der Besucher im Browser sieht, wenn etwas nicht geht (Codes der API). */
 export type FotoPinFehlerCode =
   | 'name'
