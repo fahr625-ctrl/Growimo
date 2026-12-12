@@ -8,7 +8,26 @@
 // Es werden ausschließlich Hashes gespeichert (keine IP im Klartext).
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { OWNER_CLERK_ID } from '../owner-id';
 import type { FotoPinBild } from './kern';
+
+// ── Owner-Ausnahme (Owner-Freigabe 2026-12-12) ───────────────────────────────
+// Der Owner baut die Gratis-Box auf der Startseite in seinem eigenen, dort
+// angemeldeten Browser und darf beliebig viele Pins hintereinander erzeugen.
+// Deshalb gilt die 7-Tage-Sperre (`zaehleSperre`) für ihn nicht — und NUR für
+// genau diese eine Clerk-ID: ohne gültige, serverseitig geprüfte Session bleibt
+// jede Sperre unverändert. Das globale Tageslimit (`zaehleHeute`, Default 100)
+// gilt weiterhin für ALLE, auch für den Owner.
+export const FOTO_PIN_OWNER_AUSNAHME_CLERK_IDS: readonly string[] = [OWNER_CLERK_ID];
+
+/** Greift die Owner-Ausnahme für diesen (serverseitig verifizierten) Nutzer? */
+export function istOwnerAusnahme(clerkUserId: string | null | undefined): boolean {
+  return (
+    typeof clerkUserId === 'string' &&
+    clerkUserId.length > 0 &&
+    FOTO_PIN_OWNER_AUSNAHME_CLERK_IDS.includes(clerkUserId)
+  );
+}
 
 /** SQL-Executor (Neon-Tag). Injizierbar, damit Prüfungen ohne DB laufen können. */
 export type FotoPinSqlTag = (

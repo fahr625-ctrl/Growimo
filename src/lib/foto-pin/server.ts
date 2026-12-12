@@ -5,7 +5,9 @@
 //   Name → Größe/Format → Moderation → Missbrauchsschutz → Tageslimit → Bild.
 // Nichts wird verarbeitet, was nicht durch die Moderation kam, und niemand
 // bekommt einen zweiten Pin: die Sperre wird VOR dem Bauen geprüft und nach dem
-// Schreiben noch einmal (Wettlauf zweier gleichzeitiger Klicks).
+// Schreiben noch einmal (Wettlauf zweier gleichzeitiger Klicks). Einzige
+// Ausnahme (Owner-Freigabe 2026-12-12): für die angemeldete Owner-Session
+// entfällt die 7-Tage-Sperre — das Tageslimit gilt weiter für alle.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import {
@@ -32,6 +34,7 @@ import {
   pinProduktName,
 } from './kern';
 import {
+  istOwnerAusnahme,
   liesPinBild,
   loeschePin,
   raeumeAbgelaufeneAuf,
@@ -40,6 +43,24 @@ import {
   zaehleSperre,
   type FotoPinSqlTag,
 } from './speicher';
+
+/**
+ * Clerk-ID der angemeldeten Sitzung — oder `null` (kein Cookie, ungültig, oder
+ * die Prüfung ist nicht möglich). Geprüft wird mit derselben JWKS-Verifikation
+ * wie in `usage-guard`/`api/tracking`; hier liegt die Anfrage als `Request`
+ * direkt vor, deshalb wird kein h3-Kontext gebraucht. Jeder Fehler heißt
+ * „keine Session" — dann gelten die normalen Sperren.
+ */
+async function leseSitzungNutzerId(request: Request): Promise<string | null> {
+  try {
+    const cookie = request.headers.get('cookie') ?? '';
+    if (!cookie.includes('__session=')) return null;
+    const { verifySessionSubject } = await import('../api/tracking');
+    return await verifySessionSubject(request);
+  } catch {
+    return null;
+  }
+}
 
 /** Globales Tageslimit: Env-Variable (ohne Deploy änderbar), Default 100. */
 export function tagesLimit(): number {
@@ -160,9 +181,19 @@ export async function verarbeiteFotoPin(request: Request): Promise<Response> {
   const cookieH = cookieHash(cookieWert);
   const neuesCookie = vorhandenesCookie ? undefined : cookieKopf(cookieWert);
 
+  // Owner-Ausnahme (Freigabe 2026-12-12): nur für die eine Owner-Clerk-ID und
+  // nur mit gültiger Session. Ohne Session ist `ownerAusnahme` false und alles
+  // läuft exakt wie vorher.
+  const ownerAusnahme = istOwnerAusnahme(await leseSitzungNutzerId(request));
+  if (ownerAusnahme) {
+    console.info(
+      '[foto-pin] Owner-Sitzung erkannt — 7-Tage-Sperre übersprungen (Tageslimit bleibt aktiv)',
+    );
+  }
+
   try {
     await raeumeAbgelaufeneAuf(sql);
-    if ((await zaehleSperre(sql, ipH, cookieH)) >= 1) {
+    if (!ownerAusnahme && (await zaehleSperre(sql, ipH, cookieH)) >= 1) {
       return jsonAntwort(429, { ok: false, fehler: 'limit' }, neuesCookie);
     }
     const limit = tagesLimit();
@@ -197,7 +228,7 @@ export async function verarbeiteFotoPin(request: Request): Promise<Response> {
     // Wettlauf: zwei gleichzeitige Klicks können beide am Vorab-Check
     // vorbeikommen. Nach dem Schreiben zählt die Wahrheit — und wer zu viel
     // hat, verliert seine Zeile (also auch das Bild).
-    if ((await zaehleSperre(sql, ipH, cookieH)) > 1) {
+    if (!ownerAusnahme && (await zaehleSperre(sql, ipH, cookieH)) > 1) {
       await loeschePin(sql, token);
       return jsonAntwort(429, { ok: false, fehler: 'limit' }, neuesCookie);
     }
