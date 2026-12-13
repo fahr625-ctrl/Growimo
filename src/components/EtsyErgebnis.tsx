@@ -1,20 +1,31 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from '@tanstack/react-router';
 import { useTranslation } from '~/i18n';
-import { ETSY_TAG_COUNT, ETSY_TAG_MAX_CHARS, sanitizeEtsyTags } from '~/lib/etsy-tags';
+import {
+  ETSY_TAG_COUNT,
+  ETSY_TAG_MAX_CHARS,
+  etsyTagStehtImTitel,
+  sanitizeEtsyTags,
+} from '~/lib/etsy-tags';
 import { parseEtsyErgebnis } from '~/lib/etsy-ergebnis';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Etsy-Ergebnis (Owner-Auftrag 2026-11-26, Punkt 1 + 2)
+// Etsy-Ergebnis (Owner-Auftrag 2026-11-26, Punkt 1 + 2 · Stufe 1 2026-12-13)
 // ─────────────────────────────────────────────────────────────────────────────
-// Im Etsy-Generator stehen ausschließlich DREI Ergebnisse: Titel, vollständige
-// Beschreibung und genau 13 gültige Tags — jedes einzeln kopierbar und
-// bearbeitbar. Kurzbeschreibung, Fokus-/Longtail-Keywords, Facebook-/Instagram-
-// Beiträge, Bildprompts und die SEO-Bewertungspanels sind nur AUSGEBLENDET
-// (Body und Serverlogik unverändert).
+// Im Etsy-Generator stehen ausschließlich die Listung-Felder: ZWEI Titel
+// (Anlass/Geschenk und Stil/Material/Nutzen), die vollständige Beschreibung und
+// genau 13 gültige Tags — jedes einzeln kopierbar und bearbeitbar.
+// Kurzbeschreibung, Fokus-/Longtail-Keywords, Facebook-/Instagram-Beiträge,
+// Bildprompts und die SEO-Bewertungspanels sind nur AUSGEBLENDET (Body und
+// Serverlogik unverändert).
 //
 // Punkt 2: Die Tags laufen clientseitig durch `sanitizeEtsyTags` — beim
 // Anzeigen, beim Kopieren und beim Bearbeiten. Der Renderer zeigt damit nie
 // einen Tag über 20 Zeichen, nie mehr als 13 und nie ein Duplikat.
+//
+// Stufe 1: Tags, die im Titel schon als Wort stehen, werden zusätzlich
+// ausgeblendet (jede Tag-Position soll eine neue Suche abdecken), und über der
+// Tag-Liste steht ein Knopf, der alle 13 als Komma-Liste kopiert.
 
 async function copyToClipboard(text: string): Promise<boolean> {
   try {
@@ -122,26 +133,35 @@ function FeldKarte({
 
 export function EtsyErgebnis({
   result,
+  produktIdee,
 }: {
   result: { title?: string; body?: string; metadata?: unknown };
+  /** Produktidee des Laufs — füllt den Sprung ins 1-Klick-Paket vor. */
+  produktIdee?: string;
 }) {
   const { t } = useTranslation();
   const geparst = useMemo(() => parseEtsyErgebnis(result), [result]);
 
   const [titel, setTitel] = useState(geparst.titel);
+  const [titelStil, setTitelStil] = useState(geparst.titelStil);
   const [beschreibung, setBeschreibung] = useState(geparst.beschreibung);
   // Tags werden als kommagetrennte Zeile bearbeitet und bei jeder Anzeige
   // erneut durch `sanitizeEtsyTags` geführt (harte Grenze im Renderer).
   const [tagsZeile, setTagsZeile] = useState(geparst.tags.join(', '));
   const [tagsBearbeiten, setTagsBearbeiten] = useState(false);
+  const [alleKopiert, setAlleKopiert] = useState(false);
 
   // Neues Ergebnis (neue Generierung / übernommene Variante) ⇒ Felder neu füllen.
   useEffect(() => {
     const frisch = parseEtsyErgebnis(result);
     setTitel(frisch.titel);
+    setTitelStil(frisch.titelStil);
     setBeschreibung(frisch.beschreibung);
     setTagsZeile(frisch.tags.join(', '));
   }, [result]);
+
+  // Titel, in denen ein Tag nicht wiederholt werden darf (beide Titel zählen).
+  const titelText = useMemo(() => [titel, titelStil].filter(Boolean).join(' '), [titel, titelStil]);
 
   const tags = useMemo(
     () =>
@@ -150,22 +170,43 @@ export function EtsyErgebnis({
           .split(/[,;\n]/)
           .map((tag) => tag.trim())
           .filter(Boolean),
-      ),
-    [tagsZeile],
+      ).filter((tag) => !etsyTagStehtImTitel(tag, titelText)),
+    [tagsZeile, titelText],
   );
   const tagsVollstaendig = tags.length === ETSY_TAG_COUNT;
+
+  const paketIdee = (produktIdee ?? '').trim() || titel.trim();
+
+  const alleTagsKopieren = useCallback(async () => {
+    if (await copyToClipboard(tags.join(', '))) {
+      setAlleKopiert(true);
+      setTimeout(() => setAlleKopiert(false), 2000);
+    }
+  }, [tags]);
 
   return (
     <div className="space-y-3" data-testid="etsy-ergebnis">
       <FeldKarte
-        label={t.etsy_res_title_label}
-        hint={t.etsy_res_title_hint.replace('%d', '140')}
+        label={t.etsy_res_title_a_label}
+        hint={t.etsy_res_title_a_hint.replace('%d', '140')}
         value={titel}
         kopierText={titel}
         zeilen={3}
         testId="etsy-feld-titel"
         onAendern={setTitel}
       />
+
+      {titelStil ? (
+        <FeldKarte
+          label={t.etsy_res_title_b_label}
+          hint={t.etsy_res_title_b_hint.replace('%d', '140')}
+          value={titelStil}
+          kopierText={titelStil}
+          zeilen={3}
+          testId="etsy-feld-titel-stil"
+          onAendern={setTitelStil}
+        />
+      ) : null}
 
       <FeldKarte
         label={t.etsy_res_desc_label}
@@ -189,6 +230,22 @@ export function EtsyErgebnis({
             .replace('%d', String(ETSY_TAG_MAX_CHARS))
             .replace('%c', String(ETSY_TAG_COUNT))}
         </p>
+        {/* Stufe 1: alle 13 Tags in EINEM Klick als Komma-Liste (Etsys Tag-Feld
+            nimmt genau dieses Format). */}
+        <button
+          type="button"
+          onClick={alleTagsKopieren}
+          data-testid="etsy-tags-alle-kopieren"
+          className={`mb-3 inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all ${
+            alleKopiert
+              ? 'bg-emerald-50 text-emerald-700'
+              : 'bg-orange-50 text-orange-800 hover:bg-orange-100'
+          }`}
+        >
+          {alleKopiert
+            ? `✓ ${t.etsy_res_tags_copy_all_done.replace('%c', String(tags.length))}`
+            : `📋 ${t.etsy_res_tags_copy_all.replace('%c', String(tags.length))}`}
+        </button>
         {tagsBearbeiten ? (
           <textarea
             value={tagsZeile}
@@ -217,6 +274,20 @@ export function EtsyErgebnis({
             .replace('%d', String(tags.length))
             .replace('%c', String(ETSY_TAG_COUNT))}
         </p>
+      </div>
+
+      {/* Stufe 1: Brücke ins 1-Klick-Paket. Der Parameter `idee` füllt dort nur
+          das Feld vor — gestartet wird wie immer per Klick, ohne neue Einheit. */}
+      <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
+        <p className="mb-2 text-xs text-gray-500">{t.etsy_res_paket_hint}</p>
+        <Link
+          to="/app/paket"
+          search={{ idee: paketIdee }}
+          data-testid="etsy-paket-bruecke"
+          className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-200 transition-all hover:from-blue-700 hover:to-purple-700 hover:shadow-lg hover:-translate-y-0.5"
+        >
+          📌 {t.etsy_res_paket_bridge}
+        </Link>
       </div>
     </div>
   );

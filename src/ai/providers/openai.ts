@@ -3,7 +3,8 @@ import type { AIProvider, AIConfig, ContentRequest, ContentResult, ContentType }
 import { SELF_REFERENCE_CONSTRAINT } from '../context-loyalty';
 import { FACT_PROTECTION_CONSTRAINT } from '../fact-guard';
 import { GenerationQualityError, isRefusalText } from '~/lib/result-quality';
-import { etsyTagFallbacks, sanitizeEtsyTags } from '~/lib/etsy-tags';
+import { etsyTagsOhneTitelWiederholung } from '~/lib/etsy-tags';
+import { etsyTitelAusBody } from '~/lib/etsy-ergebnis';
 import { normalizeModelText } from '~/lib/text-normalize';
 
 const NO_INVENT_CONSTRAINT = `⚠️ WICHTIG: Verwende AUSSCHLIESSLICH die vom Nutzer bereitgestellten Produktinformationen. Erfinde KEINE Größen, Materialien, Preise, Farben, Versanddetails oder andere Produktspezifikationen, die nicht in den Produktdetails genannt werden. Wenn eine Information nicht verfügbar ist, formuliere allgemein oder lasse sie weg — aber erfinde sie nicht.`;
@@ -96,7 +97,11 @@ ${NO_METRICS_CONSTRAINT}
 Strukturiere deine Antwort exakt nach diesem Schema — jede Sektion mit der exakten nummerierten Überschrift:
 
 1. SEO-Titel
-Maximal 140 Zeichen. Beginnt mit dem Hauptkeyword. Danach folgen mit | getrennte Keyword-Cluster, die weitere Suchintentionen abdecken. Formuliert wie die Titel von echten Etsy-Bestsellern. Beispiel für die STRUKTUR (Inhalt ausschließlich aus dem Nutzerthema): „[Hauptkeyword] | [Keyword-Cluster 1] | [Keyword-Cluster 2] | [Keyword-Cluster 3]". KEINE Füllwörter, KEIN „und", KEIN „mit". Jedes Wort muss aus einer echten Suchanfrage stammen.
+ZWEI Titel für dasselbe Produkt, jeder für eine andere Suchintention. Beide: maximal 140 Zeichen, beginnen mit dem Hauptkeyword, danach folgen mit | getrennte Keyword-Cluster, die weitere Suchintentionen abdecken. Formuliert wie die Titel von echten Etsy-Bestsellern. KEINE Füllwörter, KEIN „und", KEIN „mit". Jedes Wort muss aus einer echten Suchanfrage stammen. KEIN Wort, das in beiden Titeln steht (das Hauptkeyword ausgenommen) — sonst decken beide dieselbe Suche ab.
+Schreibe die beiden Titel als zwei Zeilen, genau in diesem Format:
+1a) Fokus Anlass/Geschenk: [Titel — Kaufsituation, Anlass, Beschenkte im Vordergrund]
+1b) Fokus Stil/Material/Nutzen: [Titel — Produktbeschaffenheit, Stil, Material, Einsatz im Vordergrund]
+Beispiel für die STRUKTUR (Inhalt ausschließlich aus dem Nutzerthema): „[Hauptkeyword] | [Keyword-Cluster 1] | [Keyword-Cluster 2] | [Keyword-Cluster 3]".
 
 2. Kurzbeschreibung
 2–3 knackige Sätze, die auf der Suchergebnisseite direkt sichtbar sind. Starte mit dem EINEN größten Vorteil, den nur dieses Produkt bietet. Formel: Satz 1 = emotionaler Nutzen, Satz 2 = besonderes Merkmal, Satz 3 (optional) = Einsatzbereich. Das Hauptkeyword MUSS natürlich enthalten sein. Diese Sätze entscheiden, ob geklickt wird — jedes Wort zählt.
@@ -684,8 +689,19 @@ export function parseResponse(contentType: ContentType, text: string): ContentRe
 
   // Etsy Listing: extract structured metadata
   if (contentType === 'etsy_listing') {
+    // Stufe 1 (Owner-Freigabe 2026-12-13): Sektion 1 liefert zwei Titel —
+    // „1a) Fokus Anlass/Geschenk" und „1b) Fokus Stil/Material/Nutzen".
+    // `result.title` bleibt Titel 1a, damit der Paket-Pfad, Projekt-Titel und
+    // die Bild-Prompts unverändert funktionieren. Ein einzelner Titel (alte
+    // Listings, Modellantwort ohne 1b) wird weiterhin gelesen.
+    const titelAusBody = etsyTitelAusBody(trimmed);
     const titleMatch = trimmed.match(/(?:1\.\s*)?(?:SEO-Titel|SEO Title)[:\s]*\n?\s*(.+?)(?:\n|$)/i);
-    const title = titleMatch?.[1]?.trim() ?? 'Etsy-Listing';
+    const titelStil = titelAusBody.stil;
+    const title =
+      titelAusBody.anlass ||
+      titelAusBody.plain ||
+      titleMatch?.[1]?.trim() ||
+      'Etsy-Listing';
 
     const keywordsMatch = trimmed.match(/(?:5\.\s*)?(?:Fokus-Keywords|Focus Keywords)[:\s]*\n?\s*(.+?)(?:\n|$)/i);
     const focusKeywords = keywordsMatch?.[1]
@@ -709,15 +725,23 @@ export function parseResponse(contentType: ContentType, text: string): ContentRe
     const rawTags = rawTagLine
       ? rawTagLine.split(/[,;]/).map(t => t.trim()).filter(t => t.length > 0)
       : [];
-    const tags = sanitizeEtsyTags(
-      rawTags,
-      etsyTagFallbacks({
-        focusKeywords,
-        category: catMatch?.[1]?.trim(),
-        style: styleMatch?.[1]?.trim(),
-        title,
-      }),
-    );
+    // Stufe 1 (2026-12-13): Tags, die schon als Wort im Titel stehen, werden
+    // entfernt und aus den Begriffen des Listings wieder auf 13 aufgefüllt —
+    // jede Tag-Position soll eine NEUE Suche abdecken. Die harten Regeln
+    // (13 × 20 Zeichen, keine Duplikate) setzt weiterhin `sanitizeEtsyTags`.
+    // Füll-Material sind Fokus- UND Longtail-Keywords (Sektion 6) — ohne die
+    // Longtails reicht der Vorrat oft nicht für 13 Titel-freie Tags.
+    const longtailMatch = trimmed.match(/(?:6\.\s*)?(?:Longtail-Keywords|Longtail Keywords)[:\s]*\n?\s*(.+?)(?:\n|$)/i);
+    const longtailKeywords = longtailMatch?.[1]
+      ?.split(/[,;]/)
+      .map(k => k.trim())
+      .filter(k => k.length > 0) ?? [];
+    const tags = etsyTagsOhneTitelWiederholung(rawTags, title, {
+      focusKeywords: [...focusKeywords, ...longtailKeywords],
+      category: catMatch?.[1]?.trim(),
+      style: styleMatch?.[1]?.trim(),
+      title: titelStil || undefined,
+    });
     const body = rawTagLine && tags.length > 0
       ? trimmed.replace(rawTagLine, () => tags.join(', '))
       : trimmed;
@@ -732,6 +756,9 @@ export function parseResponse(contentType: ContentType, text: string): ContentRe
         category: catMatch?.[1]?.trim() ?? undefined,
         primaryColor: primaryColorMatch?.[1]?.trim() ?? undefined,
         style: styleMatch?.[1]?.trim() ?? undefined,
+        // Titel 1a/1b für den Etsy-Ergebnis-Parser (Stufe 1, 2026-12-13)
+        etsyTitelAnlass: title,
+        etsyTitelStil: titelStil || undefined,
       },
     };
   }

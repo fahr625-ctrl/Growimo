@@ -84,6 +84,12 @@ const RUN_KEY_STORAGE = 'growimo_etsy_run_key';
 // SEINER Produktidee; zurückgeholt wird es nur, wenn die Idee noch dieselbe ist.
 const ETSY_RESULT_STORAGE = 'growimo_quick_etsy_listing_result';
 
+// Stufe 1 (Owner-Freigabe 2026-12-13): Beschriftung der zusätzlichen
+// Nutzerangabe im Prompt. Bewusst fest auf Deutsch — der Etsy-Prompt verlangt
+// eine deutsche Antwort, unabhängig von der UI-Sprache.
+const ETSY_ZIELGRUPPE_LABEL = 'Zielgruppe / Anlass (Angabe des Nutzers):';
+const ETSY_ZIELGRUPPE_MAX = 200;
+
 interface StoredEtsyResult {
   idea: string;
   result: ContentResult;
@@ -93,6 +99,8 @@ interface StoredRunKey {
   key: string;
   idea: string;
   tone: string;
+  /** Stufe 1 (2026-12-13): Zielgruppe/Anlass gehört zum Auftrag. */
+  zielgruppe?: string;
 }
 
 export function readStoredRunKey(): StoredRunKey | null {
@@ -101,7 +109,12 @@ export function readStoredRunKey(): StoredRunKey | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<StoredRunKey>;
     if (typeof parsed.key === 'string' && typeof parsed.idea === 'string' && typeof parsed.tone === 'string') {
-      return { key: parsed.key, idea: parsed.idea, tone: parsed.tone };
+      return {
+        key: parsed.key,
+        idea: parsed.idea,
+        tone: parsed.tone,
+        zielgruppe: typeof parsed.zielgruppe === 'string' ? parsed.zielgruppe : '',
+      };
     }
     return null;
   } catch {
@@ -133,12 +146,19 @@ function newRunKey(): string {
   }
 }
 
-/** Lauf-Schlüssel für diesen Auftrag: vorhandenen weiterverwenden, sonst neu. */
-export function runKeyForOrder(idea: string, tone: string): string {
+/**
+ * Lauf-Schlüssel für diesen Auftrag: vorhandenen weiterverwenden, sonst neu.
+ * Stufe 1 (2026-12-13): Die Zielgruppe/Anlass gehört zum Auftrag — ändert sie
+ * sich, ist das ein NEUER Auftrag (frische Generierung, weiterhin 1 Einheit)
+ * und nicht die Wiederholung des alten.
+ */
+export function runKeyForOrder(idea: string, tone: string, zielgruppe = ''): string {
   const stored = readStoredRunKey();
-  if (stored && stored.idea === idea && stored.tone === tone) return stored.key;
+  if (stored && stored.idea === idea && stored.tone === tone && (stored.zielgruppe ?? '') === zielgruppe) {
+    return stored.key;
+  }
   const key = newRunKey();
-  writeStoredRunKey({ key, idea, tone });
+  writeStoredRunKey({ key, idea, tone, zielgruppe });
   return key;
 }
 
@@ -237,6 +257,10 @@ function QuickGeneratorContent({
 
   // ── State ──────────────────────────────────────────────────────────────────
   const [productIdea, setProductIdea] = useState('');
+  // Stufe 1 (Owner-Freigabe 2026-12-13): optionales Feld nur im Etsy-Ablauf —
+  // Zielgruppe/Anlass geht als Nutzerangabe in den Prompt, ohne Pflichtfeld und
+  // ohne Auswirkung auf Limits oder Verbrauch (weiterhin 1 Einheit je Lauf).
+  const [etsyZielgruppe, setEtsyZielgruppe] = useState('');
   const [tone, setTone] = useState('');
   const [brief, setBrief] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(false);
@@ -529,7 +553,13 @@ function QuickGeneratorContent({
       // „Erneut versuchen" denselben Auftrag trifft (kein Duplikat, keine
       // zweite Einheit).
       const persistToLibrary = contentType === 'etsy_listing';
-      const runKey = persistToLibrary ? runKeyForOrder(productIdea, tone ?? '') : undefined;
+      // Stufe 1 (2026-12-13): Zielgruppe/Anlass ist eine zusätzliche
+      // Nutzerangabe — sie geht NUR mit, wenn das Feld ausgefüllt ist.
+      const zielgruppe = contentType === 'etsy_listing' ? etsyZielgruppe.trim() : '';
+      const zielgruppeContext = zielgruppe ? `${ETSY_ZIELGRUPPE_LABEL}\n${zielgruppe}` : '';
+      const runKey = persistToLibrary
+        ? runKeyForOrder(productIdea, tone ?? '', zielgruppe)
+        : undefined;
 
       const generated = (await generateContentServer({
         data: {
@@ -537,7 +567,9 @@ function QuickGeneratorContent({
           // Roh — der Markenkontext wird NICHT mehr vorangestellt (Phase 1/C1).
           productIdea,
           tone: tone || undefined,
-          additionalContext: [brandContext, briefContext, perfContext, learnContext].filter(Boolean).join('\n\n') || undefined,
+          additionalContext: [brandContext, briefContext, perfContext, learnContext, zielgruppeContext]
+            .filter(Boolean)
+            .join('\n\n') || undefined,
           persistToLibrary,
           runKey,
         },
@@ -811,6 +843,27 @@ function QuickGeneratorContent({
           </div>
         )}
 
+        {/* Stufe 1 (Owner-Freigabe 2026-12-13): optionales Feld nur im
+            Etsy-Ablauf. Leer = exakt wie vorher; ausgefüllt = zusätzliche
+            Nutzerangabe für beide Titel. Kein Pflichtfeld, keine Einheit. */}
+        {istEtsy && (
+          <div className="mt-4" data-testid="etsy-zielgruppe-feld">
+            <label htmlFor="quick-etsy-zielgruppe" className="mb-2 block text-sm font-semibold text-gray-700">
+              {t.gen_etsy_zielgruppe_label}
+            </label>
+            <input
+              id="quick-etsy-zielgruppe"
+              type="text"
+              value={etsyZielgruppe}
+              onChange={(e) => setEtsyZielgruppe(e.target.value.slice(0, ETSY_ZIELGRUPPE_MAX))}
+              maxLength={ETSY_ZIELGRUPPE_MAX}
+              placeholder={t.gen_etsy_zielgruppe_placeholder}
+              className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            />
+            <p className="mt-1 text-xs text-gray-500">{t.gen_etsy_zielgruppe_hint}</p>
+          </div>
+        )}
+
         {/* Tone selector (optional) */}
         <div className="mt-5">
           <span className="mb-2 block text-sm font-semibold text-gray-700">
@@ -1011,7 +1064,7 @@ function QuickGeneratorContent({
 
           {/* Sections */}
           {istEtsy ? (
-            <EtsyErgebnis result={result} />
+            <EtsyErgebnis result={result} produktIdee={productIdea} />
           ) : sections ? (
             <div className="space-y-3">
               {sections.map((section, idx) => (

@@ -234,23 +234,49 @@ function etsyFaqNamedFacts(grounding: string): string[] {
   return facts.slice(0, 5);
 }
 
+/**
+ * Stufe 1 (Owner-Freigabe 2026-12-13): Sektion 1 liefert ZWEI Titel. Beide
+ * werden geprüft — Titel 1 (Anlass/Geschenk, `result.title`) und Titel 2
+ * (Stil/Material/Nutzen, `metadata.etsyTitelStil`). Fehlt der zweite (alte
+ * Listings, Paket-Pfad), prüft die Regel genau wie vorher nur den ersten.
+ */
+function etsyTitelListe(result: ContentResult): string[] {
+  const meta = (result.metadata ?? {}) as Record<string, unknown>;
+  const stil = typeof meta.etsyTitelStil === 'string' ? meta.etsyTitelStil.trim() : '';
+  const anlass = (result.title ?? '').trim();
+  return [anlass, stil].filter((t) => t.length > 0);
+}
+
 const etsyRules: RuleCheck[] = [
   (ctx) => {
-    const title = ctx.result.title;
-    const len = charCount(title);
-    if (len > 140) {
-      return issue(false, 'title', `Der Etsy-Titel ist mit ${len} Zeichen zu lang (Limit: 140).`,
-        { field: 'title', action: 'shorten', suggestion: `Kürze den Etsy-SEO-Titel auf maximal 140 Zeichen (aktuell ${len}). Beginne mit dem Hauptkeyword, trenne Keyword-Cluster mit | und streiche Füllwörter.` }, len > 200 ? 'critical' : 'warning');
+    const titel = etsyTitelListe(ctx.result);
+    const zuLang = titel
+      .map((t, i) => ({ text: t, index: i, len: charCount(t) }))
+      .filter((eintrag) => eintrag.len > 140);
+    if (zuLang.length > 0) {
+      const erster = zuLang[0];
+      const name = erster.index === 1 ? 'Der zweite Etsy-Titel' : 'Der Etsy-Titel';
+      return issue(false, 'title', `${name} ist mit ${erster.len} Zeichen zu lang (Limit: 140).`,
+        { field: 'title', action: 'shorten', suggestion: `Kürze den Etsy-SEO-Titel auf maximal 140 Zeichen (aktuell ${erster.len}). Beginne mit dem Hauptkeyword, trenne Keyword-Cluster mit | und streiche Füllwörter.` }, erster.len > 200 ? 'critical' : 'warning');
     }
-    return issue(true, 'title', `Etsy-Titel: ${len} Zeichen (Limit 140).`, { field: 'title', action: 'keep', suggestion: '' });
+    const laengen = titel.map((t) => charCount(t)).join(' / ');
+    return issue(true, 'title', titel.length > 1
+      ? `Etsy-Titel: ${laengen} Zeichen (Limit 140 je Titel).`
+      : `Etsy-Titel: ${laengen} Zeichen (Limit 140).`, { field: 'title', action: 'keep', suggestion: '' });
   },
   (ctx) => {
     const fk = ctx.result.metadata?.focusKeywords;
     const first = Array.isArray(fk) && fk.length > 0 ? lower(String(fk[0])) : '';
-    const titleHead = lower(ctx.result.title).slice(0, 40);
-    if (!first || !titleHead.includes(first)) {
+    const titel = etsyTitelListe(ctx.result);
+    const stehtVorn = (wert: string): boolean => lower(wert).slice(0, 40).includes(first);
+    if (!first || !stehtVorn(titel[0] ?? '')) {
       return issue(false, 'keywords', 'Das Hauptkeyword steht nicht an Position 1 des Etsy-Titels.',
         { field: 'title', action: 'reorder', suggestion: 'Beginne den Etsy-Titel mit dem Hauptkeyword (der erste Suchbegriff hat das höchste Gewicht für das Etsy-Ranking).' });
+    }
+    // Titel 2 (Stil/Material/Nutzen) wird ebenfalls geprüft — ein Hinweis, kein Abzug am ersten Titel.
+    if (titel[1] && !stehtVorn(titel[1])) {
+      return issue(false, 'keywords', 'Im zweiten Etsy-Titel steht das Hauptkeyword nicht an Position 1.',
+        { field: 'title', action: 'reorder', suggestion: 'Beginne auch den zweiten Etsy-Titel mit dem Hauptkeyword — beide Titel zählen fürs Ranking.' });
     }
     return issue(true, 'keywords', 'Hauptkeyword steht an Position 1.', { field: 'title', action: 'keep', suggestion: '' });
   },

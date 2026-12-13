@@ -443,6 +443,15 @@ export const en: EnShape = {
   // ── Etsy result (owner request 2026-11-26): title, description, tags only ──
   etsy_res_title_label: 'Etsy title',
   etsy_res_title_hint: 'Exactly as it goes into the Etsy title field (max %d characters).',
+  etsy_res_title_a_label: 'Title 1 — occasion & gift',
+  etsy_res_title_a_hint: 'Buying situation: for whom and for which occasion (max %d characters).',
+  etsy_res_title_b_label: 'Title 2 — style, material & use',
+  etsy_res_title_b_hint:
+    'What the product is and how it is used, a different search than title 1 (max %d characters).',
+  etsy_res_tags_copy_all: 'Copy all %c tags as a comma list',
+  etsy_res_tags_copy_all_done: 'All %c tags copied',
+  etsy_res_paket_hint: 'Continue with the complete package for this product:',
+  etsy_res_paket_bridge: 'Create Pinterest pins for this product right away',
   etsy_res_desc_label: 'Etsy description',
   etsy_res_tags_label: 'Etsy tags',
   etsy_res_tags_hint:
@@ -466,6 +475,10 @@ export const en: EnShape = {
   draft_overridden_hint: 'Your fresh idea was used — the saved draft was not loaded.',
   draft_restore: 'Restore draft',
   gen_idea_placeholder: 'Describe your product or product idea...',
+  gen_etsy_zielgruppe_label: 'Audience / occasion (optional)',
+  gen_etsy_zielgruppe_placeholder: 'e.g. wedding gift for the maid of honour',
+  gen_etsy_zielgruppe_hint:
+    'Only what you type here is used for the titles. Leave it empty and nothing changes.',
 
   // ── Loading Messages ─────────────────────────────────────────────────────────
   loading_analyze: 'Analyzing your product idea...',

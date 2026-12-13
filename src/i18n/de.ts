@@ -441,6 +441,17 @@ export const de = {
   // ── Etsy-Ergebnis (Owner-Auftrag 2026-11-26): nur Titel, Beschreibung, Tags ──
   etsy_res_title_label: 'Etsy-Titel',
   etsy_res_title_hint: 'So, wie er bei Etsy ins Titelfeld kommt (maximal %d Zeichen).',
+  // Stufe 1 (Owner-Freigabe 2026-12-13): zwei Titel mit unterschiedlicher Suchintention
+  etsy_res_title_a_label: 'Titel 1 — Anlass & Geschenk',
+  etsy_res_title_a_hint:
+    'Kaufsituation: für wen und zu welchem Anlass (maximal %d Zeichen).',
+  etsy_res_title_b_label: 'Titel 2 — Stil, Material & Nutzen',
+  etsy_res_title_b_hint:
+    'Produktbeschaffenheit und Einsatz, andere Suche als Titel 1 (maximal %d Zeichen).',
+  etsy_res_tags_copy_all: 'Alle %c Tags als Komma-Liste kopieren',
+  etsy_res_tags_copy_all_done: 'Alle %c Tags kopiert',
+  etsy_res_paket_hint: 'Weiter mit dem kompletten Paket für dieses Produkt:',
+  etsy_res_paket_bridge: 'Direkt Pinterest-Pins zu diesem Produkt erstellen',
   etsy_res_desc_label: 'Etsy-Beschreibung',
   etsy_res_tags_label: 'Etsy-Tags',
   etsy_res_tags_hint:
@@ -464,6 +475,11 @@ export const de = {
   draft_overridden_hint: 'Deine frische Idee wurde übernommen — der gespeicherte Entwurf wurde dabei nicht geladen.',
   draft_restore: 'Entwurf wiederherstellen',
   gen_idea_placeholder: 'Beschreibe dein Produkt oder deine Produktidee...',
+  // Stufe 1 (Owner-Freigabe 2026-12-13): optionales Etsy-Feld
+  gen_etsy_zielgruppe_label: 'Zielgruppe / Anlass (optional)',
+  gen_etsy_zielgruppe_placeholder: 'z. B. Geschenk zur Hochzeit für die Trauzeugin',
+  gen_etsy_zielgruppe_hint:
+    'Nur wenn du etwas einträgst, fließt es in die Titel ein. Bleibt das Feld leer, ändert sich nichts.',
 
   // ── Loading Messages ─────────────────────────────────────────────────────────
   loading_analyze: 'Analysiere deine Produktidee...',

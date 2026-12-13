@@ -77,6 +77,83 @@ export function sanitizeEtsyTags(raw: readonly string[], fallbacks: readonly str
   return out.slice(0, ETSY_TAG_COUNT);
 }
 
+// ── Stufe 1 (Owner-Freigabe 2026-12-13): Tags ohne Titel-Wiederholung ─────────
+// Ein Tag, der im Titel schon als Wort oder Wortgruppe steht, verschenkt eine
+// der 13 Tag-Positionen: Etsy liest den Titel ohnehin für dieses Wort. Diese
+// beiden Funktionen erkennen solche Tags und füllen die freien Plätze aus
+// Begriffen des Listings wieder auf genau 13 auf. Die harten Regeln
+// (13 × 20 Zeichen) bleiben unverändert — `sanitizeEtsyTags` entscheidet.
+
+/** Nur zum Vergleichen: klein, Umlaute aufgelöst, alles außer a–z/0–9 → Space. */
+function etsyVergleichsform(text: string): string {
+  return String(text ?? '')
+    .toLowerCase()
+    .replace(/ä/g, 'ae')
+    .replace(/ö/g, 'oe')
+    .replace(/ü/g, 'ue')
+    .replace(/ß/g, 'ss')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+/** Steht dieser Tag im Titel — als ganzes Wort oder als Wortgruppe? */
+export function etsyTagStehtImTitel(tag: string, titel: string): boolean {
+  const gesucht = etsyVergleichsform(tag);
+  if (!gesucht) return false;
+  const heu = ` ${etsyVergleichsform(titel)} `;
+  return heu.includes(` ${gesucht} `);
+}
+
+/**
+ * Tags, die im Titel wiederholt werden, entfernen und über die Füll-Begriffe
+ * des Listings wieder auf genau 13 bringen. Zuerst wird aus Fokus-Keywords,
+ * Kategorie und Stil aufgefüllt; erst wenn das nicht reicht, aus den Segmenten
+ * der Titel (dann steht dort zwangsläufig wieder ein Titelwort — lieber ein
+ * belegter Begriff als ein fehlender Tag).
+ */
+export function etsyTagsOhneTitelWiederholung(
+  tags: readonly string[],
+  titel: string,
+  input: {
+    focusKeywords?: unknown;
+    category?: unknown;
+    style?: unknown;
+    /** Zweiter Titel (Stil/Material/Nutzen) — zählt als Titel mit. */
+    title?: unknown;
+  } = {},
+): string[] {
+  const titelText = [titel, typeof input.title === 'string' ? input.title : '']
+    .filter((t) => typeof t === 'string' && t.trim())
+    .join(' ');
+  const ohneTitel = tags.filter((tag) => !etsyTagStehtImTitel(tag, titelText));
+  // Auch die Füll-Begriffe dürfen den Titel nicht wiederholen (Fokus-Keywords
+  // enthalten oft genau das Hauptkeyword des Titels).
+  const ohneTitelWoerter = (liste: readonly string[]): string[] =>
+    liste.filter((begriff) => !etsyTagStehtImTitel(begriff, titelText));
+  const erst = sanitizeEtsyTags(
+    ohneTitel,
+    ohneTitelWoerter(
+      etsyTagFallbacks({
+        focusKeywords: input.focusKeywords,
+        category: input.category,
+        style: input.style,
+      }),
+    ),
+  );
+  if (erst.length >= ETSY_TAG_COUNT) return erst;
+  // Reicht der Begriffsvorrat nicht für 13, hat „genau 13" Vorrang: dann kommen
+  // die Titel-Segmente als letzter Ausweg dazu (belegte Begriffe des Listings).
+  return sanitizeEtsyTags(
+    ohneTitel,
+    etsyTagFallbacks({
+      focusKeywords: input.focusKeywords,
+      category: input.category,
+      style: input.style,
+      title: typeof input.title === 'string' && input.title.trim() ? input.title : titel,
+    }),
+  );
+}
+
 /** Ist diese Tag-Liste so bei Etsy verwendbar? (genau 13, ≤ 20 Zeichen, unique) */
 export function areEtsyTagsUsable(tags: unknown): tags is string[] {
   if (!Array.isArray(tags) || tags.length !== ETSY_TAG_COUNT) return false;
