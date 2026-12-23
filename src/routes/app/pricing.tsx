@@ -402,6 +402,7 @@ function PricingPage() {
             ) : null
           }
           highlighted={false}
+          className="order-1 md:order-1"
         />
 
         {/* Pro Plan */}
@@ -478,6 +479,7 @@ function PricingPage() {
           }
           highlighted={true}
           badge={t.pricing_popular}
+          className="order-3 md:order-2"
         />
 
         {/* Günstigstes Einmal-Bildpaket (5,90 €) — auf Augenhöhe mit Free und
@@ -519,6 +521,7 @@ function PricingPage() {
             </div>
           }
           highlighted={false}
+          className="order-2 md:order-3"
         />
       </div>
 
@@ -629,6 +632,7 @@ function PlanCard({
   monthlyNote,
   betaPriceNote,
   priceLabel,
+  className = '',
 }: {
   name: string;
   price: number;
@@ -641,6 +645,7 @@ function PlanCard({
   badge?: string;
   monthlyNote?: string;
   betaPriceNote?: string;
+  className?: string;
 }) {
   return (
     <div
@@ -648,7 +653,7 @@ function PlanCard({
         highlighted
           ? 'border-blue-400 ring-2 ring-blue-100 shadow-xl shadow-blue-100'
           : 'border-gray-200'
-      }`}
+      } ${className}`}
     >
       {badge && (
         <div className="absolute -top-3 left-1/2 -translate-x-1/2">
