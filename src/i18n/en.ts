@@ -2187,13 +2187,15 @@ export const en: EnShape = {
   // statutory wording (label + hint) sits behind "Show more".
   widerruf_consent_label_short:
     'I request that Growimo starts immediately after payment — before the 14-day withdrawal period ends (Sec. 356(4)/(5) BGB).',
-  widerruf_consent_more: 'Show more',
-  widerruf_consent_less: 'Show less',
+  widerruf_consent_more: 'Show details',
+  widerruf_consent_less: 'Hide details',
   // One-off purchase (image package, owner decision 2026-12-02): own wording,
   // because for credits the right of withdrawal ends once they are provided.
   // Wording = WIDERRUF_CONSENT_TEXT_PAKET_EN.
   widerruf_consent_label_paket:
     'I expressly agree that Growimo begins providing the generation credits before the 14-day withdrawal period has expired. I am aware that I thereby lose my right of withdrawal as soon as the credits have been provided.',
+  widerruf_consent_label_paket_short:
+    'I agree that Growimo starts providing the credits immediately after payment — my right of withdrawal ends as soon as the credits are provided (Sec. 356(5) BGB).',
   // ── Account deletion (self-service), owner decision 2026-10-24 ────────────
   // The warnings are mandatory (owner: "inform clearly about data loss and the
   // effect on the subscription contract beforehand").
@@ -2496,10 +2498,6 @@ export const en: EnShape = {
   home_status_dev_text:
     'Pinterest API (publishing and scheduling), TikTok lengths 10/15/30/60 s and video creation. This line stays until they are ready.',
 
-  home_old_toggle_show: 'Show the earlier version of this page',
-  home_old_toggle_hide: 'Hide the earlier version',
-  home_old_toggle_note:
-    'These sections are no longer used on the landing page. They are kept and stay readable here.',
 
 
   // ── Feature status in three stages (owner 2026-11-24) ──────────────────────
@@ -3072,6 +3070,8 @@ export const en: EnShape = {
   fp_upload_label: 'Product photo (JPEG, PNG or WebP, max. 8 MB)',
   fp_name_label: 'Product name (2–3 words)',
   fp_name_placeholder: 'e.g. Hand-poured soy candle',
+  fp_beispiel_button: 'No photo at hand? Test with a sample product photo',
+  fp_beispiel_name: 'Scented candle in a glass',
   fp_button: 'Create your free Pinterest pin',
   fp_running: 'Your pin is being composed …',
   fp_privacy:

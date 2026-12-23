@@ -68,20 +68,8 @@ export default function FotoPinBox() {
     reader.readAsDataURL(file);
   }, []);
 
-  const erstellen = useCallback(async () => {
-    if (zustand === 'laeuft') return;
-    const datei = dateiRef.current?.files?.[0] ?? null;
-    const produktName = normalisiereProduktName(name);
-    if (!datei) {
-      setHinweis(t.fp_fehler_foto);
-      setZustand('leer');
-      return;
-    }
-    if (produktName.length < 2) {
-      setHinweis(t.fp_fehler_name);
-      setZustand('leer');
-      return;
-    }
+  // Ein Lauf mit Foto + Produktname — gemeinsam für Upload und Beispiel-Foto.
+  const lauf = useCallback(async (datei: File, produktName: string) => {
     if (datei.size > FOTO_PIN_MAX_BYTES) {
       setHinweis(t.fp_fehler_datei);
       setZustand('leer');
@@ -131,7 +119,52 @@ export default function FotoPinBox() {
     } catch {
       setZustand('fehler');
     }
-  }, [name, t, zustand]);
+  }, [t]);
+
+  const erstellen = useCallback(async () => {
+    if (zustand === 'laeuft') return;
+    const datei = dateiRef.current?.files?.[0] ?? null;
+    const produktName = normalisiereProduktName(name);
+    if (!datei) {
+      setHinweis(t.fp_fehler_foto);
+      setZustand('leer');
+      return;
+    }
+    if (produktName.length < 2) {
+      setHinweis(t.fp_fehler_name);
+      setZustand('leer');
+      return;
+    }
+    await lauf(datei, produktName);
+  }, [lauf, name, t, zustand]);
+
+  // Beispiel-Produktfoto (Owner-Auftrag 2026-12-23): dasselbe Lauf wie ein
+  // Upload, nur mit mitgeliefertem Foto und Beispiel-Produktnamen.
+  const beispielStarten = useCallback(async () => {
+    if (zustand === 'laeuft') return;
+    const produktName = normalisiereProduktName(t.fp_beispiel_name);
+    if (produktName.length < 2) return;
+    setHinweis(null);
+    try {
+      const antwort = await fetch('/beispiel-produktfoto.jpg');
+      if (!antwort.ok) throw new Error('beispiel_fehlt');
+      const blob = await antwort.blob();
+      const datei = new File([blob], 'beispiel-produktfoto.jpg', { type: 'image/jpeg' });
+      // Eingabefeld und Vorschau mitziehen, damit der Zustand sichtbar ist.
+      try {
+        const dt = new DataTransfer();
+        dt.items.add(datei);
+        if (dateiRef.current) dateiRef.current.files = dt.files;
+      } catch {
+        /* ohne DataTransfer läuft der Lauf trotzdem */
+      }
+      dateiWaehlen(datei);
+      setName(t.fp_beispiel_name);
+      await lauf(datei, produktName);
+    } catch {
+      setZustand('fehler');
+    }
+  }, [dateiWaehlen, lauf, t, zustand]);
 
   const paketOeffnen = useCallback(() => {
     // Das Token reist über die Anmeldung: im Link UND im Browser (die
@@ -206,6 +239,15 @@ export default function FotoPinBox() {
                   />
                 </div>
               </div>
+
+              <button
+                type="button"
+                onClick={() => void beispielStarten()}
+                disabled={zustand === 'laeuft'}
+                className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center rounded-xl border border-gray-300 bg-white px-5 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition-all hover:border-gray-400 hover:bg-gray-50 disabled:opacity-60 sm:w-auto"
+              >
+                {t.fp_beispiel_button}
+              </button>
 
               <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
                 <button

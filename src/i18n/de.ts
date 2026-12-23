@@ -2208,13 +2208,15 @@ export const de = {
   // der vollständige gesetzliche Wortlaut (label + hint) hinter „Mehr anzeigen".
   widerruf_consent_label_short:
     'Ich verlange, dass Growimo sofort nach Zahlung beginnt — vor Ablauf der 14-tägigen Widerrufsfrist (§ 356 Abs. 4/5 BGB).',
-  widerruf_consent_more: 'Mehr anzeigen',
-  widerruf_consent_less: 'Weniger anzeigen',
+  widerruf_consent_more: 'Details anzeigen',
+  widerruf_consent_less: 'Details ausblenden',
   // Einmalkauf (Bildpaket, Owner-Entscheid 2026-12-02): eigener Wortlaut, weil
   // beim Guthaben-Kauf das Widerrufsrecht mit der Bereitstellung erlischt und
   // kein Abo/Wertersatz im Spiel ist. Wortlaut = WIDERRUF_CONSENT_TEXT_PAKET_DE.
   widerruf_consent_label_paket:
     'Ich stimme ausdrücklich zu, dass Growimo vor Ablauf der 14-tägigen Widerrufsfrist mit der Bereitstellung der Generierungs-Guthaben beginnt. Mir ist bekannt, dass ich dadurch mein Widerrufsrecht verliere, sobald das Guthaben bereitgestellt wurde.',
+  widerruf_consent_label_paket_short:
+    'Ich stimme zu, dass Growimo sofort nach Zahlung mit der Bereitstellung des Guthabens beginnt — mein Widerrufsrecht erlischt, sobald das Guthaben bereitgestellt ist (§ 356 Abs. 5 BGB).',
   // ── Kontolöschung (Selbstbedienung), Owner-Entscheidung 2026-10-24 ─────────
   // Die Warnhinweise sind PFLICHT (Owner: „vorher deutlich über Datenverlust
   // und mögliche Auswirkungen auf den Abonnementvertrag informieren").
@@ -2519,10 +2521,6 @@ export const de = {
   home_status_dev_text:
     'Pinterest-API (Veröffentlichen und Einplanen), TikTok-Längen 10/15/30/60 s und Video-Erstellung. Diese Zeile bleibt stehen, bis es so weit ist.',
 
-  home_old_toggle_show: 'Frühere Fassung der Startseite anzeigen',
-  home_old_toggle_hide: 'Frühere Fassung ausblenden',
-  home_old_toggle_note:
-    'Diese Abschnitte werden auf der Startseite nicht mehr gebraucht. Sie bleiben erhalten und sind hier weiterhin lesbar.',
 
 
   // ── Funktionsstatus in drei Stufen (Owner 2026-11-24) ──────────────────────
@@ -3121,6 +3119,8 @@ export const de = {
   fp_name_label: 'Produktname (2–3 Wörter)',
   fp_name_placeholder: 'z. B. Handgemachte Sojawachskerze',
   fp_button: 'Kostenlosen Pinterest-Pin erstellen',
+  fp_beispiel_button: 'Kein Foto parat? Mit Beispiel-Produktfoto testen',
+  fp_beispiel_name: 'Duftkerze im Glas',
   fp_running: 'Dein Pin wird gestaltet …',
   fp_privacy:
     'Dein Foto wird nur für diesen Pin verwendet und nach spätestens 24 Stunden gelöscht. Keine Weitergabe, kein Training.',

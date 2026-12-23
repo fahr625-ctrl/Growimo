@@ -75,9 +75,10 @@ function PricingPage() {
   // ENTWURF 2026-10-24: Zustimmung zum vorzeitigen Beginn der Leistung
   // (§§ 356 Abs. 4/5, 357a Abs. 1 BGB). Startwert false = nicht zugestimmt.
   const [consentChecked, setConsentChecked] = useState(false);
-  // Owner-Auftrag 2026-12-03: der lange Widerrufs-Wortlaut liegt hinter
-  // „Mehr anzeigen" (Standard: zu), damit der Kauf-Button auf dem Handy früher
-  // sichtbar ist. Der kurze Zustimmungssatz bleibt immer sichtbar.
+  // Owner-Auftrag 2026-12-03/23: der lange Widerrufs-Wortlaut (§ 356 BGB)
+  // liegt hinter „Details anzeigen" (Standard: zu), damit der Kauf-Button auf
+  // dem Handy ohne Scrollen sichtbar ist. Der kurze Zustimmungssatz bleibt
+  // immer sichtbar.
   const [consentDetailsOpen, setConsentDetailsOpen] = useState(false);
   // Fail-closed-Default true: solange der Server den Modus nicht gemeldet hat,
   // wird die Zustimmung verlangt (nicht stillschweigend weggelassen).
@@ -88,6 +89,7 @@ function PricingPage() {
   // Einmal-Bildpakete (Owner-Auftrag 2026-12-12): eigener Zustimmungs-Haken,
   // eigener Lade-/Fehlerzustand — der Einmalkauf hat seinen eigenen Wortlaut.
   const [paketConsentChecked, setPaketConsentChecked] = useState(false);
+  const [paketDetailsOpen, setPaketDetailsOpen] = useState(false);
   const [paketLoading, setPaketLoading] = useState<string | null>(null);
   const [paketError, setPaketError] = useState<string | null>(null);
 
@@ -235,8 +237,9 @@ function PricingPage() {
   // ist (Art. 246a § 1 Abs. 2 EGBGB / § 312j BGB: Informationen vor der
   // Bestellung). Owner-Auftrag 2026-12-03: sichtbar nur der kurze Zustimmungs-
   // satz (zwei Zeilen); der vollständige gesetzliche Wortlaut (label + hint)
-  // steht unverändert hinter „Mehr anzeigen" — dadurch erscheint der Kauf-Button
-  // auf dem Handy deutlich früher. Die Widerrufsbelehrung bleibt verlinkt.
+  // steht unverändert hinter „Details anzeigen" — dadurch erscheint der
+  // Kauf-Button auf dem Handy ohne Scrollen. Die Widerrufsbelehrung bleibt
+  // verlinkt.
   const consentBlock =
     userTier === 'pro' || !consentRequired ? null : (
       <div className="mb-4 rounded-xl border border-gray-200 bg-gray-50 p-3 text-left">
@@ -290,9 +293,45 @@ function PricingPage() {
       </div>
     );
 
+  // Einmalkauf-Wortlaut (Bildpakete): sichtbar nur der kurze Zustimmungssatz,
+  // der vollständige §-356-Wortlaut steht hinter „Details anzeigen".
+  const paketConsentBlock = !consentRequired ? null : (
+    <div className="rounded-xl border border-gray-200 bg-gray-50 p-3 text-left">
+      <label className="flex items-start gap-2">
+        <input
+          type="checkbox"
+          checked={paketConsentChecked}
+          onChange={(e) => setPaketConsentChecked(e.target.checked)}
+          className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+        />
+        <span className="text-xs font-medium leading-relaxed text-gray-800">
+          {t.widerruf_consent_label_paket_short}
+        </span>
+      </label>
+      <button
+        type="button"
+        onClick={() => setPaketDetailsOpen((open) => !open)}
+        aria-expanded={paketDetailsOpen}
+        className="mt-1.5 text-[11px] font-medium text-blue-600 underline hover:text-blue-700"
+      >
+        {paketDetailsOpen ? t.widerruf_consent_less : t.widerruf_consent_more}
+      </button>
+      {paketDetailsOpen && (
+        <p className="mt-2 text-[11px] leading-relaxed text-gray-600">
+          {t.widerruf_consent_label_paket}
+        </p>
+      )}
+    </div>
+  );
+
   // Pro-Bullet: die Zahl der kompletten 1-Klick-Pakete wird GERECHNET, nicht
   // getippt (Pro-Kontingent / Einheiten je Paket ohne Foto → 40 / 3 = 13).
   // Vorher stand dort „rund 8" — das käme aus 5 Einheiten je Paket und war falsch.
+  // Günstigstes Einmal-Paket (Bildpaket 10) — Preis und Bildzahl kommen aus
+  // BILDPAKETE, nichts davon steht hier im Code.
+  const kleinPaket = BILDPAKETE[0];
+  const weiterePakete = BILDPAKETE.slice(1);
+
   const proFeatures = [
     t.pricing_pro_feature_pakete
       .replace('%d', String(PRO_LIMIT))
@@ -347,7 +386,7 @@ function PricingPage() {
       </div>
 
       {/* Plan cards */}
-      <div className="mx-auto grid max-w-4xl gap-8 md:grid-cols-2">
+      <div className="mx-auto grid max-w-5xl gap-8 md:grid-cols-3">
         {/* Free Plan */}
         <PlanCard
           name={t.pricing_free_name}
@@ -440,12 +479,52 @@ function PricingPage() {
           highlighted={true}
           badge={t.pricing_popular}
         />
+
+        {/* Günstigstes Einmal-Bildpaket (5,90 €) — auf Augenhöhe mit Free und
+            Pro, Werte ausschließlich aus BILDPAKETE. */}
+        <PlanCard
+          name={t.bildpaket_titel}
+          price={kleinPaket.preisCent / 100}
+          priceLabel={formatMoney(kleinPaket.preisCent, 'eur', locale)}
+          period=""
+          description={t.bildpaket_einmalig}
+          features={[
+            t.bildpaket_bilder.replace('%d', String(kleinPaket.bilder)),
+            t.pricing_einmal_pakete.replace(
+              '%d',
+              String(Math.floor(kleinPaket.bilder / paketEinheiten(false))),
+            ),
+          ]}
+          cta={
+            <div>
+              {paketConsentBlock}
+              <button
+                type="button"
+                onClick={() => handleBuyPaket(kleinPaket.lookupKey)}
+                disabled={
+                  paketLoading !== null || isBlockedBillingCountry(billingCountry)
+                }
+                className={`inline-flex w-full items-center justify-center rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all ${
+                  paketLoading !== null
+                    ? 'cursor-wait bg-gray-400'
+                    : isBlockedBillingCountry(billingCountry)
+                      ? 'cursor-not-allowed bg-gray-400 shadow-none'
+                      : 'bg-gray-900 hover:bg-gray-800'
+                }`}
+              >
+                {paketLoading === kleinPaket.lookupKey
+                  ? t.billing_redirecting
+                  : t.bildpaket_kaufen}
+              </button>
+            </div>
+          }
+          highlighted={false}
+        />
       </div>
 
-      {/* ── Einmal-Bildpakete (Owner-Auftrag 2026-12-12) ──────────────────────
-          Direkt unter den beiden Abo-Karten: dieselben drei Pakete wie auf
-          `/app/billing`, Preis und Einheiten ausschließlich aus BILDPAKETE —
-          nichts davon steht hier im Code. */}
+      {/* ── Weitere Einmal-Bildpakete (Owner-Auftrag 2026-12-12/23) ──────────
+          Das günstigste Paket steht oben neben Free und Pro; hier folgen die
+          größeren Pakete — Preis und Einheiten ausschließlich aus BILDPAKETE. */}
       <section className="mx-auto mt-14 max-w-4xl">
         <h2 className="text-center text-xl font-extrabold text-gray-900">
           {t.pricing_einmal_title}
@@ -454,8 +533,8 @@ function PricingPage() {
           {t.pricing_einmal_subtitle}
         </p>
 
-        <div className="mt-6 grid gap-4 sm:grid-cols-3">
-          {BILDPAKETE.map((p) => (
+        <div className="mx-auto mt-6 grid max-w-2xl gap-4 sm:grid-cols-2">
+          {weiterePakete.map((p) => (
             <div
               key={p.lookupKey}
               className="flex flex-col rounded-2xl border border-gray-200 bg-white p-6 shadow-sm"
@@ -499,18 +578,8 @@ function PricingPage() {
 
         {/* Einmalkauf-Wortlaut (eigene Textversion, s. checkout-consent.ts):
             ohne Häkchen erzeugt `handleBuyPaket` keine Session. */}
-        {consentRequired && (
-          <label className="mx-auto mt-6 flex max-w-2xl items-start gap-2 rounded-xl border border-gray-200 bg-gray-50 p-3">
-            <input
-              type="checkbox"
-              checked={paketConsentChecked}
-              onChange={(e) => setPaketConsentChecked(e.target.checked)}
-              className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-            />
-            <span className="text-xs font-medium leading-relaxed text-gray-800">
-              {t.widerruf_consent_label_paket}
-            </span>
-          </label>
+        {paketConsentBlock && (
+          <div className="mx-auto mt-6 max-w-2xl">{paketConsentBlock}</div>
         )}
 
         {paketError && (
@@ -559,9 +628,11 @@ function PlanCard({
   badge,
   monthlyNote,
   betaPriceNote,
+  priceLabel,
 }: {
   name: string;
   price: number;
+  priceLabel?: string;
   period: string;
   description: string;
   features: readonly string[];
@@ -573,7 +644,7 @@ function PlanCard({
 }) {
   return (
     <div
-      className={`relative flex flex-col rounded-2xl border-2 bg-white p-8 shadow-sm transition-all ${
+      className={`relative flex flex-col rounded-2xl border-2 bg-white p-6 sm:p-8 shadow-sm transition-all ${
         highlighted
           ? 'border-blue-400 ring-2 ring-blue-100 shadow-xl shadow-blue-100'
           : 'border-gray-200'
@@ -592,7 +663,7 @@ function PlanCard({
 
       <div className="mt-6 flex items-baseline gap-1">
         <span className="text-4xl font-extrabold text-gray-900">
-          {price} €
+          {priceLabel ?? `${price} €`}
         </span>
         <span className="text-sm text-gray-500">{period}</span>
       </div>
