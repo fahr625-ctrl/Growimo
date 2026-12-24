@@ -29,9 +29,13 @@ CREATE TABLE IF NOT EXISTS foto_pins (
   foto_mime TEXT NOT NULL,
   foto_data TEXT NOT NULL,
   pin_data TEXT NOT NULL,
+  etsy_tags TEXT,
+  etsy_beschreibung TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   expires_at TIMESTAMPTZ NOT NULL
 );
+ALTER TABLE foto_pins ADD COLUMN IF NOT EXISTS etsy_tags TEXT;
+ALTER TABLE foto_pins ADD COLUMN IF NOT EXISTS etsy_beschreibung TEXT;
 CREATE INDEX IF NOT EXISTS idx_foto_pins_limit
   ON foto_pins(ip_hash, cookie_hash, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_foto_pins_created

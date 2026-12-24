@@ -135,6 +135,27 @@ function NavBar() {
   );
 }
 
+// ── VERTRAUENS-BOX (Owner-Auftrag 2026-12-24) ──────────────────────────────────
+// Steht direkt unter der Gratis-Box, also hoch auf der Seite — auf dem Handy
+// nicht erst unter dem ersten Bildschirm. Wortlaut wie vom Owner vorgegeben,
+// alle Sätze aus dem i18n-System (de/en).
+function VertrauensBox() {
+  const { t } = useTranslation();
+
+  return (
+    <section id="vertrauen" className="pb-10 sm:pb-14">
+      <SectionContainer>
+        <div className="mx-auto max-w-3xl rounded-2xl border border-emerald-200 bg-emerald-50/70 px-5 py-4 text-center shadow-sm sm:px-6 sm:py-5">
+          <p className="text-sm leading-relaxed text-emerald-900 sm:text-base">
+            <span aria-hidden="true">🛡️ </span>
+            {t.lp_trust_text}
+          </p>
+        </div>
+      </SectionContainer>
+    </section>
+  );
+}
+
 // ── ABSCHLUSS-CTA ───────────────────────────────────────────────────────────────
 
 function FinalCtaSection() {
@@ -540,6 +561,7 @@ export default function LandingPage() {
       <HomeHero />
       {/* Owner-Auftrag 2026-12-03: Foto-zu-Pin direkt unter dem Hero. */}
       <FotoPinBox />
+      <VertrauensBox />
       <AdvantageSection />
       <GallerySection />
       <ToolsSection />

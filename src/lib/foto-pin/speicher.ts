@@ -93,6 +93,10 @@ export interface FotoPinZeile {
   fotoData: string;
   /** Fertiges PNG als Base64 — Auslieferung über GET /api/foto-pin?t=… */
   pinData: string;
+  /** Etsy-Tags (Ziel 13 × max. 20 Zeichen) — als JSON-Array gespeichert. */
+  etsyTags: string[];
+  /** Etsy-Beschreibung (Anlass/Geschenk + Kauf-Aufruf). */
+  etsyBeschreibung: string;
   ttlMs: number;
 }
 
@@ -101,11 +105,12 @@ export async function schreibePin(sql: FotoPinSqlTag, zeile: FotoPinZeile): Prom
   const rows = await sql`
     INSERT INTO foto_pins (
       token, ip_hash, cookie_hash, produkt_name, headline, unterzeile, design,
-      foto_mime, foto_data, pin_data, expires_at
+      foto_mime, foto_data, pin_data, etsy_tags, etsy_beschreibung, expires_at
     ) VALUES (
       ${zeile.token}, ${zeile.ipHash}, ${zeile.cookieHash}, ${zeile.produktName},
       ${zeile.text.headline}, ${zeile.text.unterzeile}, ${zeile.text.design},
       ${zeile.fotoMime}, ${zeile.fotoData}, ${zeile.pinData},
+      ${JSON.stringify(zeile.etsyTags)}, ${zeile.etsyBeschreibung},
       NOW() + (${zeile.ttlMs}::text || ' milliseconds')::interval
     )
     ON CONFLICT (token) DO NOTHING
@@ -129,6 +134,55 @@ export async function liesPinBild(sql: FotoPinSqlTag, token: string): Promise<Bu
   const data = rows[0]?.pin_data;
   if (typeof data !== 'string' || data.length === 0) return null;
   return Buffer.from(data, 'base64');
+}
+
+/** Inhalt des Pins, der erst nach der kostenlosen Registrierung offen ist. */
+export interface FotoPinFreigabe {
+  produktName: string;
+  headline: string;
+  unterzeile: string | null;
+  /** Alle Etsy-Tags (Ziel 13). */
+  tags: string[];
+  /** Komplette Etsy-Beschreibung. */
+  beschreibung: string;
+}
+
+/**
+ * Die gesperrten Texte zu einem Token — nur für die eigene `foto_pins`-Zeile
+ * (Token) und nur solange sie nicht abgelaufen ist. Der Aufrufer prüft die
+ * Clerk-Sitzung davor (siehe `freigabe.ts`).
+ */
+export async function liesFreigabe(
+  sql: FotoPinSqlTag,
+  token: string,
+): Promise<FotoPinFreigabe | null> {
+  const rows = await sql`
+    SELECT produkt_name, headline, unterzeile, etsy_tags, etsy_beschreibung
+    FROM foto_pins
+    WHERE token = ${token} AND expires_at > NOW()
+    LIMIT 1
+  `;
+  const zeile = rows[0];
+  if (!zeile) return null;
+  let tags: string[] = [];
+  const rohTags = zeile.etsy_tags;
+  if (typeof rohTags === 'string' && rohTags.trim()) {
+    try {
+      const geparst = JSON.parse(rohTags) as unknown;
+      if (Array.isArray(geparst)) {
+        tags = geparst.filter((x): x is string => typeof x === 'string');
+      }
+    } catch {
+      tags = [];
+    }
+  }
+  return {
+    produktName: typeof zeile.produkt_name === 'string' ? zeile.produkt_name : '',
+    headline: typeof zeile.headline === 'string' ? zeile.headline : '',
+    unterzeile: typeof zeile.unterzeile === 'string' ? zeile.unterzeile : null,
+    tags,
+    beschreibung: typeof zeile.etsy_beschreibung === 'string' ? zeile.etsy_beschreibung : '',
+  };
 }
 
 export interface FotoPinVorschlag {

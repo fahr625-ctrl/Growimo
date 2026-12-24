@@ -2454,6 +2454,8 @@ export const de = {
     'Growimo macht aus einer Produktidee fertige Inhalte: fünf Pin-Bilder aus deinem eigenen Foto, Pin-Texte für Pinterest, ein Etsy-Listing und ein TikTok-Skript.',
   lp_footer_disclaimer:
     'KI-generierte Texte können Fehler enthalten. Prüfe sie vor der Veröffentlichung.',
+  lp_trust_text:
+    'Entwickelt mit ❤️ in Norddeutschland speziell für kleine Kreativ- & Etsy-Shops im DACH-Raum. DSGVO-konform & ohne versteckte Abo-Fallen.',
 
   // ── Startseite neu (Owner 2026-11-24) ────────────────────────────────────────
   // Sechs echte Beispiel-Pins (Editorial · Atelier · Galerie × Kerze/Poster),
@@ -3144,6 +3146,23 @@ export const de = {
   fp_fehler_foto: 'Bitte wähle zuerst ein Produktfoto aus.',
   fp_fehler_name: 'Bitte gib zwei bis drei Wörter zum Produkt ein.',
   fp_wasserzeichen: 'Mit dezentem growimo.app-Hinweis im Bild.',
+  fp_download_gesperrt: 'Pin herunterladen (nach Registrierung)',
+  fp_tags_title: 'Etsy-Tags (Kostprobe)',
+  fp_tags_probe:
+    'Kostprobe: 3 von 13 Etsy-Tags. Alle 13 Tags und die Etsy-Beschreibung schaltest du mit einem kostenlosen Konto frei.',
+  fp_tags_alle: 'Alle 13 Etsy-Tags',
+  fp_tags_copy: 'Kopieren',
+  fp_tags_copy_all: 'Alle 13 Tags kopieren',
+  fp_tags_copied: 'Kopiert!',
+  fp_tags_copy_fehler: 'Kopieren war nicht möglich – bitte markieren und von Hand kopieren.',
+  fp_beschreibung_title: 'Etsy-Beschreibung',
+  fp_beschreibung_copy: 'Beschreibung kopieren',
+  fp_freigabe_titel: 'Freigeschaltet – hier ist dein Pin',
+  fp_freigabe_download: 'Pin herunterladen',
+  fp_freigabe_paket: 'Mit diesem Foto ins 1-Klick-Paket',
+  fp_lead_title: 'Dein Pin & 13 Etsy-Tags sind fertig! ✨',
+  fp_lead_button: 'Jetzt kostenloses Konto erstellen & sofort herunterladen →',
+  fp_lead_note: '100 % kostenlos · Keine Kreditkarte nötig · Inkl. 3 Gratis-Generierungen',
   legal_privacy_fotopin_heading: '3.6a Foto-zu-Pin ohne Anmeldung (Startseite)',
   legal_privacy_fotopin_body:
     'Auf der Startseite kannst du ohne Konto ein Produktfoto hochladen und daraus einen Pinterest-Pin erstellen lassen. Das Foto wird zur Prüfung auf unzulässige Inhalte an OpenAI übermittelt (Moderation) und dient außerdem dazu, den Pin aus Foto und Text zusammenzusetzen — es entsteht kein KI-Bild. Den Text auf dem Pin schreibt ein Sprachmodell von OpenAI; dabei wird ausschließlich der eingegebene Produktname übermittelt, nicht das Foto. Ohne Konto gespeichert werden das verkleinerte Foto, der Produktname und das fertige Pin-Bild — ohne Zuordnung zu einer Person.',

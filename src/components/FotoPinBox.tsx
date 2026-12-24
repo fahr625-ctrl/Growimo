@@ -5,6 +5,12 @@
 // fertigen Pinterest-Pin (1000 × 1500 px). Der Pin wird komponiert, nicht
 // generiert — deshalb ist der Lauf fast kostenlos und dauert Sekunden.
 //
+// Lead-Capture (Owner-Auftrag 2026-12-24): Vorschau mit Wasserzeichen plus die
+// ersten 3 von 13 Etsy-Tags bleiben frei. Download des Pins in voller Auflösung,
+// alle 13 Tags und die Etsy-Beschreibung gibt es erst nach kostenloser
+// Registrierung — der Server schickt ohne Sitzung nie mehr als die Kostprobe
+// (siehe src/lib/foto-pin/server.ts und freigabe.ts).
+//
 // Grenzen (verbindlich, siehe src/lib/foto-pin/grenzen.ts):
 //   · ein Gratis-Pin je IP UND signiertem Cookie in 7 Tagen,
 //   · globales Tageslimit (Env FOTO_PIN_TAGESLIMIT, Default 100),
@@ -13,18 +19,22 @@
 // Alle sichtbaren Sätze kommen aus dem i18n-System (de/en).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useCallback, useRef, useState } from 'react';
+import { useAuth } from '@clerk/clerk-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { isClerkConfigured } from '~/auth/middleware';
 import { useTranslation } from '~/i18n';
 import { downscalePhoto } from '~/lib/kampagne/pin-client';
 import {
   FOTO_PIN_MAX_BYTES,
   FOTO_PIN_MIME_TYPEN,
   FOTO_PIN_NAME_MAX,
+  FOTO_PIN_TAGS_FREI,
   FOTO_PIN_TOKEN_STORAGE,
   normalisiereProduktName,
   type FotoPinFehlerCode,
 } from '~/lib/foto-pin/grenzen';
+import { loadFotoPinFreigabe, type FotoPinFreigabeAntwort } from '~/lib/foto-pin/freigabe';
 
 interface FotoPinAntwort {
   ok?: boolean;
@@ -37,9 +47,16 @@ interface FotoPinAntwort {
   breite?: number;
   hoehe?: number;
   wasserzeichen?: string;
+  /** Kostprobe ohne Konto: höchstens die ersten 3 Etsy-Tags. */
+  tags?: string[];
+  /** So viele Tags hat der Pin insgesamt (13). */
+  tagsGesamt?: number;
 }
 
 type Zustand = 'leer' | 'laeuft' | 'fertig' | 'gesperrt' | 'tageslimit' | 'abgelehnt' | 'fehler';
+
+/** Ein Token sieht wie eine UUID ohne Bindestriche aus (32 Hex-Zeichen). */
+const TOKEN_RE = /^[a-f0-9]{16,64}$/i;
 
 /** Data-URL → Blob, damit die Bytes roh hochgehen (kein Base64 im Body). */
 async function dataUrlZuBlob(dataUrl: string): Promise<Blob> {
@@ -48,13 +65,29 @@ async function dataUrlZuBlob(dataUrl: string): Promise<Blob> {
 }
 
 export default function FotoPinBox() {
+  // Ohne Clerk-Konfiguration gibt es keine Sitzung — dann bleibt die Box bei
+  // der Vorschau (der Hook darf nur innerhalb des ClerkProvider laufen).
+  if (!isClerkConfigured()) return <FotoPinBoxKern signiert={false} />;
+  return <FotoPinBoxMitSitzung />;
+}
+
+function FotoPinBoxMitSitzung() {
+  const { isSignedIn } = useAuth();
+  return <FotoPinBoxKern signiert={isSignedIn === true} />;
+}
+
+function FotoPinBoxKern({ signiert }: { signiert: boolean }) {
   const { t } = useTranslation();
   const [zustand, setZustand] = useState<Zustand>('leer');
   const [name, setName] = useState('');
   const [vorschau, setVorschau] = useState<string | null>(null);
   const [hinweis, setHinweis] = useState<string | null>(null);
   const [ergebnis, setErgebnis] = useState<FotoPinAntwort | null>(null);
+  /** Nach der Registrierung: Download + alle 13 Tags + Beschreibung. */
+  const [freigabe, setFreigabe] = useState<FotoPinFreigabeAntwort | null>(null);
+  const [kopiert, setKopiert] = useState<string | null>(null);
   const dateiRef = useRef<HTMLInputElement>(null);
+  const ctaRef = useRef<HTMLAnchorElement>(null);
 
   const dateiWaehlen = useCallback((file: File | null) => {
     setHinweis(null);
@@ -67,6 +100,39 @@ export default function FotoPinBox() {
     reader.onerror = () => setVorschau(null);
     reader.readAsDataURL(file);
   }, []);
+
+  // Rückkehr mit Sitzung (Owner-Auftrag 2026-12-24): Token aus der URL
+  // (`/?fotopin=<token>`) oder aus dem Browser (über die Registrierung
+  // mitgenommen) — der Server prüft Sitzung UND Token gegen die eigene
+  // `foto_pins`-Zeile. Ohne Sitzung passiert hier nichts.
+  useEffect(() => {
+    if (!signiert) return;
+    let token = '';
+    try {
+      token = new URLSearchParams(window.location.search).get('fotopin') ?? '';
+    } catch {
+      /* egal — dann gilt der Browser-Speicher */
+    }
+    if (!token) {
+      try {
+        token = localStorage.getItem(FOTO_PIN_TOKEN_STORAGE) ?? '';
+      } catch {
+        /* ohne localStorage bleibt es bei der Vorschau */
+      }
+    }
+    if (!TOKEN_RE.test(token)) return;
+    let abgebrochen = false;
+    void loadFotoPinFreigabe({ data: { token } })
+      .then((antwort) => {
+        if (!abgebrochen && antwort) setFreigabe(antwort);
+      })
+      .catch(() => {
+        /* kein Freigabe-Inhalt — die Box zeigt die gesperrte Vorschau */
+      });
+    return () => {
+      abgebrochen = true;
+    };
+  }, [signiert]);
 
   // Ein Lauf mit Foto + Produktname — gemeinsam für Upload und Beispiel-Foto.
   const lauf = useCallback(async (datei: File, produktName: string) => {
@@ -98,6 +164,16 @@ export default function FotoPinBox() {
       if (antwort.ok && daten.ok && daten.bild) {
         setErgebnis(daten);
         setZustand('fertig');
+        // Mit Sitzung ist der Pin sofort freigeschaltet — kein Modellaufruf,
+        // keine Einheit (die Texte liegen schon in der Zeile).
+        if (signiert && daten.token) {
+          try {
+            const voll = await loadFotoPinFreigabe({ data: { token: daten.token } });
+            if (voll) setFreigabe(voll);
+          } catch {
+            /* dann bleibt es bei der Vorschau */
+          }
+        }
         return;
       }
       const code = daten.fehler;
@@ -119,7 +195,7 @@ export default function FotoPinBox() {
     } catch {
       setZustand('fehler');
     }
-  }, [t]);
+  }, [signiert, t]);
 
   const erstellen = useCallback(async () => {
     if (zustand === 'laeuft') return;
@@ -166,8 +242,8 @@ export default function FotoPinBox() {
     }
   }, [dateiWaehlen, lauf, t, zustand]);
 
-  const paketOeffnen = useCallback(() => {
-    // Das Token reist über die Anmeldung: im Link UND im Browser (die
+  const merkeToken = useCallback(() => {
+    // Das Token reist über die Registrierung: im Link UND im Browser (die
     // Registrierung führt nicht immer auf dieselbe Adresse zurück).
     if (ergebnis?.token) {
       try {
@@ -178,7 +254,18 @@ export default function FotoPinBox() {
     }
   }, [ergebnis]);
 
+  const kopiere = useCallback(async (text: string, marke: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setKopiert(marke);
+      window.setTimeout(() => setKopiert((k) => (k === marke ? null : k)), 1800);
+    } catch {
+      setKopiert('__fehler__');
+    }
+  }, []);
+
   const gesperrt = zustand === 'gesperrt' || zustand === 'tageslimit';
+  const kopierFehler = kopiert === '__fehler__';
 
   return (
     <section id="foto-pin" className="relative pb-16 pt-2 sm:pb-20">
@@ -284,7 +371,108 @@ export default function FotoPinBox() {
             </>
           )}
 
-          {zustand === 'fertig' && ergebnis?.bild && (
+          {/* ── Freigeschaltet (nach kostenloser Registrierung) ───────────── */}
+          {freigabe && (
+            <div className="mt-7 grid gap-6 border-t border-gray-100 pt-7 sm:grid-cols-[240px_1fr]">
+              <figure className="mx-auto w-full max-w-[240px]">
+                <img
+                  src={freigabe.bild}
+                  alt={freigabe.headline || t.fp_fertig}
+                  width={1000}
+                  height={1500}
+                  className="block h-auto w-full rounded-xl border border-gray-200 shadow-md"
+                />
+              </figure>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-emerald-700">{t.fp_freigabe_titel}</p>
+                {freigabe.headline && (
+                  <p className="mt-1 text-lg font-bold text-gray-900">{freigabe.headline}</p>
+                )}
+                {freigabe.unterzeile && (
+                  <p className="text-sm text-gray-500">{freigabe.unterzeile}</p>
+                )}
+                <p className="mt-1 text-xs text-gray-400">1000 × 1500 px</p>
+
+                <a
+                  href={freigabe.bild}
+                  download="pinterest-pin.png"
+                  className="mt-3 inline-flex min-h-[44px] items-center justify-center rounded-xl bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-gray-800"
+                >
+                  {t.fp_freigabe_download}
+                </a>
+
+                <div className="mt-5">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+                    {t.fp_tags_alle}
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {freigabe.tags.map((tag) => (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => void kopiere(tag, `tag:${tag}`)}
+                        title={t.fp_tags_copy}
+                        className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-700 transition-colors hover:border-blue-300 hover:bg-blue-50"
+                      >
+                        {tag}
+                        {kopiert === `tag:${tag}` && (
+                          <span className="text-emerald-600">✓</span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void kopiere(freigabe.tags.join(', '), 'alle')}
+                      className="inline-flex min-h-[40px] items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-xs font-semibold text-gray-700 shadow-sm hover:bg-gray-50"
+                    >
+                      {kopiert === 'alle' ? t.fp_tags_copied : t.fp_tags_copy_all}
+                    </button>
+                    {kopiert === 'alle' && (
+                      <span className="text-xs font-medium text-emerald-700">
+                        {t.fp_tags_copied}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="mt-5">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+                    {t.fp_beschreibung_title}
+                  </p>
+                  <p className="mt-2 whitespace-pre-wrap break-words rounded-xl border border-gray-200 bg-gray-50 p-3 text-sm leading-relaxed text-gray-700">
+                    {freigabe.beschreibung}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void kopiere(freigabe.beschreibung, 'beschreibung')}
+                    className="mt-3 inline-flex min-h-[40px] items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-xs font-semibold text-gray-700 shadow-sm hover:bg-gray-50"
+                  >
+                    {kopiert === 'beschreibung'
+                      ? t.fp_tags_copied
+                      : t.fp_beschreibung_copy}
+                  </button>
+                </div>
+
+                {kopierFehler && (
+                  <p className="mt-3 text-xs font-medium text-amber-700">
+                    {t.fp_tags_copy_fehler}
+                  </p>
+                )}
+
+                <a
+                  href={`/app/paket?fotopin=${encodeURIComponent(freigabe.token)}`}
+                  className="mt-5 inline-flex items-center text-sm font-semibold text-blue-600 underline"
+                >
+                  {t.fp_freigabe_paket}
+                </a>
+              </div>
+            </div>
+          )}
+
+          {/* ── Vorschau ohne Konto: Pin + 3 von 13 Tags, Download gesperrt ── */}
+          {!freigabe && zustand === 'fertig' && ergebnis?.bild && (
             <div className="mt-7 grid gap-6 border-t border-gray-100 pt-7 sm:grid-cols-[240px_1fr]">
               <figure className="mx-auto w-full max-w-[240px]">
                 <img
@@ -309,24 +497,57 @@ export default function FotoPinBox() {
                 <p className="mt-1 text-xs text-gray-400">
                   {`${String(ergebnis.breite ?? 1000)} × ${String(ergebnis.hoehe ?? 1500)} px`}
                 </p>
-                <a
-                  href={ergebnis.bild}
-                  download="pinterest-pin.png"
-                  className="mt-3 inline-flex items-center justify-center rounded-lg border border-gray-200 bg-white px-4 py-2 text-xs font-semibold text-gray-700 shadow-sm hover:bg-gray-50"
+
+                {/* Sichtbar, aber gesperrt bis zur Registrierung (aria-disabled). */}
+                <button
+                  type="button"
+                  aria-disabled="true"
+                  onClick={() => ctaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+                  className="mt-3 inline-flex min-h-[44px] cursor-not-allowed items-center justify-center rounded-lg border border-gray-200 bg-white px-4 py-2 text-xs font-semibold text-gray-500 shadow-sm opacity-80"
                 >
-                  {t.fp_download}
-                </a>
+                  <span aria-hidden="true" className="mr-1.5">
+                    🔒
+                  </span>
+                  {t.fp_download_gesperrt}
+                </button>
+
+                {ergebnis.tags && ergebnis.tags.length > 0 && (
+                  <div className="mt-5">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+                      {t.fp_tags_title}
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {ergebnis.tags.slice(0, FOTO_PIN_TAGS_FREI).map((tag) => (
+                        <span
+                          key={tag}
+                          className="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-700"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                      <span className="rounded-lg border border-dashed border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-400">
+                        +{Math.max(0, (ergebnis.tagsGesamt ?? 13) - ergebnis.tags.length)}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-xs leading-relaxed text-gray-500">
+                      {t.fp_tags_probe}
+                    </p>
+                  </div>
+                )}
 
                 <div className="mt-5 rounded-2xl border border-blue-200 bg-blue-50/70 p-5">
-                  <p className="text-sm font-bold text-blue-900">{t.fp_cta_title}</p>
-                  <p className="mt-1 text-sm leading-relaxed text-blue-900/80">{t.fp_cta_body}</p>
+                  <p className="text-sm font-bold text-blue-900">{t.fp_lead_title}</p>
                   <a
-                    href={`/app/paket?fotopin=${encodeURIComponent(ergebnis.token ?? '')}`}
-                    onClick={paketOeffnen}
-                    className="mt-4 inline-flex min-h-[48px] items-center justify-center rounded-xl bg-gray-900 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-gray-900/10 transition-all hover:bg-gray-800"
+                    ref={ctaRef}
+                    href={`/app/sign-up?fotopin=${encodeURIComponent(ergebnis.token ?? '')}`}
+                    onClick={merkeToken}
+                    className="mt-4 inline-flex min-h-[48px] w-full items-center justify-center rounded-xl bg-gray-900 px-5 py-3 text-center text-sm font-semibold leading-snug text-white shadow-lg shadow-gray-900/10 transition-all hover:bg-gray-800 sm:w-auto"
                   >
-                    {t.fp_cta_button}
+                    {t.fp_lead_button}
                   </a>
+                  <p className="mt-3 text-xs leading-relaxed text-blue-900/80">
+                    {t.fp_lead_note}
+                  </p>
                 </div>
               </div>
             </div>

@@ -21,10 +21,12 @@ import {
   FOTO_PIN_RAND_TRIM_SCHWELLE,
   FOTO_PIN_TAGESLIMIT_DEFAULT,
   FOTO_PIN_TAGESLIMIT_ENV,
+  FOTO_PIN_TAGS_FREI,
   FOTO_PIN_TTL_MS,
   FOTO_PIN_WASSERZEICHEN,
   type FotoPinFehlerCode,
 } from './grenzen';
+import { erzeugeEtsyTexte } from './etsy-text';
 import {
   FotoPinModerationAbgelehnt,
   baueCookieWert,
@@ -348,6 +350,10 @@ export async function verarbeiteFotoPin(request: Request): Promise<Response> {
     }
 
     const foto = await fotoFuerSpeicherung(bytes);
+    // Etsy-Tags + Beschreibung (Owner-Auftrag 2026-12-24): EIN günstiger
+    // Textaufruf, kein Bildmodell, keine Einheit. Fällt er aus, greift der
+    // Rückfall auf den Produktnamen — der Pin entsteht in jedem Fall.
+    const etsy = await erzeugeEtsyTexte(name);
     const token = neuesToken();
     const geschrieben = await schreibePin(sql, {
       token,
@@ -358,6 +364,8 @@ export async function verarbeiteFotoPin(request: Request): Promise<Response> {
       fotoMime: 'image/jpeg',
       fotoData: foto.toString('base64'),
       pinData: bild.png.toString('base64'),
+      etsyTags: etsy.tags,
+      etsyBeschreibung: etsy.beschreibung,
       ttlMs: FOTO_PIN_TTL_MS,
     });
     if (!geschrieben) return fehler(503, 'server');
@@ -391,6 +399,11 @@ export async function verarbeiteFotoPin(request: Request): Promise<Response> {
         hoehe: bild.hoehe,
         wasserzeichen: FOTO_PIN_WASSERZEICHEN,
         textRueckfall: bild.textRueckfall,
+        // Ohne Anmeldung NUR die Kostprobe: die ersten 3 der 13 Etsy-Tags.
+        // Alle 13 Tags und die Beschreibung kommen erst nach der kostenlosen
+        // Registrierung über `loadFotoPinFreigabe` (Token + Clerk-Sitzung).
+        tags: etsy.tags.slice(0, FOTO_PIN_TAGS_FREI),
+        tagsGesamt: etsy.tags.length,
       },
       neuesCookie,
     );

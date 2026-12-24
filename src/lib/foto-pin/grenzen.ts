@@ -46,6 +46,12 @@ export const FOTO_PIN_UNTENZEILE_MAX = 52;
 /** Schlüssel im Browser, über den das Token die Anmeldung übersteht. */
 export const FOTO_PIN_TOKEN_STORAGE = 'growimo_fotopin';
 
+/**
+ * So viele der 13 Etsy-Tags zeigt die Gratis-Box ohne Konto als Kostprobe
+ * (Owner-Auftrag 2026-12-24). Der Server schickt ohne Sitzung NIE mehr.
+ */
+export const FOTO_PIN_TAGS_FREI = 3;
+
 /** Wasserzeichen — dezent am unteren Rand. */
 export const FOTO_PIN_WASSERZEICHEN = 'growimo.app';
 

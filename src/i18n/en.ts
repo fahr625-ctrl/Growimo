@@ -2432,6 +2432,8 @@ export const en: EnShape = {
     'Growimo turns one product idea into finished content: five pin images from your own photo, pin copy for Pinterest, an Etsy listing and a TikTok script.',
   lp_footer_disclaimer:
     'AI-generated copy can contain mistakes. Check it before you publish.',
+  lp_trust_text:
+    'Built with ❤️ in northern Germany specifically for small creative & Etsy shops in the DACH region. GDPR-compliant & without hidden subscription traps.',
 
   // ── New landing page (owner 2026-11-24) ─────────────────────────────────────
   // Six real example pins (Editorial · Atelier · Galerie × candle/poster), three
@@ -3095,6 +3097,23 @@ export const en: EnShape = {
   fp_fehler_foto: 'Please choose a product photo first.',
   fp_fehler_name: 'Please add two or three words about the product.',
   fp_wasserzeichen: 'With a discreet growimo.app note in the image.',
+  fp_download_gesperrt: 'Download pin (after registration)',
+  fp_tags_title: 'Etsy tags (preview)',
+  fp_tags_probe:
+    'Preview: 3 of 13 Etsy tags. All 13 tags and the Etsy description unlock with a free account.',
+  fp_tags_alle: 'All 13 Etsy tags',
+  fp_tags_copy: 'Copy',
+  fp_tags_copy_all: 'Copy all 13 tags',
+  fp_tags_copied: 'Copied!',
+  fp_tags_copy_fehler: 'Copy was not possible – please select and copy manually.',
+  fp_beschreibung_title: 'Etsy description',
+  fp_beschreibung_copy: 'Copy description',
+  fp_freigabe_titel: 'Unlocked – here is your pin',
+  fp_freigabe_download: 'Download pin',
+  fp_freigabe_paket: 'Use this photo in the 1-click package',
+  fp_lead_title: 'Your pin & 13 Etsy tags are ready! ✨',
+  fp_lead_button: 'Create your free account now & download instantly →',
+  fp_lead_note: '100 % free · No credit card required · Includes 3 free generations',
   legal_privacy_fotopin_heading: '3.6a Photo-to-pin without an account (home page)',
   legal_privacy_fotopin_body:
     'On the home page you can upload a product photo without an account and have a Pinterest pin created from it. The photo is sent to OpenAI to check it for inadmissible content (moderation) and is also used to compose the pin from photo and text — no AI image is generated. The text on the pin is written by an OpenAI language model; only the product name you typed is sent, never the photo. Without an account we store the downsized photo, the product name and the finished pin image, with no link to any person.',
