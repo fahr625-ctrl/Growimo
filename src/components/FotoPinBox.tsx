@@ -536,7 +536,9 @@ function FotoPinBoxKern({ signiert }: { signiert: boolean }) {
                 )}
 
                 <div className="mt-5 rounded-2xl border border-blue-200 bg-blue-50/70 p-5">
-                  <p className="text-sm font-bold text-blue-900">{t.fp_lead_title}</p>
+                  <p className="text-sm font-bold text-blue-900">
+                    {t.fp_lead_title.replace('13', String(ergebnis.tagsGesamt ?? 13))}
+                  </p>
                   <a
                     ref={ctaRef}
                     href={`/app/sign-up?fotopin=${encodeURIComponent(ergebnis.token ?? '')}`}
