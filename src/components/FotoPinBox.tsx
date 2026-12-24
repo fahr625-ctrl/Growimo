@@ -268,7 +268,7 @@ function FotoPinBoxKern({ signiert }: { signiert: boolean }) {
   const kopierFehler = kopiert === '__fehler__';
 
   return (
-    <section id="foto-pin" className="relative pb-16 pt-2 sm:pb-20">
+    <section id="foto-pin" className="relative scroll-mt-24 pb-16 pt-2 sm:pb-20">
       <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
         <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-xl shadow-gray-900/5 sm:p-8">
           <div className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
