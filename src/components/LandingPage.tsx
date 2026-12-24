@@ -325,7 +325,7 @@ function HomeHero() {
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <a
-                href="/app/sign-up"
+                href="#foto-pin"
                 className="inline-flex min-h-[52px] items-center justify-center rounded-xl bg-gray-900 px-7 py-4 text-base font-semibold text-white shadow-lg shadow-gray-900/10 transition-all hover:bg-gray-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900"
               >
                 {t.home_hero_cta_primary}
