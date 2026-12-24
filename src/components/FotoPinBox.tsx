@@ -403,7 +403,7 @@ function FotoPinBoxKern({ signiert }: { signiert: boolean }) {
 
                 <div className="mt-5">
                   <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-                    {t.fp_tags_alle}
+                    {t.fp_tags_alle.replace('13', String(freigabe.tags.length))}
                   </p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {freigabe.tags.map((tag) => (
@@ -427,7 +427,9 @@ function FotoPinBoxKern({ signiert }: { signiert: boolean }) {
                       onClick={() => void kopiere(freigabe.tags.join(', '), 'alle')}
                       className="inline-flex min-h-[40px] items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-xs font-semibold text-gray-700 shadow-sm hover:bg-gray-50"
                     >
-                      {kopiert === 'alle' ? t.fp_tags_copied : t.fp_tags_copy_all}
+                      {kopiert === 'alle'
+                        ? t.fp_tags_copied
+                        : t.fp_tags_copy_all.replace('13', String(freigabe.tags.length))}
                     </button>
                     {kopiert === 'alle' && (
                       <span className="text-xs font-medium text-emerald-700">
@@ -530,7 +532,7 @@ function FotoPinBoxKern({ signiert }: { signiert: boolean }) {
                       </span>
                     </div>
                     <p className="mt-2 text-xs leading-relaxed text-gray-500">
-                      {t.fp_tags_probe}
+                      {t.fp_tags_probe.replace(/13/g, String(ergebnis.tagsGesamt ?? 13))}
                     </p>
                   </div>
                 )}
