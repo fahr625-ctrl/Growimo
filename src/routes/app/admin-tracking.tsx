@@ -26,6 +26,17 @@ interface Report {
     eventCount: number;
   }[];
   funnel: { stage: string; users: number }[];
+  fotoPins?: FotoPinAdminZeile[];
+}
+
+interface FotoPinAdminZeile {
+  bild: string;
+  produktName: string;
+  headline: string;
+  unterzeile: string | null;
+  createdAt: string;
+  freigegeben: boolean;
+  tagCount: number;
 }
 
 const EVENT_LABEL_KEYS: Record<string, string> = {
@@ -255,6 +266,57 @@ function AdminTrackingContent() {
                     ))}
                   </tbody>
                 </table>
+              </div>
+            )}
+          </section>
+
+          {/* Startseiten-Pins (letzte 24 Stunden) */}
+          <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+            <h2 className="text-lg font-bold text-gray-900">{t.tracking_pins_title}</h2>
+            <p className="mt-1 text-xs text-gray-400">{t.tracking_pins_note}</p>
+            {(report.fotoPins ?? []).length === 0 ? (
+              <p className="py-6 text-center text-sm text-gray-400">{t.tracking_pins_empty}</p>
+            ) : (
+              <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+                {(report.fotoPins ?? []).map((p, i) => (
+                  <div
+                    key={`${p.createdAt}-${i}`}
+                    className="overflow-hidden rounded-xl border border-gray-100 bg-gray-50"
+                  >
+                    <a href={p.bild} target="_blank" rel="noreferrer">
+                      <img
+                        src={p.bild}
+                        alt={p.produktName}
+                        loading="lazy"
+                        className="aspect-[2/3] w-full bg-white object-contain"
+                      />
+                    </a>
+                    <div className="space-y-1 p-3">
+                      <p className="truncate text-sm font-semibold text-gray-900" title={p.produktName}>
+                        {p.produktName}
+                      </p>
+                      {p.headline && (
+                        <p className="truncate text-xs text-gray-500" title={p.headline}>
+                          {p.headline}
+                        </p>
+                      )}
+                      <p className="text-xs text-gray-400">
+                        {new Date(p.createdAt).toLocaleString()}
+                      </p>
+                      <span
+                        className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${
+                          p.freigegeben
+                            ? "bg-green-100 text-green-700"
+                            : "bg-amber-100 text-amber-700"
+                        }`}
+                      >
+                        {p.freigegeben
+                          ? t.tracking_pins_status_released
+                          : t.tracking_pins_status_preview}
+                      </span>
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </section>

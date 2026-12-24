@@ -1898,6 +1898,11 @@ export const en: EnShape = {
   tracking_last_activity_count: 'Events',
   tracking_not_authorized: 'No access',
   tracking_not_authorized_desc: 'This dashboard is internal and only enabled for the owner configuration.',
+  tracking_pins_title: 'Landing-page pins (last 24 hours)',
+  tracking_pins_note: 'Pins from the free box on the landing page. They are deleted automatically after 24 hours — the latest 20 appear here.',
+  tracking_pins_empty: 'No pins in the last 24 hours.',
+  tracking_pins_status_released: 'Unlocked',
+  tracking_pins_status_preview: 'Preview only',
   // ── Admin-Analytics (owner dashboard, phase 3) ───────────────────────────────
   sidebar_admin_analytics: 'Analytics',
   analytics_admin_title: 'Analytics',

@@ -45,10 +45,18 @@ export const loadFotoPinFreigabe = createServerFn({ method: 'POST' })
     if (!dbSchemaReady()) return null;
 
     const { getDb } = await import('~/db/index');
-    const { liesFreigabe } = await import('./speicher');
+    const { liesFreigabe, markiereFreigegeben } = await import('./speicher');
     try {
       const inhalt = await liesFreigabe(getDb() as never, token);
       if (!inhalt) return null;
+      // Status für die Admin-Ansicht („Freigeschaltet"): erster erfolgreicher
+      // Abruf der gesperrten Inhalte. Best-effort — ein Fehler hier darf die
+      // Freigabe selbst nicht verhindern. Keine Einheit, kein Modellaufruf.
+      try {
+        await markiereFreigegeben(getDb() as never, token);
+      } catch {
+        /* Status ist nur Anzeige */
+      }
       return {
         token,
         bild: `/api/foto-pin?t=${token}`,

@@ -7,6 +7,7 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { qGetTrackingReport } from "../db/queries";
 import { OWNER_USER_ID, TEST_USER_IDS } from "../lib/tracking";
+import type { AdminFotoPin } from "../lib/foto-pin/speicher";
 
 let jwks: ReturnType<typeof createRemoteJWKSet> | null = null;
 function clerkFrontendApiOrigin(): string | null {
@@ -94,5 +95,21 @@ export async function handleTrackingApi(
   const hideOwnerTest = body.hideOwnerTest !== false;
   const excludeUserIds = hideOwnerTest ? TEST_USER_IDS : [];
   const report = await qGetTrackingReport(rangeDays, excludeUserIds);
-  return Response.json(report);
+  // Admin-Ansicht der letzten Startseiten-Pins (Owner-Auftrag 2026-12-24): die
+  // letzten 20 nicht abgelaufenen `foto_pins` (nach 24 h gelöscht) mit Bild,
+  // Titel, Zeit und Freigabe-Status. Best-effort: scheitert diese Zusatzliste,
+  // bleibt der Tracking-Bericht vollständig.
+  let fotoPins: AdminFotoPin[] = [];
+  try {
+    const { initDb, dbSchemaReady } = await import("../db/init");
+    await initDb();
+    if (dbSchemaReady()) {
+      const { getDb } = await import("../db/index");
+      const { liesLetztePinsFuerAdmin } = await import("../lib/foto-pin/speicher");
+      fotoPins = await liesLetztePinsFuerAdmin(getDb() as never, 20);
+    }
+  } catch (err) {
+    console.error("[admin-tracking] foto pins failed:", err);
+  }
+  return Response.json({ ...report, fotoPins });
 }

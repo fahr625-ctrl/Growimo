@@ -36,6 +36,10 @@ CREATE TABLE IF NOT EXISTS foto_pins (
 );
 ALTER TABLE foto_pins ADD COLUMN IF NOT EXISTS etsy_tags TEXT;
 ALTER TABLE foto_pins ADD COLUMN IF NOT EXISTS etsy_beschreibung TEXT;
+-- Freigabe-Status für die Admin-Ansicht (Owner-Auftrag 2026-12-24): Zeitpunkt
+-- des ersten erfolgreichen Abrufs der gesperrten Inhalte (loadFotoPinFreigabe).
+-- NULL = nur Vorschau. Keine Einheit, kein Modellaufruf, kein neues Datum.
+ALTER TABLE foto_pins ADD COLUMN IF NOT EXISTS freigegeben_am TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS idx_foto_pins_limit
   ON foto_pins(ip_hash, cookie_hash, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_foto_pins_created

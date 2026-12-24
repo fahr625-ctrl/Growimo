@@ -185,6 +185,74 @@ export async function liesFreigabe(
   };
 }
 
+/**
+ * Merkt sich den Zeitpunkt der ersten Freigabe (Admin-Ansicht: „Freigeschaltet"
+ * vs. „Nur Vorschau"). COALESCE, damit ein zweiter Abruf den ersten Zeitpunkt
+ * nicht überschreibt. Keine Einheit, kein Modellaufruf.
+ */
+export async function markiereFreigegeben(sql: FotoPinSqlTag, token: string): Promise<void> {
+  await sql`
+    UPDATE foto_pins SET freigegeben_am = COALESCE(freigegeben_am, NOW())
+    WHERE token = ${token} AND expires_at > NOW()
+  `;
+}
+
+/** Eine Zeile der Admin-Pin-Vorschau (letzte 24 Stunden, ohne Token/IP im Klartext). */
+export interface AdminFotoPin {
+  /** Bild-Adresse des Pins — der Token steckt nur in der URL, nie als Text in der UI. */
+  bild: string;
+  produktName: string;
+  headline: string;
+  unterzeile: string | null;
+  createdAt: string;
+  /** true = Inhalte wurden mindestens einmal freigegeben (freigegeben_am gesetzt). */
+  freigegeben: boolean;
+  /** Zahl der gespeicherten Etsy-Tags. */
+  tagCount: number;
+}
+
+/**
+ * Die letzten `limit` Startseiten-Pins für die Admin-Ansicht (Owner-Auftrag
+ * 2026-12-24). Nur nicht abgelaufene Zeilen — `foto_pins` wird nach 24 Stunden
+ * gelöscht, die Ansicht zeigt also nur die letzten ~24 h. Keine Tokens/IP-Hashes
+ * als Text, keine Kopien.
+ */
+export async function liesLetztePinsFuerAdmin(
+  sql: FotoPinSqlTag,
+  limit = 20,
+): Promise<AdminFotoPin[]> {
+  const rows = await sql`
+    SELECT token, produkt_name, headline, unterzeile, created_at,
+           freigegeben_am, etsy_tags
+    FROM foto_pins
+    WHERE expires_at > NOW()
+    ORDER BY created_at DESC
+    LIMIT ${limit}::int
+  `;
+  return rows.map((r) => {
+    const token = typeof r.token === 'string' ? r.token : '';
+    let tagCount = 0;
+    if (typeof r.etsy_tags === 'string' && r.etsy_tags.trim()) {
+      try {
+        const geparst = JSON.parse(r.etsy_tags) as unknown;
+        if (Array.isArray(geparst)) tagCount = geparst.length;
+      } catch {
+        tagCount = 0;
+      }
+    }
+    const created = r.created_at;
+    return {
+      bild: `/api/foto-pin?t=${token}`,
+      produktName: typeof r.produkt_name === 'string' ? r.produkt_name : '',
+      headline: typeof r.headline === 'string' ? r.headline : '',
+      unterzeile: typeof r.unterzeile === 'string' ? r.unterzeile : null,
+      createdAt: created instanceof Date ? created.toISOString() : String(created ?? ''),
+      freigegeben: r.freigegeben_am != null,
+      tagCount,
+    };
+  });
+}
+
 export interface FotoPinVorschlag {
   produktName: string;
   fotoMime: string;

@@ -5,7 +5,11 @@
 // fire-and-forget and NEVER throws to the client, so a tracking hiccup can never
 // break the actual feature flow.
 import { createServerFn } from "@tanstack/react-start";
-import { qInsertTrackingEvent } from "~/db/queries";
+import {
+  qInsertFirstLoginRegistration,
+  qInsertTrackingEvent,
+  qTrackingUserHasEvents,
+} from "~/db/queries";
 import {
   OWNER_USER_ID,
   isTrackedEvent,
@@ -33,7 +37,23 @@ export const trackEventServer = createServerFn({ method: "POST" })
     return { event: d.event, userId: d.userId, metadata };
   })
   .handler(async ({ data }) => {
+    // Erst-Login zählt als Registrierung (Owner-Auftrag 2026-12-24): Der ERSTE
+    // getrackte Event eines Nutzers — egal ob E-Mail- oder Google-Login — legt
+    // zusätzlich `user_registered` an (`metadata: {"source":"first_login"}`).
+    // Serverseitig, damit es nicht vom Client-localStorage abhängt. Kein
+    // Doppelzählen: schickt der Client selbst `user_registered`, wird nichts
+    // abgeleitet; die abgeleitete Zeile entsteht nur, wenn noch keine
+    // `user_registered`-Zeile existiert. Bestehende Nutzer (mit Zeilen) bleiben
+    // unverändert.
+    let schriebRegistrierung = data.event === "user_registered";
     try {
+      if (data.event !== "user_registered") {
+        const schonGetrackt = await qTrackingUserHasEvents(data.userId);
+        if (!schonGetrackt) {
+          const abgeleitet = await qInsertFirstLoginRegistration(data.userId);
+          if (abgeleitet) schriebRegistrierung = true;
+        }
+      }
       await qInsertTrackingEvent(data.userId, data.event, data.metadata);
     } catch (err) {
       // Never surface tracking errors to the caller.
@@ -44,7 +64,7 @@ export const trackEventServer = createServerFn({ method: "POST" })
     // Nur informativ (user_id + Zeitstempel), KEIN Kontakt zum neuen Nutzer und
     // KEINE Owner-Aktivität. Kanal: dieselbe JSONL-Notification-Queue wie der
     // bestehende Beta-Signup-Flow (/home/team/shared/beta-notifications.jsonl).
-    if (data.event === "user_registered" && data.userId !== OWNER_USER_ID) {
+    if (schriebRegistrierung && data.userId !== OWNER_USER_ID) {
       try {
         const fs = await import("fs");
         fs.appendFileSync(

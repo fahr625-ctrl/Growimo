@@ -1114,6 +1114,41 @@ export async function qInsertTrackingEvent(
   }
 }
 
+/** Hat dieser Nutzer schon irgendeine Zeile in `tracking_events`? */
+export async function qTrackingUserHasEvents(userId: string): Promise<boolean> {
+  const sql = getDb();
+  const rows = await sql`
+    SELECT EXISTS (SELECT 1 FROM tracking_events WHERE user_id = ${userId}) AS vorhanden
+  `;
+  return Boolean(rows[0]?.vorhanden);
+}
+
+/**
+ * Erst-Login = Registrierung (Owner-Auftrag 2026-12-24): schreibt die
+ * abgeleitete `user_registered`-Zeile mit `{"source":"first_login"}` — aber nur,
+ * wenn es für diesen Nutzer noch keine `user_registered`-Zeile gibt (kein
+ * Doppelzählen, auch nicht bei zwei gleichzeitigen Events). Gibt true zurück,
+ * wenn eingefügt wurde.
+ */
+export async function qInsertFirstLoginRegistration(userId: string): Promise<boolean> {
+  try {
+    const sql = getDb();
+    const rows = await sql`
+      INSERT INTO tracking_events (user_id, event, metadata)
+      SELECT ${userId}, 'user_registered', ${JSON.stringify({ source: "first_login" })}
+      WHERE NOT EXISTS (
+        SELECT 1 FROM tracking_events
+        WHERE user_id = ${userId} AND event = 'user_registered'
+      )
+      RETURNING id
+    `;
+    return rows.length > 0;
+  } catch (err) {
+    console.error("[tracking] first-login registration insert failed:", err);
+    return false;
+  }
+}
+
 export interface TrackingReport {
   rangeDays: number | null;
   excludedUserIds: string[];

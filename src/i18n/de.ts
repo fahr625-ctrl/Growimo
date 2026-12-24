@@ -1918,6 +1918,11 @@ export const de = {
   tracking_last_activity_count: 'Events',
   tracking_not_authorized: 'Kein Zugriff',
   tracking_not_authorized_desc: 'Dieses Dashboard ist intern und nur für die Owner-Konfiguration freigeschaltet.',
+  tracking_pins_title: 'Startseiten-Pins (letzte 24 Stunden)',
+  tracking_pins_note: 'Pins aus der Gratis-Box auf der Startseite. Sie werden nach 24 Stunden automatisch gelöscht — hier erscheinen die letzten 20.',
+  tracking_pins_empty: 'Keine Pins in den letzten 24 Stunden.',
+  tracking_pins_status_released: 'Freigeschaltet',
+  tracking_pins_status_preview: 'Nur Vorschau',
   // ── Admin-Analytics (Owner-Dashboard, Phase 3) ───────────────────────────────
   sidebar_admin_analytics: 'Analytics',
   analytics_admin_title: 'Analytics',

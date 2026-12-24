@@ -28,7 +28,28 @@ export const OWNER_USER_ID = OWNER_CLERK_ID;
 // WICHTIG: Diese Liste ist ein reiner ANALYTIK-FILTER. Sie ist bewusst NICHT
 // dieselbe Liste wie ADMIN_OVERRIDE_USER_IDS (Quota-Override, nur aktuelle
 // Owner-ID) — das Alt-Konto bleibt Free mit kontingent 3.
-export const TEST_USER_IDS: string[] = [OWNER_USER_ID, ...LEGACY_OWNER_CLERK_IDS];
+// Owner-Auftrag 2026-12-24: Die synthetischen @ctomail.io-Testkonten (unsere
+// eigenen E2E-/Mess-Konten, Clerk-Prod-Stand 24.12.2026 16:15 UTC) sind KEINE
+// externen Nutzer. Sie werden wie die Owner-Konten NUR aus der Analytik
+// gefiltert (die historischen Admin-Zahlen sinken dadurch — das ist gewollt).
+export const SYNTHETIC_TEST_USER_IDS: string[] = [
+  "user_3KbZIeGa0b1MWX0NvZrUCXRcgA8", // growimo-e2e@ctomail.io
+  "user_3M16hiL49ptDnmi20S7k2deZg63", // growimo-ed7b231e@ctomail.io
+  "user_3M40CJBMkkh9SUMzhqhdtUc3L4t", // growimo-ed7b231e+liveabnahme13@ctomail.io
+  "user_3MvK83CbrIEKv2i9lSFOIOBSMj6", // growimo-paket-a8y25@ctomail.io
+  "user_3MHVfoC43LHaDzPdKCIgaDcNMZX", // growimo-prev-e2e-4-2026-11-18@ctomail.io
+  "user_3MHPx0pZglpxlA8ThDTBb6kYW2I", // growimo-prev-e2e-3-2026-11-18@ctomail.io
+  "user_3MHFVQXqfZVmvJxeCQISgdfkWZ5", // growimo-prev-e2e-2-2026-11-18@ctomail.io
+  "user_3MHFVKcLMdjo4C1GaamdK47lymX", // growimo-prev-e2e-1-2026-11-18@ctomail.io
+  "user_3MFJLDEc9MCMgZ1voUGOA7rj3u8", // growimo-bildmess-2026-11-17@ctomail.io
+  "user_3M0ivfpcdYbfcJ6GIJ1IH0f2ziW", // e2e-kunde-2026-11-12@ctomail.io
+];
+
+export const TEST_USER_IDS: string[] = [
+  OWNER_USER_ID,
+  ...LEGACY_OWNER_CLERK_IDS,
+  ...SYNTHETIC_TEST_USER_IDS,
+];
 
 // The exact, owner-specified event vocabulary. Keep names stable — they are the
 // contract for the admin report and funnel.
