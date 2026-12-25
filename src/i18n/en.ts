@@ -2454,7 +2454,7 @@ export const en: EnShape = {
     'For online shops (Etsy, Shopify, WooCommerce), bloggers & creators in the DACH region — including German SEO copy, 13 Etsy tags & seasonal trends.',
   home_hero_cta_primary: 'Test a free pin without signing up',
   home_hero_cta_secondary: 'See examples',
-  home_hero_note: 'Free sign-up, no credit card required.',
+  home_hero_note: 'Test without signing up — for everything else: free sign-up, no credit card required.',
   home_hero_pin_caption: 'Example result · Editorial design · candle',
   home_hero_pin_alt: 'Example pin in the Editorial design: candle in a jar',
 
@@ -3067,7 +3067,7 @@ export const en: EnShape = {
     'Seasonal occasions with peak date, countdown and product idea — one click starts the matching package.',
   home_adv_trend_point1: 'Christmas, New Year, Valentine’s Day, Easter and Mother’s Day',
   home_adv_trend_point2: 'Countdown to the peak, one click fills the package with the product idea',
-  home_adv_trend_point3: 'Based on seasonal search and trend peaks in the DACH region',
+  home_adv_trend_point3: 'Based on seasonal interest and trend peaks in the DACH region',
   home_adv_trend_cta: 'See the trends',
   // ── Photo-to-pin (home page, owner order 2026-12-03) ──────────────────────
   fp_badge: 'Try it without signing up',

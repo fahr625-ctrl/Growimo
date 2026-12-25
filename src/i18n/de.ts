@@ -2477,7 +2477,7 @@ export const de = {
     'Für Online-Shops (Etsy, Shopify, WooCommerce), Blogger & Creator im DACH-Raum – inklusive deutscher SEO-Texte, 13 Etsy-Tags & Saison-Trends.',
   home_hero_cta_primary: 'Gratis-Pin ohne Anmeldung testen',
   home_hero_cta_secondary: 'Beispiele ansehen',
-  home_hero_note: 'Kostenlose Registrierung, keine Kreditkarte nötig.',
+  home_hero_note: 'Ohne Anmeldung testen – für alles Weitere kostenlose Registrierung, keine Kreditkarte nötig.',
   home_hero_pin_caption: 'Beispiel-Ergebnis · Design Editorial · Kerze',
   home_hero_pin_alt: 'Beispiel-Pin im Design Editorial: Kerze im Glas',
 
@@ -3115,7 +3115,7 @@ export const de = {
     'Saisonanlässe mit Peak-Datum, Countdown und Produktidee — ein Klick startet das Paket dazu.',
   home_adv_trend_point1: 'Weihnachten, Silvester, Valentinstag, Ostern und Muttertag',
   home_adv_trend_point2: 'Countdown bis zum Peak, ein Klick füllt das Paket mit der Produktidee',
-  home_adv_trend_point3: 'Basierend auf saisonalen Such- und Trendpeaks im DACH-Raum',
+  home_adv_trend_point3: 'Basierend auf saisonalen Interesse- und Trendpeaks im DACH-Raum',
   home_adv_trend_cta: 'Trends ansehen',
   // ── Foto-zu-Pin (Startseite, Owner-Auftrag 2026-12-03) ────────────────────
   fp_badge: 'Ohne Anmeldung testen',
