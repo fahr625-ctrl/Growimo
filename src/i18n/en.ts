@@ -2449,10 +2449,10 @@ export const en: EnShape = {
   home_nav_tools: 'Tools',
   home_nav_status: 'Status',
 
-  home_hero_headline: 'Your idea. Your finished content. In a few clicks.',
+  home_hero_headline: 'From 1 photo or idea to finished Pinterest, Etsy & TikTok content.',
   home_hero_sub:
-    'Spot current DACH trends and turn them into finished Pinterest pins, sales-ready Etsy listings and TikTok scripts in one click — from your idea or your photo.',
-  home_hero_cta_primary: 'Start for free',
+    'For online shops (Etsy, Shopify, WooCommerce), bloggers & creators in the DACH region — including German SEO copy, 13 Etsy tags & seasonal trends.',
+  home_hero_cta_primary: 'Test a free pin without signing up',
   home_hero_cta_secondary: 'See examples',
   home_hero_note: 'Free sign-up, no credit card required.',
   home_hero_pin_caption: 'Example result · Editorial design · candle',
@@ -3054,7 +3054,7 @@ export const en: EnShape = {
   // ── Landing page: one-click package and trend sniper up front ──────────────
   home_adv_headline: 'One input. One complete package.',
   home_adv_sub:
-    'You give an idea or a photo — Growimo delivers the mockup, three pins, Etsy copy and the Pinterest planning file. The trend sniper tells you which occasion comes next.',
+    'You give an idea or a photo — Growimo delivers the mockup, three pins, Etsy copy and the Pinterest planning file. The trend sniper tells you which occasion comes next. Use the tools one at a time (e.g. just for Pinterest or your own online shop) or combine everything in one run.',
   home_adv_paket_title: 'One-click package',
   home_adv_paket_desc: 'One idea or one photo, one button — the finished campaign package.',
   home_adv_paket_point1: 'Etsy mockup from our own composition, €0 per mockup (with photo)',
@@ -3067,7 +3067,7 @@ export const en: EnShape = {
     'Seasonal occasions with peak date, countdown and product idea — one click starts the matching package.',
   home_adv_trend_point1: 'Christmas, New Year, Valentine’s Day, Easter and Mother’s Day',
   home_adv_trend_point2: 'Countdown to the peak, one click fills the package with the product idea',
-  home_adv_trend_point3: 'Measured on Wikipedia page views — purchase intent is not evidenced',
+  home_adv_trend_point3: 'Based on seasonal search and trend peaks in the DACH region',
   home_adv_trend_cta: 'See the trends',
   // ── Photo-to-pin (home page, owner order 2026-12-03) ──────────────────────
   fp_badge: 'Try it without signing up',

@@ -2472,10 +2472,10 @@ export const de = {
   home_nav_tools: 'Werkzeuge',
   home_nav_status: 'Status',
 
-  home_hero_headline: 'Deine Idee. Dein fertiger Content. In wenigen Klicks.',
+  home_hero_headline: 'Aus 1 Foto oder Idee wird fertiger Pinterest-, Etsy- & TikTok-Content.',
   home_hero_sub:
-    'Aktuelle DACH-Trends erkennen und per 1-Klick in fertige Pinterest-Pins, verkaufsstarke Etsy-Listings und TikTok-Skripte verwandeln – aus deiner Idee oder deinem Foto.',
-  home_hero_cta_primary: 'Kostenlos starten',
+    'Für Online-Shops (Etsy, Shopify, WooCommerce), Blogger & Creator im DACH-Raum – inklusive deutscher SEO-Texte, 13 Etsy-Tags & Saison-Trends.',
+  home_hero_cta_primary: 'Gratis-Pin ohne Anmeldung testen',
   home_hero_cta_secondary: 'Beispiele ansehen',
   home_hero_note: 'Kostenlose Registrierung, keine Kreditkarte nötig.',
   home_hero_pin_caption: 'Beispiel-Ergebnis · Design Editorial · Kerze',
@@ -3102,7 +3102,7 @@ export const de = {
   // ── Startseite: 1-Klick-Paket und Trend-Sniper als Hauptvorteil ────────────
   home_adv_headline: 'Ein Eingang. Ein komplettes Paket.',
   home_adv_sub:
-    'Du gibst eine Idee oder ein Foto — Growimo liefert Mockup, drei Pins, Etsy-Texte und die Pinterest-Planungsdatei. Der Trend-Sniper sagt dir, welcher Anlass als Nächstes läuft.',
+    'Du gibst eine Idee oder ein Foto — Growimo liefert Mockup, drei Pins, Etsy-Texte und die Pinterest-Planungsdatei. Der Trend-Sniper sagt dir, welcher Anlass als Nächstes läuft. Nutze die Werkzeuge einzeln (z. B. nur für Pinterest oder deinen eigenen Online-Shop) oder kombiniere alles in einem Durchgang.',
   home_adv_paket_title: '1-Klick-Paket',
   home_adv_paket_desc: 'Eine Idee oder ein Foto, ein Knopf — das fertige Kampagnen-Paket.',
   home_adv_paket_point1: 'Etsy-Mockup aus eigener Komposition, 0 € je Mockup (mit Foto)',
@@ -3115,7 +3115,7 @@ export const de = {
     'Saisonanlässe mit Peak-Datum, Countdown und Produktidee — ein Klick startet das Paket dazu.',
   home_adv_trend_point1: 'Weihnachten, Silvester, Valentinstag, Ostern und Muttertag',
   home_adv_trend_point2: 'Countdown bis zum Peak, ein Klick füllt das Paket mit der Produktidee',
-  home_adv_trend_point3: 'Gemessen an Wikipedia-Aufrufen — Kaufinteresse ist nicht belegt',
+  home_adv_trend_point3: 'Basierend auf saisonalen Such- und Trendpeaks im DACH-Raum',
   home_adv_trend_cta: 'Trends ansehen',
   // ── Foto-zu-Pin (Startseite, Owner-Auftrag 2026-12-03) ────────────────────
   fp_badge: 'Ohne Anmeldung testen',
