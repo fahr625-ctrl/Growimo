@@ -56,7 +56,7 @@ import { parseImageDataUrl } from './campaign';
 import { PAKET_DESIGNS, paketToPinDrafts, type PaketEtsy, type PaketHinweis, type PaketPin } from './paket';
 import { sanitizePinDrafts } from './pin-drafts';
 import { isPinLayoutId, PIN_DESIGN_NAMES, renderPinPng, type PinBrand } from './pin-render';
-import type { PaketErgebnis, PaketMockup, PaketPinErgebnis } from './paket-server';
+import type { PaketErgebnis, PaketMockup, PaketMockupHinweis, PaketPinErgebnis } from './paket-server';
 
 /** SQL-Executor (Neon-Tag). Injizierbar, damit Tests ohne DB laufen können. */
 export type PaketSqlTag = (
@@ -360,7 +360,15 @@ async function renderePaket(
     etsy: zeile.etsy as PaketEtsy,
     pins,
     mockup,
-    mockupHinweis: mockup ? null : ((zeile.mockupHinweis ?? null) as 'kein_foto' | null),
+    // Scheitert das Neurendern TROTZ gespeicherter Vorlage und Bild, ist das
+    // nicht „kein Foto" — dann steht der ehrliche Fehler-Hinweis da. Ohne
+    // Vorlage/Bild bleibt der gespeicherte Hinweis der Zeile gültig (Alt-Zeilen:
+    // 'kein_foto').
+    mockupHinweis: mockup
+      ? null
+      : vorlage && bildBytes
+        ? 'mockup_fehler'
+        : ((zeile.mockupHinweis ?? null) as PaketMockupHinweis | null),
     kiBild: zeile.kiBild === true,
     hinweise: (zeile.hinweise ?? []) as PaketHinweis[],
     dauerSekunden: typeof zeile.dauerSekunden === 'number' ? zeile.dauerSekunden : 0,
@@ -406,11 +414,25 @@ export const loadPaketServer = createServerFn({ method: 'GET' }).handler(
     // (`sharp`) dürfen nie in den Client-Graphen geraten.
     const { ensurePinFonts } = await import('./pin-font');
     const { composeMockup } = await import('~/lib/mockup/compose');
+    const { findeVorlage } = await import('~/lib/mockup/vorlagen');
+    const { eingebetteteVorlage, mockupVorlagenVerzeichnis } = await import('~/lib/mockup/vorlagen-einbettung');
     return readLetztesPaket(sql, clerkId, {
       schriftenBereitstellen: ensurePinFonts,
       mockupKomponieren: async (foto, vorlage) => {
         try {
-          const ergebnis = await composeMockup({ vorlage: vorlage as never, design: foto });
+          // Wie `/api/mockup`: eingebettete Vorlage + ihr Verzeichnis. Ohne sie
+          // sucht `composeMockup` im Funktionsordner nach `public/` — im
+          // Vercel-Artefakt liegt dort nichts („Vorlage fehlt: …", 25.12.2026).
+          const katalog = findeVorlage(vorlage);
+          if (!katalog) throw new Error(`Unbekannte Vorlage „${vorlage}".`);
+          const vorlageDef = eingebetteteVorlage(katalog);
+          if (!vorlageDef) throw new Error(`Vorlage „${katalog.name}" ist im Build nicht eingebettet.`);
+          const ergebnis = await composeMockup({
+            vorlage: katalog.id,
+            vorlageDef,
+            vorlagenVerzeichnis: mockupVorlagenVerzeichnis(),
+            design: foto,
+          });
           return {
             dataUrl: `data:image/png;base64,${ergebnis.png.toString('base64')}`,
             breite: ergebnis.breite,

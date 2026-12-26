@@ -33,6 +33,7 @@ import { PIN_DESIGN_NAMES, renderPinPng, type PinBrand } from './pin-render';
 import type { PinBrandInput } from './pin-server';
 import { sanitizePinDrafts } from './pin-drafts';
 import { fontStyleToFontId, isHexColor, type BrandProfile } from '~/store/brand';
+import type { MockupVorlage } from '~/lib/mockup/vorlagen';
 
 export interface PaketRunInput {
   produktIdee: string;
@@ -78,12 +79,19 @@ export interface PaketMockup {
   vorlage?: string | null;
 }
 
+/**
+ * Ehrlicher Hinweis, wenn das Mockup fehlt (statt eines erfundenen Bildes):
+ *   'kein_foto'      = es wurde kein Produktfoto hochgeladen (Alt-Zeilen bleiben gültig),
+ *   'mockup_fehler'  = ein Foto war da, die Komposition ist aber gescheitert
+ *                      (z. B. Design füllt die Fläche nicht, Vorlage fehlt).
+ */
+export type PaketMockupHinweis = 'kein_foto' | 'mockup_fehler';
+
 export interface PaketErgebnis {
   etsy: PaketText['etsy'];
   pins: PaketPinErgebnis[];
   mockup: PaketMockup | null;
-  /** 'kein_foto' = ehrlicher Hinweis statt eines erfundenen Mockups. */
-  mockupHinweis: 'kein_foto' | null;
+  mockupHinweis: PaketMockupHinweis | null;
   /**
    * true = die Pins zeigen ein KI-erzeugtes Produktbild zur Produkt-Idee
    * (kein Foto hochgeladen). Wird angezeigt, nicht verschwiegen.
@@ -234,10 +242,22 @@ function pinBrandFor(input: PinBrandInput): { brand: PinBrand | null; brandLine:
 async function composePaketMockup(
   photoBytes: Uint8Array,
   composeMockup: typeof import('~/lib/mockup/compose').composeMockup,
+  vorlageDef: MockupVorlage | null,
+  vorlagenVerzeichnis: string,
 ): Promise<PaketMockup | null> {
+  // Dieselbe Übergabe wie `/api/mockup`: die eingebettete Vorlage und ihr
+  // Verzeichnis. Ohne sie sucht `composeMockup` im Funktionsordner nach
+  // `public/mockup-vorlagen/` — dort liegt im Vercel-Artefakt nichts
+  // („Vorlage fehlt: vorlage-1-poster-schwarz-passepartout.png", 25.12.2026).
+  if (!vorlageDef) {
+    console.error('[paket] Mockup-Vorlage nicht eingebettet:', PAKET_MOCKUP_VORLAGE);
+    return null;
+  }
   try {
     const ergebnis = await composeMockup({
       vorlage: PAKET_MOCKUP_VORLAGE,
+      vorlageDef,
+      vorlagenVerzeichnis,
       design: photoBytes,
     });
     return {
@@ -452,6 +472,8 @@ export async function runPaket(
 
   // Mockup NUR mit echtem Foto — Komposition, kein KI-Bild. Ohne Foto bleibt es
   // aus und der ehrliche Hinweis steht in der Oberfläche (`mockupHinweis`).
+  // Scheitert die Komposition TROTZ Foto, ist das nicht „kein Foto", sondern
+  // ein eigener Hinweis (`mockup_fehler`).
   const mockup = photoBytes ? await deps.mockupKomponieren(photoBytes) : null;
 
   // 7) ERST speichern (in der Hülle), DANN buchen — und nur, wenn alles fertig ist.
@@ -459,7 +481,7 @@ export async function runPaket(
     etsy: paket.etsy,
     pins,
     mockup,
-    mockupHinweis: mockup ? null : 'kein_foto',
+    mockupHinweis: mockup ? null : photoBytes ? 'mockup_fehler' : 'kein_foto',
     kiBild,
     hinweise: paket.hinweise,
     dauerSekunden: Math.max(0, Math.round((Date.now() - start) / 1000)),
@@ -528,6 +550,8 @@ export const runPaketServer = createServerFn({ method: 'POST' })
     // (`sharp`) duerfen nie in den Client-Graphen geraten (2026-12-02).
     const { ensurePinFonts } = await import('./pin-font');
     const { composeMockup } = await import('~/lib/mockup/compose');
+    const { findeVorlage } = await import('~/lib/mockup/vorlagen');
+    const { eingebetteteVorlage, mockupVorlagenVerzeichnis } = await import('~/lib/mockup/vorlagen-einbettung');
     // gpt-image-2 (medium ist der Code-Standard, `resolveImageQuality`).
     const { generateImage } = await import('~/ai/image-providers/generate');
 
@@ -538,7 +562,16 @@ export const runPaketServer = createServerFn({ method: 'POST' })
         brandProfile: profile,
         chat: paketChatOpenAI,
         schriftenBereitstellen: ensurePinFonts,
-        mockupKomponieren: (foto) => composePaketMockup(foto, composeMockup),
+        // Wie `/api/mockup`: Katalog-Eintrag → eingebettete Vorlage + Verzeichnis.
+        // Beides wird erst hier (im Handler) geladen, nie im Client-Bundle.
+        mockupKomponieren: (foto) => {
+          const katalog = findeVorlage(PAKET_MOCKUP_VORLAGE);
+          if (!katalog) {
+            console.error('[paket] Mockup-Vorlage unbekannt:', PAKET_MOCKUP_VORLAGE);
+            return Promise.resolve(null);
+          }
+          return composePaketMockup(foto, composeMockup, eingebetteteVorlage(katalog), mockupVorlagenVerzeichnis());
+        },
         // 2:3 = 1024 × 1536, dasselbe Hochformat wie die Pins.
         bildErzeugen: (prompt) => generateImage(prompt, '2:3'),
         vorpruefen: async () => {

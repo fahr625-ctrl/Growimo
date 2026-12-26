@@ -3008,6 +3008,8 @@ export const de = {
   paket_mockup_block: 'Produkt-Mockup',
   paket_mockup_ohne_foto:
     'Ohne dein Produktfoto bleibt das Mockup aus: eine originalgetreue Komposition braucht das echte Produkt, ein KI-Bild wäre keine.',
+  paket_mockup_fehler:
+    'Das Mockup ließ sich aus deinem Foto nicht erstellen. Pins und Texte sind vollständig — nur die Komposition ist diesmal ausgeblieben.',
   paket_verbleibend: 'Verbleibende Einheiten: %d',
   paket_export_block: 'Alles mitnehmen',
   paket_export_zip: 'Alle Grafiken als ZIP',
