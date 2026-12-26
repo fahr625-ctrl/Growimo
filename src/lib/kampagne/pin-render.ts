@@ -44,7 +44,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { loadSharp, type SharpFactory } from './sharp-loader';
-import { chooseProductCrop, type ProductCropReport } from './pin-crop-attention';
+import { chooseProductCrop, type Box, type ProductCropReport } from './pin-crop-attention';
 import { PIN_FONT_FAMILY_NAMES, PIN_FONT_STACKS, isPinFontId, type PinFontId } from './pin-fonts';
 import { PIN_FONT_COVERAGE, missingGlyphs, pinFontIdFromFamily } from './pin-font-coverage';
 import { findResidualEscape, resolveEscapes } from '~/lib/text-normalize';
@@ -1562,6 +1562,20 @@ async function measureScrimArea(
   };
 }
 
+/**
+ * Textposition bei Nahaufnahmen (Owner-Entscheid 2026-12-26): welche
+ * Verschiebung gewählt wurde, wie viel Fläche das Produkt noch überdeckt und ob
+ * eine freie Position gefunden wurde. `null` = keine Produktgrenze aktiv.
+ */
+export interface PinRenderPlacement {
+  /** Gewählte senkrechte Verschiebung des Textblocks (Anteil der Pin-Höhe). */
+  offsetY: number;
+  /** Rest-Überlappung mit dem erkannten Produkt in px² (0 = frei). */
+  overlapPx: number;
+  /** true = die Textfläche liegt ohne jede Überlappung. */
+  free: boolean;
+}
+
 export interface PinRenderResult {
   png: Buffer;
   width: number;
@@ -1604,6 +1618,11 @@ export interface PinRenderResult {
   productCrop: ProductCropReport | null;
   /** Deckende Textfläche (Foto-Koordinaten) — Beleg für den Motivschutz. */
   panel: Rect;
+  /**
+   * Textposition bei Nahaufnahmen (2026-12-26): gewählte Verschiebung und
+   * Rest-Überlappung. null = keine Produktgrenze aktiv (kein `panelLimit`).
+   */
+  placement: PinRenderPlacement | null;
   /**
    * Tatsächlich gezeichnete Textfläche (2026-11-24): Hüllrechteck aller Pixel
    * mit Deckkraft > 0 und die deckkraft-gewichtete Fläche in Prozent der
@@ -1686,6 +1705,146 @@ async function placeLogo(
   return { png, top: Math.max(0, Math.round(top)), left: Math.max(0, Math.round(left)), width, height };
 }
 
+/** Überschneidungsfläche Textfläche ↔ erkannter Produktbereich in px² (0 = frei). */
+function panelOverlapPx(panel: Rect, productBox: Box): number {
+  const left = Math.max(panel.x, productBox.left);
+  const right = Math.min(panel.x + panel.width, productBox.right + 1);
+  const top = Math.max(panel.y, productBox.top);
+  const bottom = Math.min(panel.y + panel.height, productBox.bottom + 1);
+  return Math.max(0, right - left) * Math.max(0, bottom - top);
+}
+
+interface FreiePosition {
+  geometry: TextGeometry;
+  layer: MeasuredLayer;
+  panel: Rect;
+  offsetY: number;
+  overlapPx: number;
+}
+
+/**
+ * Textposition bei Nahaufnahmen (Owner-Entscheid 2026-12-26, Option (a)):
+ * überlappt die Textfläche den erkannten Produktbereich, sucht der Renderer
+ * eine FREIE Position — der Textblock wandert senkrecht (`offsetY`), innerhalb
+ * der Regeln des Designs (sicherer Rand, Bandgrenze, 25-%-Flächengrenze).
+ * Findet sich keine freie Position, gewinnt die Variante mit der kleinsten
+ * Überlappungsfläche. Ein Abbruch „Textfläche über dem Produkt" gibt es nicht
+ * mehr.
+ *
+ * Deterministisch: feste Kandidatenliste (±0,01 … ±0,35 der Pin-Höhe), feste
+ * Sortierung (Überlappung, dann Abstand zum gewünschten Offset, dann Höhe).
+ * Dieselbe Eingabe ergibt dieselbe Position — auch beim Neurendern aus der
+ * gespeicherten Zeile. Der Text selbst ändert sich nicht (gleiche Schriftstufe,
+ * gleiche Zeilen) — nur seine Höhe.
+ */
+async function placeTextFree(
+  sharp: SharpFactory,
+  input: PinRenderInput,
+  base: {
+    geometry: TextGeometry;
+    layer: MeasuredLayer;
+    scale: number;
+    padX: number;
+    padY: number;
+    productBox: Box;
+    maxShare: number;
+    brandBox: InkBox | null;
+    panelColor: string;
+  },
+): Promise<FreiePosition> {
+  const top0 = base.geometry.blockTop;
+  const box0 = base.layer.box;
+  const roh = Number(input.overlay?.offsetY ?? 0) || 0;
+  const gewuenscht = Math.max(-0.35, Math.min(0.35, roh));
+  const bandTop = base.geometry.spec.bandTopFrac
+    ? Math.round(PIN_HEIGHT * base.geometry.spec.bandTopFrac)
+    : 0;
+
+  interface Kandidat {
+    offsetY: number;
+    geometry: TextGeometry;
+    panel: Rect;
+    overlapPx: number;
+    abstand: number;
+  }
+  const kandidaten: Kandidat[] = [];
+  const gesehen = new Set<number>();
+  const pruefe = (offsetY: number) => {
+    const g = geometry({ ...input, overlay: { ...(input.overlay ?? {}), offsetY } } as PinRenderInput, base.scale);
+    if (gesehen.has(g.blockTop)) return;
+    gesehen.add(g.blockTop);
+    const shift = g.blockTop - top0;
+    const box: InkBox = {
+      left: box0.left,
+      top: box0.top + shift,
+      right: box0.right,
+      bottom: box0.bottom + shift,
+    };
+    // Dieselben Regeln wie `fitTextLayer`: sicherer Rand und Bandgrenze. Der
+    // Seitenstreifen (`stripe`) hängt nur an der Breite — unverändert gültig.
+    if (!boxFitsSafeArea(box)) return;
+    if (box.top - base.padY < bandTop) return;
+    const panel = panelRect(box, base.padX, base.padY);
+    kandidaten.push({
+      offsetY,
+      geometry: g,
+      panel,
+      overlapPx: panelOverlapPx(panel, base.productBox),
+      abstand: Math.abs(offsetY - gewuenscht),
+    });
+  };
+  pruefe(gewuenscht);
+  for (let step = 1; step <= 35; step++) {
+    pruefe(Math.min(0.35, gewuenscht + step * 0.01));
+    pruefe(Math.max(-0.35, gewuenscht - step * 0.01));
+  }
+  kandidaten.sort(
+    (a, b) =>
+      a.overlapPx - b.overlapPx ||
+      a.abstand - b.abstand ||
+      a.geometry.blockTop - b.geometry.blockTop,
+  );
+
+  // Die 25-%-Grenze der Textfläche gilt weiter: Kandidaten, deren Fläche sie
+  // reißt (z. B. ein Fußband, das beim Hochschieben wächst), fallen raus.
+  let gewaehlt: Kandidat | null = null;
+  for (const k of kandidaten) {
+    const scrimPng = await sharp(
+      Buffer.from(scrimLayerSvg(input, k.geometry, k.panel, base.brandBox, base.panelColor)),
+    )
+      .png()
+      .toBuffer();
+    const share = (await measureScrimArea(sharp, scrimPng)).share;
+    if (share <= base.maxShare * 100 + 1e-9) {
+      gewaehlt = k;
+      break;
+    }
+  }
+  // Kein Kandidat erfüllt die Flächengrenze ⇒ beim Gewünschten bleiben; dann
+  // greift die bestehende Prüfung (`panel_too_large`) unverändert.
+  if (!gewaehlt) {
+    const panel = panelRect(box0, base.padX, base.padY);
+    return {
+      geometry: base.geometry,
+      layer: base.layer,
+      panel,
+      offsetY: gewuenscht,
+      overlapPx: panelOverlapPx(panel, base.productBox),
+    };
+  }
+  const layer =
+    gewaehlt.offsetY === gewuenscht
+      ? base.layer
+      : await measureInk(sharp, Buffer.from(textLayerSvg(input, gewaehlt.geometry)));
+  return {
+    geometry: gewaehlt.geometry,
+    layer,
+    panel: gewaehlt.panel,
+    offsetY: gewaehlt.offsetY,
+    overlapPx: gewaehlt.overlapPx,
+  };
+}
+
 /**
  * Rendert EIN Pin: Foto (cover, 1000×1500) + Textfläche + Text + optional Logo.
  * Wirft `PinRenderError`, wenn das Ergebnis nicht belegbar ein 1000×1500-PNG ist,
@@ -1747,8 +1906,9 @@ export async function renderPinPng(input: PinRenderInput): Promise<PinRenderResu
   //    (`checkPinTextFit`) — Prüfung und Bild können nicht auseinanderlaufen.
   const fit = await fitTextLayer(sharp, { ...input, layout });
   if (!fit.ok) throw new PinRenderError(fit.code, fit.message);
-  const geometryUsed = fit.geometry;
-  const textLayer = fit.layer;
+  // `let`: die Textposition darf bei Nahaufnahmen wandern (2026-12-26, s. 5d).
+  let geometryUsed = fit.geometry;
+  let textLayer = fit.layer;
   const fontScale = fit.scale;
 
   // 1b) Harte Regel: kein Wort darf fehlen. Geprüft wird die tatsächlich
@@ -1809,7 +1969,7 @@ export async function renderPinPng(input: PinRenderInput): Promise<PinRenderResu
 
   const padX = layoutSpec.pad?.x ?? Math.round(28 + geometryUsed.titleSize * 0.18);
   const padY = layoutSpec.pad?.y ?? Math.round(26 + geometryUsed.titleSize * 0.12);
-  const panel = panelRect(textLayer.box, padX, padY);
+  let panel = panelRect(textLayer.box, padX, padY);
 
   // 4) Foto auf das Pin-Format bringen (EXIF-Rotation beachten) — mit dem
   //    Zuschnitt DIESES Layouts (2026-11-17). Vorher lag für alle fünf Pins
@@ -1834,6 +1994,37 @@ export async function renderPinPng(input: PinRenderInput): Promise<PinRenderResu
     crop = normalizeCrop(input.crop, layoutCrop(layout));
   }
   const base = await cropToPinFrame(sharp, input.photo, crop);
+
+  /**
+   * 4b) Textposition bei Nahaufnahmen (Owner-Entscheid 2026-12-26, Option (a)):
+   *     Überlappt die Textfläche den erkannten Produktbereich, sucht der
+   *     Renderer eine FREIE Position (Textblock senkrecht verschieben, innerhalb
+   *     der Regeln des Designs) und nimmt sonst die kleinste Überlappung. Ein
+   *     Paket-Pin scheitert deshalb nie mehr an „Textfläche über dem Produkt" —
+   *     die Fehlermeldung gibt es nicht mehr. Determinismus: die Suche hängt nur
+   *     von den Eingaben ab, damit liefert das Neurendern (Laden) dasselbe Bild.
+   */
+  let placement: PinRenderPlacement | null = null;
+  const productBox = productCropReport?.productBox ?? null;
+  if (input.panelLimit?.forbidProductCover && productBox) {
+    const rawShare = Number(input.panelLimit.maxShare);
+    const maxShare = Number.isFinite(rawShare) && rawShare > 0 ? Math.min(1, rawShare) : DESIGN_PANEL_MAX_SHARE;
+    const platziert = await placeTextFree(sharp, input, {
+      geometry: geometryUsed,
+      layer: textLayer,
+      scale: fontScale,
+      padX,
+      padY,
+      productBox,
+      maxShare,
+      brandBox: brandLayer?.box ?? null,
+      panelColor: panelColorFor(requestedTextColor),
+    });
+    geometryUsed = platziert.geometry;
+    textLayer = platziert.layer;
+    panel = platziert.panel;
+    placement = { offsetY: platziert.offsetY, overlapPx: platziert.overlapPx, free: platziert.overlapPx === 0 };
+  }
 
   /**
    * 5) Text + Fläche für EINE Textfarbe zusammensetzen und den Kontrast am
@@ -1899,8 +2090,10 @@ export async function renderPinPng(input: PinRenderInput): Promise<PinRenderResu
 
   // 5c) Grenze der Textfläche (2026-11-30, §4): nur wenn der Aufrufer sie
   //     setzt. Die Kampagne tut das — dort gilt fail-closed: lieber kein Bild
-  //     als ein Pin, dessen Fläche das Produkt überdeckt oder mehr als ein
-  //     Viertel des Pins einnimmt.
+  //     als ein Pin, dessen Fläche mehr als ein Viertel des Pins einnimmt.
+  //     Der Produktschutz (`forbidProductCover`) bricht seit dem Owner-Entscheid
+  //     2026-12-26 NICHT mehr ab: er verschiebt die Textfläche (4b) und nimmt
+  //     sonst die kleinste Überlappung — das Bild entsteht in jedem Fall.
   if (input.panelLimit) {
     const rawShare = Number(input.panelLimit.maxShare);
     const maxShare = Number.isFinite(rawShare) && rawShare > 0 ? Math.min(1, rawShare) : DESIGN_PANEL_MAX_SHARE;
@@ -1910,20 +2103,6 @@ export async function renderPinPng(input: PinRenderInput): Promise<PinRenderResu
         `Die Textfläche deckt ${scrim.share.toFixed(2)} % des Pins (erlaubt sind höchstens ${(maxShare * 100).toFixed(0)} %). ` +
           `Kein Bild (fail-closed) — bitte Überschrift oder Unterzeile kürzen.`,
       );
-    }
-    const productBox = productCropReport?.productBox ?? null;
-    if (input.panelLimit.forbidProductCover && productBox) {
-      const left = Math.max(panel.x, productBox.left);
-      const right = Math.min(panel.x + panel.width, productBox.right + 1);
-      const top = Math.max(panel.y, productBox.top);
-      const bottom = Math.min(panel.y + panel.height, productBox.bottom + 1);
-      const covered = Math.max(0, right - left) * Math.max(0, bottom - top);
-      if (covered > 0) {
-        throw new PinRenderError(
-          'product_covered',
-          `Die Textfläche liegt über dem Produkt (${covered} px²). Kein Bild (fail-closed) — bitte ein anderes Design wählen.`,
-        );
-      }
     }
   }
 
@@ -1998,6 +2177,7 @@ export async function renderPinPng(input: PinRenderInput): Promise<PinRenderResu
     crop,
     productCrop: productCropReport,
     panel,
+    placement,
     scrim,
     logo: logoPlacement,
   };
