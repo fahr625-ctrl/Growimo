@@ -2965,6 +2965,8 @@ export const en: EnShape = {
     'Without your product photo there is no mockup: a faithful composition needs the real product, an AI image would not be one.',
   paket_mockup_fehler:
     'The mockup could not be created from your photo. The pins and texts are complete — only the composition failed this time.',
+  paket_mockup_keine_vorlage:
+    'There is no matching mockup template for this product type — the mockup stays off. The pins and texts are complete.',
   paket_verbleibend: 'Remaining units: %d',
   paket_export_block: 'Take everything with you',
   paket_export_zip: 'All graphics as ZIP',

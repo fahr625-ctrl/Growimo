@@ -594,7 +594,11 @@ function PaketInhalt() {
               </>
             ) : (
               <p data-testid="paket-mockup-hinweis" className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                {ergebnis.mockupHinweis === 'mockup_fehler' ? t.paket_mockup_fehler : t.paket_mockup_ohne_foto}
+                {ergebnis.mockupHinweis === 'mockup_fehler'
+                  ? t.paket_mockup_fehler
+                  : ergebnis.mockupHinweis === 'keine_vorlage'
+                    ? t.paket_mockup_keine_vorlage
+                    : t.paket_mockup_ohne_foto}
               </p>
             )}
           </section>

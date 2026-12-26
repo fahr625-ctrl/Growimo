@@ -57,6 +57,7 @@ import { PAKET_DESIGNS, paketToPinDrafts, type PaketEtsy, type PaketHinweis, typ
 import { sanitizePinDrafts } from './pin-drafts';
 import { isPinLayoutId, PIN_DESIGN_NAMES, renderPinPng, type PinBrand } from './pin-render';
 import type { PaketErgebnis, PaketMockup, PaketMockupHinweis, PaketPinErgebnis } from './paket-server';
+import { PAKET_MOCKUP_VORLAGE_FALLBACK } from './paket-mockup-vorlage';
 
 /** SQL-Executor (Neon-Tag). Injizierbar, damit Tests ohne DB laufen können. */
 export type PaketSqlTag = (
@@ -349,9 +350,16 @@ async function renderePaket(
   }
 
   // Mockup: gespeichert sind nur die Parameter — die Komposition entsteht neu.
+  // Seit 2026-12-26 zählt die GESPEICHERTE Vorlage (Tasse → Tassen-Vorlage,
+  // Poster → Wandrahmen), nicht mehr eine Konstante: sonst hinge die Tasse beim
+  // Neuladen wieder im Bilderrahmen. Alt-Zeilen mit Mockup, aber ohne
+  // gespeicherte Vorlage, fallen auf das bisherige Verhalten zurück
+  // (`PAKET_MOCKUP_VORLAGE_FALLBACK`). `mockup: null` + Hinweis `keine_vorlage`
+  // heißt: für diese Produktart gibt es keine Vorlage — dann bleibt es aus.
   let mockup: PaketMockup | null = null;
   const mockupRoh = zeile.mockup as { vorlage?: unknown } | null | undefined;
-  const vorlage = typeof mockupRoh?.vorlage === 'string' ? mockupRoh.vorlage : null;
+  const gespeicherteVorlage = typeof mockupRoh?.vorlage === 'string' ? mockupRoh.vorlage : null;
+  const vorlage = gespeicherteVorlage ?? (mockupRoh ? PAKET_MOCKUP_VORLAGE_FALLBACK : null);
   if (vorlage && bildBytes) {
     mockup = await deps.mockupKomponieren(bildBytes, vorlage);
   }
@@ -363,7 +371,7 @@ async function renderePaket(
     // Scheitert das Neurendern TROTZ gespeicherter Vorlage und Bild, ist das
     // nicht „kein Foto" — dann steht der ehrliche Fehler-Hinweis da. Ohne
     // Vorlage/Bild bleibt der gespeicherte Hinweis der Zeile gültig (Alt-Zeilen:
-    // 'kein_foto').
+    // 'kein_foto'; neue Zeilen ohne passende Vorlage: 'keine_vorlage').
     mockupHinweis: mockup
       ? null
       : vorlage && bildBytes
