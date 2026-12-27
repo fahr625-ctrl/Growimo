@@ -464,7 +464,7 @@ export async function runPaket(
   // Scheitert der Bildaufruf, bricht der Lauf VOR Speichern und Buchung ab:
   // für reine Texte wären die Einheiten nicht ehrlich.
   let kiBild = false;
-  let pinBildBytes = photoBytes;
+  let pinBildBytes: Uint8Array<ArrayBuffer> | null = photoBytes;
   if (!pinBildBytes) {
     const prompt = kiBildPromptFor(
       produktIdee,
@@ -496,7 +496,7 @@ export async function runPaket(
   // Referenz (`images.edit`, Produkt bleibt gebunden) → Szenen-Bild. Die drei
   // Pins entstehen aus dem Szenen-Bild, das Mockup weiter aus dem Originalfoto.
   // Scheitert der Aufruf, bricht der Lauf VOR Speichern und Buchung ab.
-  let szeneBildBytes: Uint8Array | null = null;
+  let szeneBildBytes: Uint8Array<ArrayBuffer> | null = null;
   if (hintergrundStil && photoBytes && photoDataUrl) {
     const prompt = hintergrundSzenePrompt(hintergrundStil);
     let szeneUrl: string;
