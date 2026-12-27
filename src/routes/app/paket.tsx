@@ -22,6 +22,11 @@ import { BildFortschritt } from '~/components/BildFortschritt';
 import { useTranslation } from '~/i18n';
 import { formatDateTime } from '~/lib/date';
 import { PAKET_LIMITS, PAKET_PIN_GROESSE, paketEinheiten, tagIstGueltig } from '~/lib/kampagne/paket';
+import {
+  PAKET_HINTERGRUND_STILE,
+  hintergrundStilLabel,
+  type PaketHintergrundId,
+} from '~/lib/kampagne/paket-hintergrund';
 import { runPaketServer, type PaketErgebnis } from '~/lib/kampagne/paket-server';
 import { loadPaketServer } from '~/lib/kampagne/paket-speicher';
 import { downscalePhoto } from '~/lib/kampagne/pin-client';
@@ -79,6 +84,8 @@ function PaketInhalt() {
     (search.idee ?? '').slice(0, PAKET_LIMITS.produktIdeeMax),
   );
   const [foto, setFoto] = useState<string | null>(null);
+  // KI-Hintergrund-Stil (Owner-Entscheid 27.12.2026): null = Originalfoto behalten.
+  const [stil, setStil] = useState<PaketHintergrundId | null>(null);
   const [laeuft, setLaeuft] = useState(false);
   const [startZeit, setStartZeit] = useState<number | null>(null);
   const [ergebnis, setErgebnis] = useState<PaketErgebnis | null>(null);
@@ -216,7 +223,7 @@ function PaketInhalt() {
     setStartZeit(Date.now());
     try {
       const res = await runPaketServer({
-        data: { produktIdee: idee.trim(), photoDataUrl: foto },
+        data: { produktIdee: idee.trim(), photoDataUrl: foto, hintergrundStil: stil },
       });
       uebernehmen(res);
       setWiederhergestellt(null);
@@ -229,11 +236,11 @@ function PaketInhalt() {
       setLaeuft(false);
       setStartZeit(null);
     }
-  }, [foto, idee, laeuft, t.paket_fehler_allgemein, uebernehmen]);
+  }, [foto, idee, laeuft, stil, t.paket_fehler_allgemein, uebernehmen]);
 
   // Der Preis VOR dem Klick kommt aus derselben Funktion wie die Buchung im
-  // Server (`paketEinheiten`) — 3 Einheiten ohne Foto, 2 mit.
-  const kosten = paketEinheiten(Boolean(foto));
+  // Server (`paketEinheiten`) — 3 ohne Foto, 2 mit Foto, 3 mit Foto + KI-Hintergrund.
+  const kosten = paketEinheiten(Boolean(foto), Boolean(foto && stil));
 
   const downloadPin = (index: number, dataUrl: string) => {
     downloadBytes(dataUrlToBytes(dataUrl), pinFileName(index - 1, `paket-${index}`), 'image/png');
@@ -324,7 +331,10 @@ function PaketInhalt() {
               <button
                 type="button"
                 className="min-h-11 rounded-lg px-3 py-2 text-sm font-semibold text-gray-600 underline"
-                onClick={() => setFoto(null)}
+                onClick={() => {
+                  setFoto(null);
+                  setStil(null);
+                }}
               >
                 {t.paket_foto_entfernen}
               </button>
@@ -344,19 +354,67 @@ function PaketInhalt() {
           )}
         </div>
 
+        {/* KI-Hintergrund-Stil (Owner-Entscheid 27.12.2026): nur MIT Foto. */}
+        {foto && (
+          <div className="mt-3" data-testid="paket-hintergrund">
+            <span className="mb-1 block text-xs font-semibold text-gray-700">
+              {t.paket_hintergrund_titel}
+            </span>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                data-testid="paket-hintergrund-original"
+                aria-pressed={stil === null}
+                onClick={() => setStil(null)}
+                className={`min-h-11 rounded-lg border px-3 py-2 text-sm font-semibold ${
+                  stil === null
+                    ? 'border-purple-600 bg-purple-600 text-white'
+                    : 'border-gray-300 bg-white text-gray-800'
+                }`}
+              >
+                {t.paket_hintergrund_original}
+              </button>
+              {PAKET_HINTERGRUND_STILE.map((option) => {
+                const aktiv = stil === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    data-testid={`paket-hintergrund-${option.id}`}
+                    aria-pressed={aktiv}
+                    onClick={() => setStil(option.id)}
+                    className={`min-h-11 rounded-lg border px-3 py-2 text-sm font-semibold ${
+                      aktiv
+                        ? 'border-purple-600 bg-purple-600 text-white'
+                        : 'border-gray-300 bg-white text-gray-800'
+                    }`}
+                  >
+                    {option.label[locale]}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-1 text-xs text-gray-500">{t.paket_hintergrund_hinweis}</p>
+          </div>
+        )}
+
         {/* Kostenpflichtiges ist VOR dem Klick sichtbar: Einheiten und Dauer. */}
         <p data-testid="paket-kosten" className="mt-3 text-sm font-semibold text-gray-900">
           {t.paket_kosten.replace('%d', String(kosten))}
         </p>
         {/* Warum die Zahl sich mit dem Foto ändert — ehrlich benannt. */}
         <p data-testid="paket-kosten-grund" className="text-xs text-gray-600">
-          {(foto ? t.paket_kosten_grund_mit_foto : t.paket_kosten_grund_ohne_foto).replace(
-            '%d',
-            String(kosten),
-          )}
+          {(foto && stil
+            ? t.paket_kosten_grund_mit_stil
+            : foto
+              ? t.paket_kosten_grund_mit_foto
+              : t.paket_kosten_grund_ohne_foto
+          ).replace('%d', String(kosten))}
         </p>
         {/* Ohne Foto kommt ein KI-Bildaufruf dazu — die Dauer steht ehrlich da. */}
-        <p className="text-xs text-gray-600">{foto ? t.paket_dauer : t.paket_dauer_ohne_foto}</p>
+        <p className="text-xs text-gray-600">
+          {foto ? (stil ? t.paket_dauer_mit_stil : t.paket_dauer) : t.paket_dauer_ohne_foto}
+        </p>
 
         <button
           type="button"
@@ -397,6 +455,19 @@ function PaketInhalt() {
               {wiederhergestellt
                 ? t.paket_wiederhergestellt.replace('%s', formatDateTime(wiederhergestellt, locale))
                 : t.paket_wiederhergestellt_ohne_datum}
+            </p>
+          )}
+
+          {/* Welcher KI-Hintergrund-Stil gewählt war — auch nach dem Neuladen. */}
+          {ergebnis.hintergrundStil && hintergrundStilLabel(ergebnis.hintergrundStil, locale) && (
+            <p
+              data-testid="paket-hintergrund-chip"
+              className="mt-4 inline-flex rounded-full border border-purple-300 bg-purple-50 px-3 py-1 text-xs font-semibold text-purple-800"
+            >
+              {t.paket_hintergrund_chip.replace(
+                '%s',
+                hintergrundStilLabel(ergebnis.hintergrundStil, locale) as string,
+              )}
             </p>
           )}
 

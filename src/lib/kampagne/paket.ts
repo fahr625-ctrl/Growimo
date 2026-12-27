@@ -28,13 +28,15 @@ export const PAKET_PIN_GROESSE = { breite: PIN_WIDTH, hoehe: PIN_HEIGHT };
 
 /**
  * Preis eines kompletten Pakets in Einheiten — EINE Quelle für die Anzeige VOR
- * dem Klick und für die Buchung (Owner-Entscheidung 01.12.): ohne Foto 3
- * Einheiten (das KI-Produktbild wird zusätzlich erzeugt), mit Foto 2 Einheiten.
+ * dem Klick und für die Buchung (Owner-Entscheidung 01.12., erweitert 27.12.):
+ * ohne Foto 3 Einheiten (das KI-Produktbild wird zusätzlich erzeugt), mit Foto
+ * 2 Einheiten, mit Foto UND KI-Hintergrund-Stil 3 Einheiten (dann entsteht EIN
+ * KI-Szenenbild für die Pins — Owner-Entscheid 27.12.2026).
  * Anzeige und Buchung rufen ausschließlich diese Funktion auf, damit die Zahl
  * vor dem Klick und die abgebuchte Zahl nicht auseinanderlaufen können.
  */
-export function paketEinheiten(hatFoto: boolean): number {
-  return hatFoto ? 2 : 3;
+export function paketEinheiten(hatFoto: boolean, mitStil = false): number {
+  return hatFoto ? (mitStil ? 3 : 2) : 3;
 }
 
 /** Erwartete Dauer für den Hinweis vor dem Klick (gemessen: 30–40 s). */

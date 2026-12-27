@@ -21,12 +21,20 @@
 // Mit Foto bleibt alles wie bisher: Komposition aus dem Foto, kein KI-Bild.
 // Der Preis hängt am Foto: 3 Einheiten ohne, 2 mit (Owner 01.12.) — dieselbe
 // Funktion `paketEinheiten` speist Anzeige und Buchung.
+// KI-Hintergrund-Stil (Owner-Entscheid 27.12.2026): mit Foto + Stil entsteht
+// EIN Szenen-Bild (KI-Aufruf MIT dem Foto als Referenz); die Pins kommen aus
+// der Szene, das Mockup weiter aus dem Originalfoto. Preis dann 3 Einheiten.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { createServerFn } from '@tanstack/react-start';
 import { CAMPAIGN_LIMITS, parseImageDataUrl } from './campaign';
 import { prepareCampaignPhoto } from './campaign-server';
 import { PAKET_DESIGNS, PAKET_LIMITS, PAKET_PRODUKTBILD_MAX_BYTES, paketEinheiten, normalizePaket, paketToPinDrafts, type PaketHinweis, type PaketText } from './paket';
+import {
+  hintergrundSzenePrompt,
+  istHintergrundStil,
+  type PaketHintergrundId,
+} from './paket-hintergrund';
 import { generatePaketText, paketChatOpenAI, type PaketChat } from './paket-text';
 import { buildPinImagePrompt } from './pin-image-prompt';
 import { PIN_DESIGN_NAMES, renderPinPng, type PinBrand } from './pin-render';
@@ -43,6 +51,12 @@ export interface PaketRunInput {
   produktIdee: string;
   /** Optionales Produktfoto (Data-URL). Ohne Foto: kein Mockup. */
   photoDataUrl?: string | null;
+  /**
+   * KI-Hintergrund-Stil (Owner-Entscheid 27.12.2026): eine der drei IDs aus
+   * `paket-hintergrund.ts` oder null/fehlend = Originalfoto behalten.
+   * Nur mit Foto wirksam — ohne Foto gibt es keine Stil-Knöpfe.
+   */
+  hintergrundStil?: string | null;
 }
 
 /**
@@ -108,6 +122,12 @@ export interface PaketErgebnis {
    * (kein Foto hochgeladen). Wird angezeigt, nicht verschwiegen.
    */
   kiBild: boolean;
+  /**
+   * Gewählter KI-Hintergrund-Stil (Owner-Entscheid 27.12.2026) oder null/fehlend
+   * = Originalfoto behalten. Die Pins zeigen dann das Szenen-Bild, das Mockup
+   * bleibt die Komposition aus dem Originalfoto.
+   */
+  hintergrundStil?: PaketHintergrundId | null;
   hinweise: PaketHinweis[];
   /**
    * Kontingent-Stand NACH dem Lauf. Fehlt im aus der Datenbank geladenen Paket:
@@ -153,6 +173,9 @@ export function validatePaketInput(input: Partial<PaketRunInput> | null | undefi
     if (!parsed) fehler.push('photo_invalid');
     else if (parsed.bytes > CAMPAIGN_LIMITS.photoMaxBytes) fehler.push('photo_too_large');
   }
+  // KI-Hintergrund-Stil: nur die drei freigegebenen IDs oder null (fail-closed).
+  const stil = input?.hintergrundStil ?? null;
+  if (stil !== null && !istHintergrundStil(stil)) fehler.push('hintergrund_stil_invalid');
   return fehler;
 }
 
@@ -294,13 +317,20 @@ async function composePaketMockup(
  * die kleinste Stufe zu groß bleibt — dann schreibt `writePaket` die Alt-Form
  * (Bilder inline), damit nichts verloren geht.
  */
-export async function komprimiereProduktbild(bytes: Uint8Array): Promise<string> {
+export async function komprimiereProduktbild(
+  bytes: Uint8Array,
+  maxBytes: number = PAKET_PRODUKTBILD_MAX_BYTES,
+): Promise<string> {
   const { loadSharp } = await import('./sharp-loader');
   const sharp = await loadSharp();
   const stufen = [
     { kante: 1600, quality: 88 },
     { kante: 1400, quality: 78 },
     { kante: 1200, quality: 70 },
+    // Kleinere Zielgrößen (Szenen-Bild, 27.12.2026): damit ZWEI Bilder in
+    // dieselbe Zeile passen, muss das Szenen-Bild deutlich kleiner sein.
+    { kante: 1024, quality: 62 },
+    { kante: 800, quality: 55 },
   ];
   for (const stufe of stufen) {
     const buf = await sharp(Buffer.from(bytes))
@@ -308,12 +338,19 @@ export async function komprimiereProduktbild(bytes: Uint8Array): Promise<string>
       .resize({ width: stufe.kante, height: stufe.kante, fit: 'inside', withoutEnlargement: true })
       .jpeg({ quality: stufe.quality })
       .toBuffer();
-    if (buf.length <= PAKET_PRODUKTBILD_MAX_BYTES) {
+    if (buf.length <= maxBytes) {
       return `data:image/jpeg;base64,${buf.toString('base64')}`;
     }
   }
   throw new Error('Produktbild ließ sich nicht auf die Zielgröße bringen.');
 }
+
+/**
+ * Obergrenze des Szenen-Bilds (Binärbytes) — es liegt ZUSÄTZLICH zum Originalfoto
+ * in derselben Zeile. 250 KB Binär ⇒ ~333 KB Base64; mit dem Originalfoto
+ * (~533 KB Base64) bleibt die Zeile unter der 1-MB-Grenze (`PAKET_ZEILE_MAX_BYTES`).
+ */
+export const PAKET_SZENENBILD_MAX_BYTES = 250 * 1024;
 
 export interface PaketRunOptions {
   /** Nur für Tests: Textaufruf ersetzen (kein bezahlter Aufruf). */
@@ -342,7 +379,15 @@ export async function runPaket(
     buchen: (
       paket: PaketErgebnis,
       quelle: {
+        /** Originalfoto (oder das KI-Produktbild ohne Foto) — Quelle fürs Mockup. */
         produktbild: Uint8Array;
+        /**
+         * Szenen-Bild (nur mit KI-Hintergrund-Stil): daraus entstehen die Pins.
+         * Fehlt = die Pins entstehen wie bisher aus `produktbild`.
+         */
+        szeneBild?: Uint8Array | null;
+        /** Gewählter Stil (für die Speicherform) oder null. */
+        hintergrundStil?: PaketHintergrundId | null;
         brand: PinBrand | null;
         brandLine: string | null;
         logo: string | null;
@@ -362,10 +407,12 @@ export async function runPaket(
      */
     mockupKomponieren: (foto: Uint8Array, vorlage: MockupVorlageId) => Promise<PaketMockup | null>;
     /**
-     * EIN KI-Produktbild zur Produkt-Idee (gpt-image-2, `medium`, 2:3) — nur
-     * ohne Foto. Im Handler geladen (`generate.ts` zieht `openai`).
+     * EIN KI-Bild pro Lauf (gpt-image-2, `medium`, 2:3): ohne Foto das
+     * Produktbild zur Idee, mit Foto + Stil das Szenen-Bild (dann MIT
+     * `referenz` = vorbereitetes Originalfoto → `images.edit`).
+     * Im Handler geladen (`generate.ts` zieht `openai`).
      */
-    bildErzeugen: (prompt: string) => Promise<{ url: string }>;
+    bildErzeugen: (prompt: string, referenz?: string) => Promise<{ url: string }>;
   },
 ): Promise<PaketErgebnis> {
   const start = Date.now();
@@ -376,6 +423,10 @@ export async function runPaket(
 
   const produktIdee = (input.produktIdee ?? '').trim();
   const photoDataUrl = input.photoDataUrl ?? null;
+  // KI-Hintergrund-Stil nur MIT Foto: ohne Foto gibt es keine Stil-Knöpfe, ein
+  // mitgeschickter Stil wird dann ignoriert (die Kosten sind dort ohnehin 3).
+  const hintergrundStil: PaketHintergrundId | null =
+    photoDataUrl && istHintergrundStil(input.hintergrundStil) ? input.hintergrundStil : null;
 
   // 4) EIN Textaufruf
   let roh: unknown;
@@ -438,6 +489,37 @@ export async function runPaket(
     }
     pinBildBytes = new Uint8Array(Buffer.from(parsedBild.base64, 'base64'));
     kiBild = true;
+  }
+
+  // ── KI-Hintergrund (Owner-Entscheid 27.12.2026) ────────────────────────────
+  // Mit Foto + Stil: EIN KI-Aufruf MIT dem vorbereiteten Originalfoto als
+  // Referenz (`images.edit`, Produkt bleibt gebunden) → Szenen-Bild. Die drei
+  // Pins entstehen aus dem Szenen-Bild, das Mockup weiter aus dem Originalfoto.
+  // Scheitert der Aufruf, bricht der Lauf VOR Speichern und Buchung ab.
+  let szeneBildBytes: Uint8Array | null = null;
+  if (hintergrundStil && photoBytes && photoDataUrl) {
+    const prompt = hintergrundSzenePrompt(hintergrundStil);
+    let szeneUrl: string;
+    try {
+      szeneUrl = (await deps.bildErzeugen(prompt, photoDataUrl)).url;
+    } catch (err) {
+      console.error('[paket] KI-Hintergrund fehlgeschlagen:', (err as Error).message);
+      throw new PaketError(
+        'bild_failed',
+        'Der KI-Hintergrund konnte nicht erzeugt werden. Es wurde nichts gebucht.',
+      );
+    }
+    const parsedSzene = parseImageDataUrl(szeneUrl);
+    if (!parsedSzene) {
+      console.error('[paket] KI-Hintergrund war kein lesbares Bild.');
+      throw new PaketError(
+        'bild_failed',
+        'Der KI-Hintergrund konnte nicht erzeugt werden. Es wurde nichts gebucht.',
+      );
+    }
+    szeneBildBytes = new Uint8Array(Buffer.from(parsedSzene.base64, 'base64'));
+    // Die Pins zeigen die Szene — nicht das Originalfoto.
+    pinBildBytes = szeneBildBytes;
   }
 
   const pins: PaketPinErgebnis[] = paket.pins.map((pin) => ({
@@ -509,12 +591,17 @@ export async function runPaket(
           ? 'keine_vorlage'
           : 'mockup_fehler',
     kiBild,
+    hintergrundStil,
     hinweise: paket.hinweise,
     dauerSekunden: Math.max(0, Math.round((Date.now() - start) / 1000)),
     brandAngewendet: brandInput.applied === true,
   };
   const einheiten = await deps.buchen(inhalt, {
-    produktbild: pinBildBytes,
+    // Originalfoto (oder KI-Produktbild ohne Foto) — Quelle fürs Mockup.
+    produktbild: photoBytes ?? pinBildBytes,
+    // Szenen-Bild nur mit Stil — Quelle für die Pins beim Neuladen.
+    szeneBild: szeneBildBytes,
+    hintergrundStil,
     brand,
     brandLine,
     logo: brandInput.applied === true ? (brandInput.logo ?? null) : null,
@@ -545,9 +632,10 @@ export const runPaketServer = createServerFn({ method: 'POST' })
       console.warn('[paket] Brand Kit nicht lesbar:', (err as Error).message);
     }
 
-    // Eine Quelle für Anzeige und Buchung: die Kosten hängen nur am Foto.
+    // Eine Quelle für Anzeige und Buchung: Foto + KI-Hintergrund-Stil.
+    // Ohne Foto 3, mit Foto 2, mit Foto + Stil 3 (Owner-Entscheid 27.12.2026).
     const hatFoto = Boolean(data.photoDataUrl);
-    const kosten = paketEinheiten(hatFoto);
+    const kosten = paketEinheiten(hatFoto, hatFoto && istHintergrundStil(data.hintergrundStil));
 
     const info = await guard.getUsageInfo(clerkId);
     const istOwner = guard.isAdminOverride(clerkId);
@@ -582,7 +670,7 @@ export const runPaketServer = createServerFn({ method: 'POST' })
     const { generateImage } = await import('~/ai/image-providers/generate');
 
     return runPaket(
-      { produktIdee: data.produktIdee, photoDataUrl },
+      { produktIdee: data.produktIdee, photoDataUrl, hintergrundStil: data.hintergrundStil ?? null },
       {
         clerkId,
         brandProfile: profile,
@@ -604,8 +692,9 @@ export const runPaketServer = createServerFn({ method: 'POST' })
             vorlage,
           );
         },
-        // 2:3 = 1024 × 1536, dasselbe Hochformat wie die Pins.
-        bildErzeugen: (prompt) => generateImage(prompt, '2:3'),
+        // 2:3 = 1024 × 1536, dasselbe Hochformat wie die Pins. Mit `referenz`
+        // läuft der Aufruf über `images.edit` (KI-Hintergrund-Stil, 27.12.).
+        bildErzeugen: (prompt, referenz) => generateImage(prompt, '2:3', referenz),
         vorpruefen: async () => {
           if (istOwner) return;
           const jetzt = await guard.getUsageInfo(clerkId);
@@ -635,12 +724,31 @@ export const runPaketServer = createServerFn({ method: 'POST' })
             } catch (err) {
               console.warn('[paket] Produktbild nicht komprimierbar:', (err as Error).message);
             }
+            // Szenen-Bild (nur mit KI-Hintergrund-Stil) ZUSÄTZLICH, kleineres
+            // Ziel, damit beide Bilder in die Zeile passen. Scheitert es, bleibt
+            // es null — dann rendert das Neuladen die Pins aus dem Originalfoto
+            // (der Stil wird dann NICHT gespeichert, siehe `paket-speicher.ts`).
+            let szeneBild: string | null = null;
+            if (quelle.szeneBild) {
+              try {
+                szeneBild = await komprimiereProduktbild(quelle.szeneBild, PAKET_SZENENBILD_MAX_BYTES);
+              } catch (err) {
+                console.warn('[paket] Szenen-Bild nicht komprimierbar:', (err as Error).message);
+              }
+            }
             const zeile = await writePaket(
               sql as never,
               clerkId,
               paketErgebnis,
               (data.produktIdee ?? '').trim(),
-              { bild, brand: quelle.brand, brandLine: quelle.brandLine, logo: quelle.logo },
+              {
+                bild,
+                szeneBild,
+                hintergrundStil: szeneBild ? (quelle.hintergrundStil ?? null) : null,
+                brand: quelle.brand,
+                brandLine: quelle.brandLine,
+                logo: quelle.logo,
+              },
             );
             if (!zeile) throw new Error('keine Zeile zurückgegeben');
             if (!zeile.kompakt) {

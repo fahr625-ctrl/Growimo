@@ -992,7 +992,7 @@ export const en: EnShape = {
     'Payment received. The credit appears as soon as Stripe has confirmed the payment — usually within seconds.',
   bildpaket_erfolg: 'Image pack active – %d images credited',
   bildpaket_hinweis:
-    'Your current allowance is used first, then this credit. A full package costs 3 units (2 with your own photo).',
+    'Your current allowance is used first, then this credit. A full package costs 3 units (2 with your own photo, 3 with an AI background).',
   bildpaket_cta: 'Image pack',
   usage_banner_credit_title: 'Allowance used up — you are generating from your image pack (%d images left).',
   usage_banner_credit_desc:
@@ -2939,6 +2939,19 @@ export const en: EnShape = {
     'With your photo: no AI image needed, which is why it is %d units.',
   paket_kosten_grund_ohne_foto:
     'Without a photo: this includes creating a product image, which is why it is %d units.',
+
+  paket_hintergrund_titel: 'AI background for the pins',
+  paket_hintergrund_original: 'Keep original photo',
+  paket_hintergrund_hinweis:
+    'With a style, your product photo is placed into a scene by AI — the pins are made from it, the mockup stays your original photo.',
+  paket_hintergrund_chip: 'AI background: %s',
+  paket_kosten_grund_mit_stil:
+    'With your photo and AI background: one AI image for the scene, therefore %d units.',
+  paket_dauer_mit_stil:
+    'Takes about 60 to 90 seconds — with an AI background one extra scene image is generated.',
+  image_studio_hintergrund_titel: 'AI background style',
+  image_studio_hintergrund_hinweis:
+    'One click adds the scene to the prompt — clicking again clears the selection. The price stays 1 unit per image.',
   paket_dauer: 'Takes about 30 to 60 seconds.',
   paket_dauer_ohne_foto:
     'Takes about 60 to 90 seconds — without a photo a product image is created as well.',
@@ -3064,7 +3077,7 @@ export const en: EnShape = {
   home_adv_paket_point1: 'Etsy mockup from our own composition, €0 per mockup (with photo)',
   home_adv_paket_point2: 'Three pins as PNG, 1000 × 1500 px, each with SEO title and description',
   home_adv_paket_point3: 'Etsy title, description and exactly 13 tags, plus the Pinterest CSV',
-  home_adv_paket_note: '3 units without a photo, 2 with a photo — visible before the click.',
+  home_adv_paket_note: '3 units without a photo, 2 with a photo, 3 with an AI background — visible before the click.',
   home_adv_paket_cta: 'Go to the one-click package',
   home_adv_trend_title: 'DACH trend sniper',
   home_adv_trend_desc:
@@ -3123,6 +3136,8 @@ export const en: EnShape = {
   fp_lead_title: 'Your pin & 13 Etsy tags are ready! ✨',
   fp_lead_button: 'Create your free account now & download instantly →',
   fp_lead_note: '100 % free · No credit card required · Includes 3 free generations',
+  fp_ki_hintergrund_tipp:
+    '💡 Tip: After the free registration you can also turn the background of your product photo into a moody scene with AI!',
   legal_privacy_fotopin_heading: '3.6a Photo-to-pin without an account (home page)',
   legal_privacy_fotopin_body:
     'On the home page you can upload a product photo without an account and have a Pinterest pin created from it. The photo is sent to OpenAI to check it for inadmissible content (moderation) and is also used to compose the pin from photo and text — no AI image is generated. The text on the pin is written by an OpenAI language model; only the product name you typed is sent, never the photo. Without an account we store the downsized photo, the product name and the finished pin image, with no link to any person.',

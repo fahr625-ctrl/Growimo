@@ -1005,7 +1005,7 @@ export const de = {
     'Zahlung eingegangen. Das Guthaben erscheint, sobald Stripe die Zahlung bestätigt hat — meist in wenigen Sekunden.',
   bildpaket_erfolg: 'Bildpaket aktiv – %d Bilder gutgeschrieben',
   bildpaket_hinweis:
-    'Verrechnet wird zuerst dein laufendes Kontingent, danach dieses Guthaben. Ein komplettes Paket kostet 3 Einheiten (mit eigenem Foto 2).',
+    'Verrechnet wird zuerst dein laufendes Kontingent, danach dieses Guthaben. Ein komplettes Paket kostet 3 Einheiten (mit eigenem Foto 2, mit KI-Hintergrund 3).',
   bildpaket_cta: 'Bildpaket',
   usage_banner_credit_title: 'Kontingent aufgebraucht — du generierst aus deinem Bildpaket (%d Bilder übrig).',
   usage_banner_credit_desc:
@@ -2984,6 +2984,19 @@ export const de = {
     'Mit deinem Foto: kein KI-Bild nötig, deshalb %d Einheiten.',
   paket_kosten_grund_ohne_foto:
     'Ohne Foto: darin enthalten ist die Erzeugung eines Produktbildes, deshalb %d Einheiten.',
+
+  paket_hintergrund_titel: 'KI-Hintergrund für die Pins',
+  paket_hintergrund_original: 'Originalfoto behalten',
+  paket_hintergrund_hinweis:
+    'Mit einem Stil wird dein Produktfoto per KI in eine Szene gesetzt — die Pins entstehen daraus, das Mockup bleibt dein Originalfoto.',
+  paket_hintergrund_chip: 'KI-Hintergrund: %s',
+  paket_kosten_grund_mit_stil:
+    'Mit deinem Foto und KI-Hintergrund: ein KI-Bild für die Szene, deshalb %d Einheiten.',
+  paket_dauer_mit_stil:
+    'Dauer: meist 60 bis 90 Sekunden — mit KI-Hintergrund wird zusätzlich ein Szenenbild erzeugt.',
+  image_studio_hintergrund_titel: 'KI-Hintergrund-Stil',
+  image_studio_hintergrund_hinweis:
+    'Ein Klick ergänzt den Prompt um die Szene — erneuter Klick hebt die Auswahl auf. Der Preis bleibt 1 Einheit je Bild.',
   paket_dauer: 'Dauer: meist 30 bis 60 Sekunden.',
   paket_dauer_ohne_foto:
     'Dauer: meist 60 bis 90 Sekunden — ohne Foto wird zusätzlich ein Produktbild erzeugt.',
@@ -3112,7 +3125,7 @@ export const de = {
   home_adv_paket_point1: 'Etsy-Mockup aus eigener Komposition, 0 € je Mockup (mit Foto)',
   home_adv_paket_point2: 'Drei Pins als PNG, 1000 × 1500 px, je mit SEO-Titel und Beschreibung',
   home_adv_paket_point3: 'Etsy-Titel, Beschreibung und exakt 13 Tags, dazu die Pinterest-CSV',
-  home_adv_paket_note: '3 Einheiten ohne Foto, 2 mit Foto — vor dem Klick sichtbar.',
+  home_adv_paket_note: '3 Einheiten ohne Foto, 2 mit Foto, 3 mit KI-Hintergrund — vor dem Klick sichtbar.',
   home_adv_paket_cta: 'Zum 1-Klick-Paket',
   home_adv_trend_title: 'DACH-Trend-Sniper',
   home_adv_trend_desc:
@@ -3172,6 +3185,8 @@ export const de = {
   fp_lead_title: 'Dein Pin & 13 Etsy-Tags sind fertig! ✨',
   fp_lead_button: 'Jetzt kostenloses Konto erstellen & sofort herunterladen →',
   fp_lead_note: '100 % kostenlos · Keine Kreditkarte nötig · Inkl. 3 Gratis-Generierungen',
+  fp_ki_hintergrund_tipp:
+    '💡 Tipp: Nach der kostenlosen Registrierung kannst du auch den Hintergrund deines Produktfotos per KI in eine stimmungsvolle Szene verwandeln!',
   legal_privacy_fotopin_heading: '3.6a Foto-zu-Pin ohne Anmeldung (Startseite)',
   legal_privacy_fotopin_body:
     'Auf der Startseite kannst du ohne Konto ein Produktfoto hochladen und daraus einen Pinterest-Pin erstellen lassen. Das Foto wird zur Prüfung auf unzulässige Inhalte an OpenAI übermittelt (Moderation) und dient außerdem dazu, den Pin aus Foto und Text zusammenzusetzen — es entsteht kein KI-Bild. Den Text auf dem Pin schreibt ein Sprachmodell von OpenAI; dabei wird ausschließlich der eingegebene Produktname übermittelt, nicht das Foto. Ohne Konto gespeichert werden das verkleinerte Foto, der Produktname und das fertige Pin-Bild — ohne Zuordnung zu einer Person.',

@@ -557,6 +557,15 @@ function FotoPinBoxKern({ signiert }: { signiert: boolean }) {
             </div>
           )}
         </div>
+        {/* Hinweis unter der Box (Owner-Entscheid 27.12.2026) — sichtbar ohne
+            Anmeldung, vor und nach der Vorschau. Am Gratis-Pin selbst ändert
+            sich nichts (Vorschau bleibt Originalfoto). */}
+        <p
+          data-testid="fotopin-ki-hintergrund-tipp"
+          className="mx-auto mt-4 max-w-3xl rounded-xl border border-purple-200 bg-purple-50 px-4 py-3 text-center text-sm leading-relaxed text-purple-900"
+        >
+          {t.fp_ki_hintergrund_tipp}
+        </p>
       </div>
     </section>
   );

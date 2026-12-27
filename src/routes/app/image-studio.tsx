@@ -66,6 +66,13 @@ import { refreshUsage } from '~/lib/usage-client';
 // Session-Galerie (Duplikate nach ID) und Download der Original-Bytes über
 // GET /api/images/<id>. Das Lesen kostet KEINE Generierung.
 import { mergeGallery } from '~/lib/saved-images-client';
+// KI-Hintergrund-Stile (Owner-Entscheid 27.12.2026) — dieselben drei Stile wie
+// im Paket: gleiche IDs, Labels und Szene-Bausteine, eine Quelle.
+import {
+  PAKET_HINTERGRUND_STILE,
+  hintergrundSzene,
+  type PaketHintergrundId,
+} from '~/lib/kampagne/paket-hintergrund';
 import { SAVED_PREVIEW_AUTOLOAD, SavedImageCard, useSavedImages, useSavedStorageStatus } from '~/components/SavedImages';
 
 /** Studio-Bild inkl. Herkunfts-Flag: `preview === true` heißt „aus der
@@ -218,7 +225,7 @@ function StrategyStamp({ t, prefill }: { t: ReturnType<typeof useTranslation>['t
 function ImageStudioPage() {
  return <ProtectedRoute><ImageStudioContent /></ProtectedRoute>; }
 function ImageStudioContent() {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const { user } = useUser();
   // K4-B — Meta-Liste der dauerhaft gespeicherten Bilder (DB). Reine Abfrage:
   // 0 Generierungen. `enabled` erst mit Sitzung — ohne Login gibt es nichts zu lesen.
@@ -227,6 +234,9 @@ function ImageStudioContent() {
   const [savedDownloadError, setSavedDownloadError] = useState(false);
   const [prompt, setPrompt] = useState('');
   const [ratio, setRatio] = useState<ImageAspectRatio>('2:3');
+  // KI-Hintergrund-Stil (Owner-Entscheid 27.12.2026): null = kein Stil.
+  // Nur mit Referenzbild wirksam; der Preis bleibt 1 Einheit je Lauf.
+  const [hintergrundStil, setHintergrundStil] = useState<PaketHintergrundId | null>(null);
   const [images, setImages] = useState<StudioImage[]>([]);
   // Phase 5d — Spiegel der Galerie für die Persistenz: `addImage` braucht den
   // neuen Stand synchron (kein Seiteneffekt im setState-Updater).
@@ -394,8 +404,12 @@ function ImageStudioContent() {
     // Bausteine mit — Produkttreue + Textschutz (Fix D). Der Upload-Pfad reicht
     // zusätzlich den Design-/Vorlagentreue-Baustein (Fix A) herein.
     const reference = sanitizeReferenceImageData(referenceImageData);
+    // KI-Hintergrund-Stil (Owner-Entscheid 27.12.2026): nur MIT Referenz — der
+    // Szenen-Baustein kommt in den Prompt, die Produkttreue-Sperre hängt
+    // `composePromptWithReferenceLocks` wie bisher an.
+    const stilBaustein = reference && hintergrundStil ? hintergrundSzene(hintergrundStil) : '';
     const finalPrompt = composePromptWithReferenceLocks(
-      text,
+      stilBaustein ? `${text}\n\n${stilBaustein}` : text,
       [t.image_studio_prompt_reference_lock, t.image_studio_prompt_reference_text_lock, ...extraLockLines],
       Boolean(reference),
     );
@@ -737,6 +751,8 @@ function ImageStudioContent() {
     strategyPrefill?.referenceImage,
     uploads,
   );
+  // KI-Hintergrund-Stile nur MIT Referenzbild sichtbar (27.12.2026).
+  const hatReferenz = Boolean(strategyReference) || uploads.some((u) => Boolean(u.dataUrl));
   return <div className="mx-auto max-w-5xl space-y-8">
     <header><div className="mb-2 flex flex-wrap items-center gap-3"><Link to="/app" className="text-sm text-blue-600 hover:underline">← {t.nav_dashboard}</Link>{fromTikTok && <Link to="/app/tiktok" className="text-sm text-blue-600 hover:underline">← {t.image_studio_back_to_tiktok}</Link>}
       {/* Stabilisierung Schritt 4 (Punkt 6): kontextabhängiger Rückweg — nur
@@ -746,6 +762,19 @@ function ImageStudioContent() {
       {strategyPrefill?.projectId && <Link to="/app/projects/$projectId" params={{ projectId: strategyPrefill.projectId }} className="text-sm text-blue-600 hover:underline" data-testid="studio-back-project">{t.image_studio_back_to_project}</Link>}</div><h1 className="text-3xl font-bold text-gray-900">{t.image_studio_page_title}</h1><p className="mt-2 text-gray-500">{t.image_studio_page_subtitle}</p></header>
     {strategyPrefill && <StrategyStamp t={t} prefill={strategyPrefill} />}
     <section className="rounded-2xl bg-gradient-to-r from-blue-600 to-purple-600 p-6 text-white shadow-lg"><label className="mb-2 block text-sm font-semibold">{t.image_studio_prompt_label}</label><div className="flex flex-col gap-3 sm:flex-row"><input value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={t.image_studio_prompt_placeholder} className="min-w-0 flex-1 rounded-xl border-0 px-4 py-3 text-gray-900 outline-none ring-2 ring-transparent focus:ring-white" /><button onClick={() => void generate(prompt, ratio, strategyReference)} disabled={loading || !prompt.trim() || costState.blocked} className="rounded-xl bg-white px-6 py-3 font-bold text-blue-700 transition hover:bg-blue-50 disabled:opacity-60">{loading ? <span className="inline-block animate-spin">◌</span> : '✨'} {loading ? t.image_studio_generating : t.image_studio_generate_btn}</button>{loading && <button type="button" onClick={() => runGuardRef.current?.abort('user')} className="rounded-xl border border-white/70 bg-white/10 px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/20">{t.image_studio_abort}</button>}</div><CostHintView state={costState} units={1} testId="image-studio-cost-hint" className="mt-3 text-blue-100" /><p className="mt-5 text-xs font-semibold uppercase tracking-wide text-blue-100">{t.image_studio_templates_label}</p><div className="mt-2 flex flex-wrap gap-2">{quickTemplates.map(([r, key, baseKey]) => <button key={r} onClick={() => { setRatio(r); setPrompt(`${t[baseKey]} ${prompt || t.image_studio_prompt_fallback_product}${t.image_studio_prompt_suffix}`); }} className={`rounded-full px-3 py-2 text-xs font-semibold transition ${r === ratio ? 'bg-white text-blue-700' : 'bg-white/15 hover:bg-white/30'}`}>{t[key]} </button>)}</div></section>
+    {/* KI-Hintergrund-Stil (Owner-Entscheid 27.12.2026): dieselben drei Stile
+        wie im Paket, nur MIT Referenzbild. Erneuter Klick hebt die Auswahl auf.
+        Der Preis bleibt 1 Einheit je Lauf — keine neue Preisregel im Studio. */}
+    {hatReferenz && <section data-testid="studio-hintergrund" className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+      <h2 className="text-lg font-bold text-gray-900">{t.image_studio_hintergrund_titel}</h2>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {PAKET_HINTERGRUND_STILE.map((option) => {
+          const aktiv = hintergrundStil === option.id;
+          return <button key={option.id} type="button" data-testid={`studio-hintergrund-${option.id}`} aria-pressed={aktiv} onClick={() => setHintergrundStil(aktiv ? null : option.id)} className={`rounded-full px-4 py-2 text-xs font-semibold transition ${aktiv ? 'bg-blue-600 text-white' : 'bg-blue-50 text-blue-700 hover:bg-blue-100'}`}>{option.label[locale]}{aktiv ? ' ✓' : ''}</button>;
+        })}
+      </div>
+      <p className="mt-2 text-xs text-gray-500">{t.image_studio_hintergrund_hinweis}</p>
+    </section>}
     <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm"><h2 className="text-lg font-bold text-gray-900">{t.image_studio_from_strategy}</h2><select value={selectedProject} onChange={(e) => setSelectedProject(e.target.value)} className="mt-3 w-full rounded-xl border border-gray-200 px-4 py-3 text-sm"><option value="">{t.image_studio_select_project}</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</select>{strategyPrompts.length > 0 && <><p className="mt-4 text-sm font-semibold text-gray-700">{t.image_studio_prompts_generated}</p><div className="mt-2 flex flex-wrap gap-2">{strategyPrompts.map((p) => <button key={p} onClick={() => setPrompt(p)} className="rounded-full bg-blue-50 px-3 py-2 text-left text-xs text-blue-700 transition hover:bg-blue-100">{p}</button>)}</div></>}</section>
     {error && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{usageError ?? errorText} <button onClick={() => void generate(prompt, ratio, strategyReference)} className="ml-3 font-bold underline">{t.analysis_retry}</button></div>}
     {(strategyReference || lastRunMode === 'edit') && <p data-testid="image-studio-reference-hint" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-800">{t.image_studio_reference_sent_hint}</p>}

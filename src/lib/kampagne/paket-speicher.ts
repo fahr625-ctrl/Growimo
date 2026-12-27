@@ -58,6 +58,7 @@ import { sanitizePinDrafts } from './pin-drafts';
 import { isPinLayoutId, PIN_DESIGN_NAMES, renderPinPng, type PinBrand } from './pin-render';
 import type { PaketErgebnis, PaketMockup, PaketMockupHinweis, PaketPinErgebnis } from './paket-server';
 import { PAKET_MOCKUP_VORLAGE_FALLBACK } from './paket-mockup-vorlage';
+import { istHintergrundStil } from './paket-hintergrund';
 
 /** SQL-Executor (Neon-Tag). Injizierbar, damit Tests ohne DB laufen können. */
 export type PaketSqlTag = (
@@ -65,8 +66,12 @@ export type PaketSqlTag = (
   ...params: unknown[]
 ) => Promise<Record<string, unknown>[]>;
 
-/** Kennung der kompakten Speicherform (fehlt = Alt-Zeile mit Bildern inline). */
-export const PAKET_SPEICHER_VERSION = 2;
+/**
+ * Kennung der kompakten Speicherform (fehlt = Alt-Zeile mit Bildern inline).
+ * `v: 3` (27.12.2026) = zusätzlich `szeneBild` + `hintergrundStil` (KI-Hintergrund).
+ * Zeilen mit `v: 2` bleiben gültig und laden wie bisher (kein Szenen-Bild).
+ */
+export const PAKET_SPEICHER_VERSION = 3;
 
 /** Obergrenze einer Zeile, gemessen als `length(paket::text)`. */
 export const PAKET_ZEILE_MAX_BYTES = 1_000_000;
@@ -96,6 +101,13 @@ export interface PaketSchreibErgebnis {
 export interface PaketQuelle {
   /** Komprimiertes Produktbild (Data-URL, JPEG) oder null (dann Rückfall). */
   bild: string | null;
+  /**
+   * Komprimiertes Szenen-Bild (nur mit KI-Hintergrund-Stil, 27.12.2026) — die
+   * Pins werden beim Laden DARAUS gerendert, das Mockup weiter aus `bild`.
+   */
+  szeneBild?: string | null;
+  /** Gewählter KI-Hintergrund-Stil oder null (nur mit `szeneBild` gespeichert). */
+  hintergrundStil?: string | null;
   brand: PinBrand | null;
   brandLine: string | null;
   /** Logo-Data-URL, mit der gerendert wurde (oder null). */
@@ -188,6 +200,11 @@ function baueKompakt(paket: PaketErgebnis, quelle: PaketQuelle): Record<string, 
     typeof quelle.logo === 'string' && quelle.logo.length > 0 && quelle.logo.length <= LOGO_MAX_BYTES
       ? quelle.logo
       : null;
+  // Szenen-Bild + Stil nur, wenn BEIDES da ist: ohne Szenen-Bild entstehen die
+  // Pins beim Laden aus dem Originalfoto — dann darf auch kein Stil dranstehen.
+  const szeneBild =
+    typeof quelle.szeneBild === 'string' && parseImageDataUrl(quelle.szeneBild) ? quelle.szeneBild : null;
+  const hintergrundStil = szeneBild && istHintergrundStil(quelle.hintergrundStil) ? quelle.hintergrundStil : null;
   return {
     v: PAKET_SPEICHER_VERSION,
     etsy: paket.etsy,
@@ -196,6 +213,7 @@ function baueKompakt(paket: PaketErgebnis, quelle: PaketQuelle): Record<string, 
     mockup: paket.mockup ? { vorlage: paket.mockup.vorlage ?? null } : null,
     mockupHinweis: paket.mockupHinweis,
     kiBild: paket.kiBild,
+    ...(hintergrundStil ? { hintergrundStil, szeneBild } : {}),
     hinweise: paket.hinweise,
     dauerSekunden: paket.dauerSekunden,
     brandAngewendet: paket.brandAngewendet,
@@ -282,6 +300,11 @@ async function renderePaket(
   deps: PaketLadeDeps,
 ): Promise<PaketErgebnis> {
   const bildBytes = dataUrlBytes(zeile.bild);
+  // KI-Hintergrund (27.12.2026): die Pins entstehen aus dem gespeicherten
+  // SZENEN-Bild, das Mockup weiter aus dem ORIGINALFOTO (`bildBytes`).
+  // Zeilen ohne Szenen-Bild (v:2, kein Stil) rendern wie bisher aus `bild`.
+  const szeneBytes = dataUrlBytes(zeile.szeneBild);
+  const pinBildBytes = szeneBytes ?? bildBytes;
   const pinsText = gespeichertePins(zeile);
   const render = (zeile.render ?? {}) as { brand?: PinBrand | null; brandLine?: string | null; logo?: string | null };
   const brand = render.brand ?? null;
@@ -305,7 +328,7 @@ async function renderePaket(
     fehler: null,
   }));
 
-  if (bildBytes) {
+  if (pinBildBytes) {
     // Dieselbe Ableitung wie im Lauf (`paket-server.ts`): Paket-Pins →
     // Pin-Entwürfe. Damit entstehen exakt dieselben Layouts, Farben und Texte.
     const drafts = sanitizePinDrafts(
@@ -324,7 +347,7 @@ async function renderePaket(
       const draft = drafts[i];
       try {
         const result = await renderPinPng({
-          photo: bildBytes,
+          photo: pinBildBytes,
           layout: draft.layout,
           crop: draft.crop ?? null,
           overlay: {
@@ -378,6 +401,9 @@ async function renderePaket(
         ? 'mockup_fehler'
         : ((zeile.mockupHinweis ?? null) as PaketMockupHinweis | null),
     kiBild: zeile.kiBild === true,
+    // Der gewählte KI-Hintergrund-Stil steht nur dann in der Anzeige, wenn das
+    // Szenen-Bild wirklich geladen wurde — sonst zeigen die Pins das Original.
+    hintergrundStil: szeneBytes && istHintergrundStil(zeile.hintergrundStil) ? zeile.hintergrundStil : null,
     hinweise: (zeile.hinweise ?? []) as PaketHinweis[],
     dauerSekunden: typeof zeile.dauerSekunden === 'number' ? zeile.dauerSekunden : 0,
     brandAngewendet: zeile.brandAngewendet === true,
