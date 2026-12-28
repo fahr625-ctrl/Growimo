@@ -1,28 +1,31 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Test: Paket-Mockup wählt die Vorlage nach Produktart (Owner-Auftrag 26.12.2026)
+// Test: Paket-Mockup NUR für flache 2D-Designs (Owner-Regel 28.12.2026)
 // ─────────────────────────────────────────────────────────────────────────────
-// Usage (aus der Repo-Wurzel, mit Prod-Lesezugriff für das gespeicherte Foto):
+// Usage (aus der Repo-Wurzel):
 //   bun --env-file=.env paket-mockup-vorlage-test.ts
 //
 // Belegt:
-//   1. Klassifikation der vier Owner-Beispielsätze: Tasse / keine / Poster / keine
-//      (+ Wortgrenzen-Gegenproben: „Druckverschluss" ist kein Druck, „Tassen-Set"
-//      schon eine Tasse, „Kunstdruck" ein Druck).
-//   2. Vorlage: Tasse → 'tasse-griff-rechts', Poster → 'poster-schwarz-passepartout',
-//      sonst null (⇒ mockupHinweis 'keine_vorlage').
-//   3. Lokaler Lauf mit dem GESPEICHERTEN Foto aus `paket_runs`
-//      („Handgetöpferter Keramik-Kaffeebecher beige", 25.12. 21:30:54 UTC):
-//      die Komposition entsteht mit der TASSEN-Vorlage (PNG 1024×1024) und ist
-//      nicht das Wandrahmen-Bild. Kein KI-Aufruf, keine Einheit.
-//   4. Neuladen: gespeicherte Vorlage gilt (`tasse-griff-rechts`), Alt-Zeile ohne
-//      Vorlage fällt auf den Wandrahmen zurück, `mockup: null` + `keine_vorlage`
-//      rendert kein Mockup und behält den Hinweis.
+//   1. Klassifikation: physische 3D-Objekte (Tasse, Becher, Kerze, Vase,
+//      Ohrringe, Kette, Kissen, T-Shirt …) → 'keine', auch „Tasse mit Spruch";
+//      flache 2D-Designs (Poster, Kunstdruck, Grußkarte, Postkarte,
+//      Spruch-Grafik, Printable, Leinwand, Wandbild) → 'poster'; leer → 'keine'.
+//   2. Vorlage: 'poster' → 'poster-schwarz-passepartout', 'keine' → null
+//      (⇒ mockupHinweis 'keine_vorlage'). Die Tassen-Vorlagen bleiben im
+//      Katalog für den manuellen Bereich /app/mockups.
+//   3. Lauf mit Attrappen (kein KI-Aufruf, keine Buchung): Becher-Foto →
+//      KEIN Mockup, Hinweis 'keine_vorlage', 3 Pins; Poster-Foto → Mockup mit
+//      dem Wandrahmen.
+//   4. Neuladen: alte Zeile mit `tasse-griff-rechts` → mockup null + Hinweis
+//      'keine_vorlage', gespeicherte Zeile unangetastet; Zeile mit
+//      `poster-schwarz-passepartout` → Mockup wie bisher; Alt-Zeile ohne
+//      Vorlage → Wandrahmen (Fallback).
 //
 // Exit-Code 0 nur, wenn alle Checks grün.
 // ─────────────────────────────────────────────────────────────────────────────
 import sharp from 'sharp';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import {
+  PAKET_MOCKUP_VORLAGEN_3D_ALT,
   mockupVorlageFuer,
   produktartErkennen,
   waehleMockupVorlage,
@@ -31,179 +34,196 @@ import { findeVorlage } from './src/lib/mockup/vorlagen';
 import { composeMockup } from './src/lib/mockup/compose';
 import { eingebetteteVorlage, mockupVorlagenVerzeichnis } from './src/lib/mockup/vorlagen-einbettung';
 import { readLetztesPaket, writePaket, type PaketSqlTag } from './src/lib/kampagne/paket-speicher';
-import type { PaketErgebnis } from './src/lib/kampagne/paket-server';
+import { runPaket, type PaketErgebnis } from './src/lib/kampagne/paket-server';
+import { paketEinheiten } from './src/lib/kampagne/paket';
+import { ensurePinFonts } from './src/lib/kampagne/pin-font';
 
+const BELEG_DIR = '/home/team/shared/mockup-nur-2d-2026-12-28';
+const checks: { name: string; ok: boolean; detail: string }[] = [];
 let failures = 0;
 function check(name: string, ok: boolean, detail?: string): void {
-  if (ok) {
-    console.log(`  ok   ${name}${detail ? ` — ${detail}` : ''}`);
-  } else {
+  checks.push({ name, ok, detail: detail ?? '' });
+  if (ok) console.log(`  ok   ${name}${detail ? ` — ${detail}` : ''}`);
+  else {
     failures++;
     console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
   }
 }
 
-const BELEG_DIR = '/home/team/shared/paket-mockup-vorlage-2026-12-26';
-
 // ── 1) Klassifikation ───────────────────────────────────────────────────────
-console.log('\n1) Produktart aus der Produkt-Idee');
-const beispiele: { text: string; erwartet: string }[] = [
-  { text: 'Handgetöpferter Keramik-Kaffeebecher beige', erwartet: 'tasse' },
-  { text: 'Personalisierte Bienenwachskerzen für Kinder', erwartet: 'keine' },
-  { text: 'Wunschzettel- und Adventskalender-Printables', erwartet: 'poster' },
-  { text: '24k vergoldete Creolen mit Perlen', erwartet: 'keine' },
+console.log('\n1) Produktart: 3D-Objekt → keine, flaches 2D-Design → poster');
+const alsKeine: string[] = [
+  'Tasse',
+  'Becher',
+  'Handgetöpferter Keramik-Kaffeebecher beige',
+  'Personalisierte Bienenwachskerzen für Kinder',
+  'Handgemachte Kerze',
+  'Vase aus Steingut',
+  '24k vergoldete Creolen mit Perlen',
+  'Ohrringe mit Süßwasserperlen',
+  'Halskette mit Anhänger',
+  'Kissen mit Leopardenmuster',
+  'T-Shirt mit Waldmotiv',
+  'Tasse mit Spruch',
+  'Becher mit Poster-Motiv',
+  'Tassen-Set aus Keramik',
+  'Druckverschluss-Beutel',
+  'Handgemachte Seife',
+  'Holz-Schneidebrett',
+  'Schlüsselanhänger aus Leder',
+  'Trinkflasche aus Edelstahl',
+  'Handtuch mit Stickerei',
+  '',
 ];
-for (const b of beispiele) {
-  const art = produktartErkennen(b.text);
-  check(`„${b.text}" → ${b.erwartet}`, art === b.erwartet, `art=${art}`);
+for (const text of alsKeine) {
+  const art = produktartErkennen(text);
+  check(`„${text}" → keine`, art === 'keine', `art=${art}`);
 }
-// Wortgrenzen-Gegenproben (Komposita ja, beliebige Teilwörter nein)
-check('„Tassen-Set aus Keramik" → tasse', produktartErkennen('Tassen-Set aus Keramik') === 'tasse');
-check('„Kunstdruck A3" → poster', produktartErkennen('Kunstdruck A3') === 'poster');
-check('„Postkarten-Set" → poster', produktartErkennen('Postkarten-Set') === 'poster');
+const alsPoster: string[] = [
+  'Poster',
+  'Kunstdruck A3',
+  'Grußkarte',
+  'Postkarte',
+  'Spruch-Grafik',
+  'Spruchgrafik zum Ausdrucken',
+  'Printable',
+  'Wunschzettel- und Adventskalender-Printables',
+  'Leinwand',
+  'Wandbild',
+  'Wandkunst',
+  'Aquarell-Druck',
+  'Postkarten-Set',
+  'Typografie-Poster',
+  'Illustration als Print',
+];
+for (const text of alsPoster) {
+  const art = produktartErkennen(text);
+  check(`„${text}" → poster`, art === 'poster', `art=${art}`);
+}
+// Etsy-Titel zählt mit, die 3D-Prüfung schlägt auch dann.
 check(
-  '„Druckverschluss-Beutel" → keine (nicht „Druck")',
-  produktartErkennen('Druckverschluss-Beutel') === 'keine',
-  produktartErkennen('Druckverschluss-Beutel'),
+  'Etsy-Titel zählt mit: „Handgemachtes Unikat" + Titel „Kunstdruck A3" → poster',
+  produktartErkennen('Handgemachtes Unikat', 'Kunstdruck A3') === 'poster',
 );
-check('„Handgemachte Kerze" → keine', produktartErkennen('Handgemachte Kerze') === 'keine');
-check('leerer Text → keine', produktartErkennen('') === 'keine');
+check(
+  'Etsy-Titel „Kaffeetasse mit Spruch" schlägt die Idee → keine',
+  produktartErkennen('Handgemachtes Unikat', 'Kaffeetasse mit Spruch') === 'keine',
+);
 
 // ── 2) Vorlage ──────────────────────────────────────────────────────────────
 console.log('\n2) Vorlage nach Produktart');
-check('Tasse → tasse-griff-rechts', mockupVorlageFuer('tasse') === 'tasse-griff-rechts');
-check(
-  'Poster → poster-schwarz-passepartout',
-  mockupVorlageFuer('poster') === 'poster-schwarz-passepartout',
-);
+check('poster → poster-schwarz-passepartout', mockupVorlageFuer('poster') === 'poster-schwarz-passepartout');
 check('keine → null (kein Mockup)', mockupVorlageFuer('keine') === null);
 check(
-  'waehleMockupVorlage(Becher-Idee) → tasse-griff-rechts',
-  waehleMockupVorlage('Handgetöpferter Keramik-Kaffeebecher beige') === 'tasse-griff-rechts',
+  'Becher-Idee → keine Vorlage',
+  waehleMockupVorlage('Handgetöpferter Keramik-Kaffeebecher beige') === null,
+);
+check('Spruch-Grafik → Wandrahmen', waehleMockupVorlage('Spruch-Grafik für die Küche') === 'poster-schwarz-passepartout');
+check(
+  'Tassen-Vorlagen bleiben im Katalog (manueller Bereich /app/mockups)',
+  Boolean(findeVorlage('tasse-griff-rechts')) && Boolean(findeVorlage('tasse-griff-links')),
 );
 check(
-  'Etsy-Titel zählt mit: Idee ohne Stichwort, Titel „Kaffeetasse" → tasse',
-  waehleMockupVorlage('Handgemachtes Unikat', 'Kaffeetasse mit Spruch') === 'tasse-griff-rechts',
+  'alte 3D-Vorlagen sind als solche gekennzeichnet',
+  PAKET_MOCKUP_VORLAGEN_3D_ALT.includes('tasse-griff-rechts') &&
+    PAKET_MOCKUP_VORLAGEN_3D_ALT.includes('tasse-griff-links'),
+  PAKET_MOCKUP_VORLAGEN_3D_ALT.join(', '),
 );
 
-// ── 3) Tassen-Mockup mit dem gespeicherten Becher-Foto ──────────────────────
-console.log('\n3) Tassen-Mockup mit dem gespeicherten Foto aus paket_runs');
-const dbUrl = process.env.DATABASE_URL;
-if (!dbUrl) {
-  check('DATABASE_URL vorhanden (bun --env-file=.env)', false, 'ohne DB kein gespeichertes Foto');
-} else {
-  const { neon } = await import('@neondatabase/serverless');
-  const sql = neon(dbUrl);
-  const rows = await sql`
-    SELECT id, created_at, produkt_idee, paket->>'bild' AS bild
-    FROM paket_runs
-    WHERE produkt_idee = 'Handgetöpferter Keramik-Kaffeebecher beige'
-    ORDER BY created_at ASC
-    LIMIT 1`;
-  const row = rows[0] as { id: string; created_at: string; produkt_idee: string; bild: string } | undefined;
-  check('gespeichertes Foto gefunden (25.12. 21:30:54 UTC)', !!row?.bild, `id=${row?.id} ${row?.created_at}`);
-  if (row?.bild) {
-    const base64 = row.bild.replace(/^data:image\/[a-z]+;base64,/, '');
-    const foto = new Uint8Array(Buffer.from(base64, 'base64'));
-    const vorlageId = waehleMockupVorlage(row.produkt_idee);
-    check('Vorlage für den Becher-Lauf', vorlageId === 'tasse-griff-rechts', String(vorlageId));
-
-    const katalog = findeVorlage(vorlageId!);
-    const vorlageDef = katalog ? eingebetteteVorlage(katalog) : null;
-    check('Tassen-Vorlage ist eingebettet', !!vorlageDef);
-    if (katalog && vorlageDef) {
-      const tasse = await composeMockup({
-        vorlage: katalog.id,
-        vorlageDef,
-        vorlagenVerzeichnis: mockupVorlagenVerzeichnis(),
-        design: foto,
-      });
-      const meta = await sharp(tasse.png).metadata();
-      check('Tassen-Mockup entsteht als PNG', tasse.png.length > 1000, `${tasse.png.length} B`);
-      check(
-        'Maße = Tassen-Vorlage 1024×1024',
-        meta.width === 1024 && meta.height === 1024 && tasse.breite === 1024 && tasse.hoehe === 1024,
-        `${meta.width}×${meta.height}`,
-      );
-
-      // Gegenprobe: derselbe Lauf mit dem Wandrahmen ist ein anderes Bild.
-      const posterKatalog = findeVorlage('poster-schwarz-passepartout')!;
-      const posterDef = eingebetteteVorlage(posterKatalog)!;
-      let posterPng: Buffer | null = null;
-      try {
-        const p = await composeMockup({
-          vorlage: posterKatalog.id,
-          vorlageDef: posterDef,
-          vorlagenVerzeichnis: mockupVorlagenVerzeichnis(),
-          design: foto,
-        });
-        posterPng = p.png;
-      } catch (err) {
-        console.log(`  · Gegenprobe Wandrahmen scheitert erwartungsgemäß: ${(err as Error).message}`);
-      }
-      const verschieden = !posterPng || Buffer.compare(posterPng, tasse.png) !== 0;
-      check('Tassen-Bild ist NICHT das Wandrahmen-Bild', verschieden);
-
-      mkdirSync(BELEG_DIR, { recursive: true });
-      writeFileSync(`${BELEG_DIR}/tasse-mockup.png`, tasse.png);
-      writeFileSync(
-        `${BELEG_DIR}/beleg.json`,
-        JSON.stringify(
-          {
-            quelle: {
-              tabelle: 'paket_runs',
-              id: row.id,
-              created_at: row.created_at,
-              produkt_idee: row.produkt_idee,
-              foto_bytes: foto.length,
-            },
-            produktart: produktartErkennen(row.produkt_idee),
-            klassifikation: beispiele.map((b) => ({
-              produkt_idee: b.text,
-              produktart: produktartErkennen(b.text),
-              vorlage: waehleMockupVorlage(b.text),
-            })),
-            vorlage: katalog.id,
-            png: {
-              datei: 'tasse-mockup.png',
-              bytes: tasse.png.length,
-              breite: meta.width,
-              hoehe: meta.height,
-            },
-            gegenprobe_wandrahmen: posterPng
-              ? { vorlage: posterKatalog.id, bytes: posterPng.length, verschieden }
-              : { vorlage: posterKatalog.id, komposition: 'nicht moeglich (minAbdeckung)' },
-            kein_ki_aufruf: true,
-          },
-          null,
-          2,
-        ),
-      );
-      console.log(`  · Beleg: ${BELEG_DIR}/tasse-mockup.png + beleg.json`);
-    }
+// ── Attrappen für den Lauf (kein KI-Aufruf, keine Buchung) ──────────────────
+// Rauschiges Testfoto (800×1200): eine einfarbige Fläche fällt beim Zuschnitt
+// fail-closed durch („mehr als 30 % leer"), Rauschen erfüllt die Regel.
+const fotoUrl = await (async () => {
+  const W = 800;
+  const H = 1200;
+  const raw = Buffer.alloc(W * H * 3);
+  let seed = 4711;
+  const rnd = () => {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return seed;
+  };
+  for (let i = 0; i < W * H; i++) {
+    const s = rnd();
+    raw[i * 3] = 60 + ((s >> 16) & 0x3f);
+    raw[i * 3 + 1] = 50 + ((s >> 8) & 0x3f);
+    raw[i * 3 + 2] = 40 + (s & 0x3f);
   }
+  const jpg = await sharp(raw, { raw: { width: W, height: H, channels: 3 } }).jpeg().toBuffer();
+  return `data:image/jpeg;base64,${jpg.toString('base64')}`;
+})();
+
+function chatAttrappe(idee: string) {
+  return async () =>
+    JSON.stringify({
+      etsy: {
+        titel: idee,
+        beschreibung: 'Beschreibung des Produkts aus der Produktidee.',
+        tags: Array.from({ length: 13 }, (_, i) => `tag${i + 1}`),
+      },
+      pins: [1, 2, 3].map((n) => ({
+        titel: `${idee} – Pin ${n}`,
+        beschreibung: `Beschreibung für Pin ${n}.`,
+        keywords: ['produkt', 'handgemacht', 'geschenk', 'idee'],
+        overlay: `Motiv ${n}`,
+        unterzeile: 'handgemacht',
+      })),
+    });
 }
 
-// ── 4) Neuladen ─────────────────────────────────────────────────────────────
-console.log('\n4) Neuladen nimmt die gespeicherte Vorlage');
-const fotoDataUrl =
-  'data:image/jpeg;base64,' +
-  Buffer.from(
-    await sharp({
-      create: { width: 400, height: 400, channels: 3, background: { r: 180, g: 140, b: 110 } },
-    })
-      .jpeg()
-      .toBuffer(),
-  ).toString('base64');
+async function lauf(produktIdee: string) {
+  const mockupVorlagen: string[] = [];
+  const ergebnis = await runPaket(
+    { produktIdee, photoDataUrl: fotoUrl, hintergrundStil: null },
+    {
+      clerkId: 'user_test',
+      brandProfile: null,
+      chat: chatAttrappe(produktIdee),
+      vorpruefen: async () => {},
+      schriftenBereitstellen: ensurePinFonts,
+      mockupKomponieren: async (_foto, vorlage) => {
+        mockupVorlagen.push(vorlage);
+        return { dataUrl: 'data:image/png;base64,AA==', breite: 1024, hoehe: 1024, vorlage };
+      },
+      bildErzeugen: async () => ({ url: fotoUrl }),
+      buchen: async () => ({ verbraucht: paketEinheiten(true, false), verbleibend: 8, limit: 10 }),
+    },
+  );
+  return { ergebnis, mockupVorlagen };
+}
 
+// ── 3) Lauf: Becher bekommt kein Mockup, Poster schon ───────────────────────
+console.log('\n3) Lauf mit Foto (Attrappen): 3D-Objekt ohne Mockup, 2D-Design mit Wandrahmen');
+const becher = await lauf('Handgetöpferter Keramik-Kaffeebecher beige');
+check('Becher-Lauf: kein Mockup-Aufruf', becher.mockupVorlagen.length === 0, becher.mockupVorlagen.join(','));
+check('Becher-Lauf: mockup = null', becher.ergebnis.mockup === null);
+check(
+  'Becher-Lauf: Hinweis keine_vorlage',
+  becher.ergebnis.mockupHinweis === 'keine_vorlage',
+  String(becher.ergebnis.mockupHinweis),
+);
+check(
+  'Becher-Lauf: die 3 Pins sind trotzdem da',
+  becher.ergebnis.pins.length === 3 && becher.ergebnis.pins.every((p) => Boolean(p.dataUrl)),
+  becher.ergebnis.pins.map((p) => (p.dataUrl ? 'ok' : String(p.fehler))).join(','),
+);
+
+const poster = await lauf('Kunstdruck A3 „Wald" als Poster');
+check(
+  'Poster-Lauf: Mockup mit poster-schwarz-passepartout',
+  poster.mockupVorlagen.length === 1 && poster.mockupVorlagen[0] === 'poster-schwarz-passepartout',
+  poster.mockupVorlagen.join(','),
+);
+check('Poster-Lauf: Mockup vorhanden, kein Hinweis', Boolean(poster.ergebnis.mockup) && poster.ergebnis.mockupHinweis === null);
+
+// ── 4) Neuladen ─────────────────────────────────────────────────────────────
+console.log('\n4) Neuladen: alte Tassen-Zeile rendert kein Mockup mehr');
 function fakeLadeSql(zeile: unknown): PaketSqlTag {
   return async () => [{ paket: JSON.stringify(zeile), created_at: '2026-12-26T09:00:00.000Z' }];
 }
 
-const leerePins: PaketErgebnis['pins'] = [];
 const basisPaket: PaketErgebnis = {
   etsy: { titel: 'T', beschreibung: 'B', tags: [] } as unknown as PaketErgebnis['etsy'],
-  pins: leerePins,
+  pins: [],
   mockup: null,
   mockupHinweis: null,
   kiBild: false,
@@ -223,7 +243,7 @@ async function schreibeUndLese(mockup: PaketErgebnis['mockup'], hinweis: PaketEr
     'user_test',
     { ...basisPaket, mockup, mockupHinweis: hinweis },
     'Handgetöpferter Keramik-Kaffeebecher beige',
-    { bild: fotoDataUrl, brand: null, brandLine: null, logo: null },
+    { bild: fotoUrl, brand: null, brandLine: null, logo: null },
   );
   const aufrufe: string[] = [];
   const record = await readLetztesPaket(fakeLadeSql(gespeichert), 'user_test', {
@@ -236,24 +256,56 @@ async function schreibeUndLese(mockup: PaketErgebnis['mockup'], hinweis: PaketEr
   return { aufrufe, record, gespeichert: gespeichert as Record<string, unknown> };
 }
 
-// 4a) Tasse: gespeicherte Vorlage gilt (nicht die Konstante)
+// 4a) Alte Tassen-Zeile → ausgeblendet
 const tasseLaden = await schreibeUndLese(
   { dataUrl: 'x', breite: 1024, hoehe: 1024, vorlage: 'tasse-griff-rechts' },
   null,
 );
 check(
-  'gespeicherte Tassen-Vorlage wird beim Laden verwendet',
-  tasseLaden.aufrufe.length === 1 && tasseLaden.aufrufe[0] === 'tasse-griff-rechts',
+  'alte Tassen-Zeile: KEIN Mockup-Aufruf',
+  tasseLaden.aufrufe.length === 0,
   tasseLaden.aufrufe.join(','),
 );
+check('alte Tassen-Zeile: mockup = null', tasseLaden.record?.paket.mockup === null);
 check(
-  'geladenes Mockup meldet vorlage = tasse-griff-rechts',
-  tasseLaden.record?.paket.mockup?.vorlage === 'tasse-griff-rechts',
-  String(tasseLaden.record?.paket.mockup?.vorlage),
+  'alte Tassen-Zeile: Hinweis keine_vorlage',
+  tasseLaden.record?.paket.mockupHinweis === 'keine_vorlage',
+  String(tasseLaden.record?.paket.mockupHinweis),
 );
-check('kein Hinweis, wenn das Mockup da ist', tasseLaden.record?.paket.mockupHinweis === null);
+check(
+  'gespeicherte Zeile bleibt unangetastet (vorlage tasse-griff-rechts steht noch da)',
+  (tasseLaden.gespeichert.mockup as { vorlage?: string } | null)?.vorlage === 'tasse-griff-rechts',
+  JSON.stringify(tasseLaden.gespeichert.mockup),
+);
+const linksLaden = await schreibeUndLese(
+  { dataUrl: 'x', breite: 1024, hoehe: 1024, vorlage: 'tasse-griff-links' },
+  null,
+);
+check(
+  'alte Tassen-Zeile (Griff links): ebenfalls kein Mockup, Hinweis keine_vorlage',
+  linksLaden.aufrufe.length === 0 && linksLaden.record?.paket.mockup === null &&
+    linksLaden.record?.paket.mockupHinweis === 'keine_vorlage',
+  linksLaden.aufrufe.join(','),
+);
 
-// 4b) Alt-Zeile: Mockup ohne gespeicherte Vorlage → bisheriges Verhalten (Wandrahmen)
+// 4b) Poster-Zeile → Mockup wie bisher
+const posterLaden = await schreibeUndLese(
+  { dataUrl: 'x', breite: 1024, hoehe: 1536, vorlage: 'poster-schwarz-passepartout' },
+  null,
+);
+check(
+  'Poster-Zeile: Mockup mit poster-schwarz-passepartout',
+  posterLaden.aufrufe.length === 1 && posterLaden.aufrufe[0] === 'poster-schwarz-passepartout',
+  posterLaden.aufrufe.join(','),
+);
+check(
+  'Poster-Zeile: geladenes Mockup meldet vorlage = poster-schwarz-passepartout',
+  posterLaden.record?.paket.mockup?.vorlage === 'poster-schwarz-passepartout' &&
+    posterLaden.record?.paket.mockupHinweis === null,
+  String(posterLaden.record?.paket.mockup?.vorlage),
+);
+
+// 4c) Alt-Zeile ohne gespeicherte Vorlage → Fallback (Wandrahmen)
 const altLaden = await schreibeUndLese(
   { dataUrl: 'x', breite: 1024, hoehe: 1536, vorlage: null },
   null,
@@ -264,7 +316,7 @@ check(
   altLaden.aufrufe.join(','),
 );
 
-// 4c) keine_vorlage: kein Mockup, Hinweis bleibt
+// 4d) keine_vorlage: kein Mockup, Hinweis bleibt
 const keineLaden = await schreibeUndLese(null, 'keine_vorlage');
 check('keine_vorlage rendert KEIN Mockup', keineLaden.aufrufe.length === 0, keineLaden.aufrufe.join(','));
 check('keine_vorlage: kein Mockup-Objekt', keineLaden.record?.paket.mockup === null);
@@ -273,10 +325,92 @@ check(
   keineLaden.record?.paket.mockupHinweis === 'keine_vorlage',
   String(keineLaden.record?.paket.mockupHinweis),
 );
-check(
-  'gespeicherte Zeile trägt mockupHinweis = keine_vorlage',
-  keineLaden.gespeichert.mockupHinweis === 'keine_vorlage',
-);
+
+// ── 5) Die 2D-Komposition selbst (kein KI-Aufruf) ───────────────────────────
+console.log('\n5) Wandrahmen-Komposition mit einem flachen Design (0 €)');
+const design = await sharp({
+  create: { width: 900, height: 1200, channels: 3, background: { r: 245, g: 240, b: 230 } },
+})
+  .png()
+  .toBuffer();
+const posterKatalog = findeVorlage('poster-schwarz-passepartout')!;
+const posterDef = eingebetteteVorlage(posterKatalog);
+check('Poster-Vorlage ist eingebettet', Boolean(posterDef));
+let posterPng: Buffer | null = null;
+if (posterDef) {
+  try {
+    const p = await composeMockup({
+      vorlage: posterKatalog.id,
+      vorlageDef: posterDef,
+      vorlagenVerzeichnis: mockupVorlagenVerzeichnis(),
+      design,
+    });
+    posterPng = p.png;
+    const meta = await sharp(p.png).metadata();
+    check('Poster-Mockup entsteht als PNG', p.png.length > 1000, `${p.png.length} B`);
+    check('Maße = Poster-Vorlage', meta.width === 1024 && meta.height === 1536, `${meta.width}×${meta.height}`);
+  } catch (err) {
+    check('Poster-Mockup entsteht als PNG', false, (err as Error).message);
+  }
+}
+
+// ── Beleg ───────────────────────────────────────────────────────────────────
+try {
+  mkdirSync(BELEG_DIR, { recursive: true });
+  if (posterPng) writeFileSync(`${BELEG_DIR}/poster-mockup.png`, posterPng);
+  writeFileSync(
+    `${BELEG_DIR}/beleg.json`,
+    JSON.stringify(
+      {
+        datum: '2026-12-28',
+        regel: 'Paket-Mockup nur für flache 2D-Designs (Owner-Regel 28.12.2026)',
+        test: 'paket-mockup-vorlage-test.ts',
+        echter_ki_aufruf: false,
+        bezahlte_bilder: 0,
+        klassifikation: {
+          keine: alsKeine.map((t) => ({ text: t, art: produktartErkennen(t), vorlage: waehleMockupVorlage(t) })),
+          poster: alsPoster.map((t) => ({ text: t, art: produktartErkennen(t), vorlage: waehleMockupVorlage(t) })),
+        },
+        lauf_becher: {
+          produkt_idee: 'Handgetöpferter Keramik-Kaffeebecher beige',
+          mockup_aufrufe: becher.mockupVorlagen,
+          mockup: becher.ergebnis.mockup,
+          mockupHinweis: becher.ergebnis.mockupHinweis,
+          pins_mit_bild: becher.ergebnis.pins.filter((p) => Boolean(p.dataUrl)).length,
+        },
+        lauf_poster: {
+          produkt_idee: 'Kunstdruck A3 „Wald" als Poster',
+          mockup_vorlage: poster.mockupVorlagen[0] ?? null,
+          mockup_vorhanden: Boolean(poster.ergebnis.mockup),
+          mockupHinweis: poster.ergebnis.mockupHinweis,
+        },
+        neuladen: {
+          alte_tassen_zeile: {
+            mockup_aufrufe: tasseLaden.aufrufe,
+            mockup: tasseLaden.record?.paket.mockup ?? null,
+            mockupHinweis: tasseLaden.record?.paket.mockupHinweis ?? null,
+            gespeicherte_zeile_unveraendert: tasseLaden.gespeichert.mockup,
+          },
+          poster_zeile: {
+            mockup_aufrufe: posterLaden.aufrufe,
+            vorlage: posterLaden.record?.paket.mockup?.vorlage ?? null,
+            mockupHinweis: posterLaden.record?.paket.mockupHinweis ?? null,
+          },
+          alt_zeile_ohne_vorlage: { mockup_aufrufe: altLaden.aufrufe },
+        },
+        poster_mockup_png: posterPng ? { datei: 'poster-mockup.png', bytes: posterPng.length } : null,
+        checks,
+        failures,
+        ergebnis: failures === 0 ? 'GRUEN' : 'ROT',
+      },
+      null,
+      2,
+    ),
+  );
+  console.log(`  · Beleg: ${BELEG_DIR}/beleg.json`);
+} catch (err) {
+  console.log(`  · Beleg nicht schreibbar: ${(err as Error).message}`);
+}
 
 console.log(failures === 0 ? '\nALLE CHECKS GRÜN' : `\n${failures} CHECK(S) ROT`);
 process.exit(failures === 0 ? 0 : 1);

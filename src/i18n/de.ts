@@ -3024,7 +3024,7 @@ export const de = {
   paket_mockup_fehler:
     'Das Mockup ließ sich aus deinem Foto nicht erstellen. Pins und Texte sind vollständig — nur die Komposition ist diesmal ausgeblieben.',
   paket_mockup_keine_vorlage:
-    'Für diese Produktart gibt es keine passende Mockup-Vorlage — das Mockup bleibt aus. Pins und Texte sind vollständig.',
+    'Für dieses Produkt gibt es keine Mockup-Vorlage — das Mockup bleibt aus, denn Mockups gibt es nur für flache 2D-Designs (Poster, Kunstdruck, Karte). Pins und Texte sind vollständig.',
   paket_verbleibend: 'Verbleibende Einheiten: %d',
   paket_export_block: 'Alles mitnehmen',
   paket_export_zip: 'Alle Grafiken als ZIP',

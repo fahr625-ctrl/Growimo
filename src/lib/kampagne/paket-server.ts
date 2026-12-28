@@ -63,9 +63,11 @@ export interface PaketRunInput {
  * Vorlage der Paket-Mockup-Komposition — EINE Quelle für den Lauf und für das
  * Neuladen: gespeichert wird nur diese Kennung, das PNG entsteht neu.
  *
- * Seit 2026-12-26 ist das nur noch der FALLBACK (Alt-Zeilen, Poster/Druck/Karten):
- * der Lauf wählt die Vorlage nach Produktart (`waehleMockupVorlage`), Tassen
- * bekommen die Tassen-Vorlage, alles andere gar kein Mockup (`keine_vorlage`).
+ * Seit 2026-12-28 gilt die Owner-Regel „Mockup nur für flache 2D-Designs":
+ * der Lauf wählt die Vorlage nach Produktart (`waehleMockupVorlage`) — Poster,
+ * Kunstdruck, Karte, Spruch-Grafik bekommen den Wandrahmen, physische
+ * 3D-Objekte (Tasse, Becher, Kerze, Schmuck, …) und alles Unklare gar kein
+ * Mockup (`keine_vorlage`).
  */
 export const PAKET_MOCKUP_VORLAGE = PAKET_MOCKUP_VORLAGE_FALLBACK;
 
@@ -106,9 +108,11 @@ export interface PaketMockup {
  *   'kein_foto'      = es wurde kein Produktfoto hochgeladen (Alt-Zeilen bleiben gültig),
  *   'mockup_fehler'  = ein Foto war da, die Komposition ist aber gescheitert
  *                      (z. B. Design füllt die Fläche nicht, Vorlage fehlt),
- *   'keine_vorlage'  = für diese Produktart (Kerze, Schmuck, …) gibt es keine
- *                      passende Vorlage — das Mockup bleibt bewusst aus, statt
- *                      das Produkt in einen falschen Rahmen zu hängen (26.12.2026).
+ *   'keine_vorlage'  = für dieses Produkt gibt es kein Mockup: Mockups gibt es
+ *                      nur für flache 2D-Designs (Poster, Kunstdruck, Karte),
+ *                      physische 3D-Objekte (Tasse, Becher, Kerze, Schmuck, …)
+ *                      bekommen nur die Pins — statt das Produkt in einen
+ *                      falschen Rahmen zu hängen (Owner-Regel 28.12.2026).
  */
 export type PaketMockupHinweis = 'kein_foto' | 'mockup_fehler' | 'keine_vorlage';
 
@@ -568,10 +572,12 @@ export async function runPaket(
   }
 
   // Mockup NUR mit echtem Foto — Komposition, kein KI-Bild. Die Vorlage kommt
-  // aus der Produktart (Owner-Auftrag 2026-12-26): Poster/Druck/Karte →
-  // Wandrahmen, Tasse/Becher → Tassen-Vorlage, alles andere → KEIN Mockup
-  // (`keine_vorlage`), statt das Produkt falsch zu rahmen. Ein KI-Lifestyle-Bild
-  // gibt es nicht (bezahlter Aufruf pro Lauf, eigene Owner-Freigabe nötig).
+  // aus der Produktart (Owner-Regel 2026-12-28: Mockup nur für flache
+  // 2D-Designs): Poster/Kunstdruck/Karte/Spruch-Grafik → Wandrahmen, physische
+  // 3D-Objekte (Tasse, Becher, Kerze, Schmuck, …) und alles Unklare → KEIN
+  // Mockup (`keine_vorlage`), statt das Produkt falsch zu rahmen. Ein
+  // KI-Lifestyle-Bild gibt es nicht (bezahlter Aufruf pro Lauf, eigene
+  // Owner-Freigabe nötig).
   // Ohne Foto bleibt es aus (`kein_foto`); scheitert die Komposition TROTZ Foto
   // und Vorlage, ist das ein eigener Hinweis (`mockup_fehler`).
   const mockupVorlage = waehleMockupVorlage(produktIdee, paket.etsy.titel ?? null);

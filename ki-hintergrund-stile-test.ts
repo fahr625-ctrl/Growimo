@@ -126,18 +126,18 @@ check('unbekannter Stil → leerer Prompt (fail-closed)', hintergrundSzenePrompt
 // ── Attrappen ───────────────────────────────────────────────────────────────
 const paketJson = {
   etsy: {
-    titel: 'Handgetöpferter Keramik-Kaffeebecher beige',
-    beschreibung: 'Ein handgetöpferter Becher aus beigem Steinzeug, ideal für Kaffee und Tee.',
+    titel: 'Kunstdruck A3 Waldmotiv als Poster',
+    beschreibung: 'Ein Kunstdruck A3 mit Waldmotiv auf mattem Papier, ideal für Wohnzimmer und Flur.',
     tags: [
-      'kaffeebecher', 'keramik becher', 'handgemacht', 'steingut', 'beige', 'kaffee',
-      'tee becher', 'geschenk', 'küche', 'frühstück', 'keramik', 'tasse', 'handarbeit',
+      'kunstdruck', 'poster a3', 'handgemacht', 'waldmotiv', 'aquarell', 'wandbild',
+      'wohnzimmer', 'geschenk', 'flur', 'naturmotiv', 'print', 'wandkunst', 'handarbeit',
     ],
   },
   pins: [1, 2, 3].map((n) => ({
-    titel: `Keramik-Kaffeebecher beige – Pin ${n}`,
-    beschreibung: `Handgetöpferter Keramik-Kaffeebecher in Beige, Pin ${n}.`,
-    keywords: ['keramik', 'kaffeebecher', 'handgemacht', 'beige'],
-    overlay: `Keramik-Becher ${n}`,
+    titel: `Kunstdruck Waldmotiv A3 – Pin ${n}`,
+    beschreibung: `Kunstdruck A3 mit Waldmotiv, Pin ${n}.`,
+    keywords: ['kunstdruck', 'poster', 'waldmotiv', 'handgemacht'],
+    overlay: `Kunstdruck ${n}`,
     unterzeile: 'handgetöpfert',
   })),
 };
@@ -163,7 +163,7 @@ async function lauf(opts: {
   try {
     out.ergebnis = await runPaket(
       {
-        produktIdee: 'Handgetöpferter Keramik-Kaffeebecher beige',
+        produktIdee: 'Kunstdruck A3 Waldmotiv als Poster',
         photoDataUrl: opts.mitFoto ? fotoUrl : null,
         hintergrundStil: opts.stil ?? null,
       },
@@ -350,7 +350,7 @@ const schreib = await writePaket(
   schreibSql,
   'user_test',
   ergebnisMitStil,
-  'Handgetöpferter Keramik-Kaffeebecher beige',
+  'Kunstdruck A3 Waldmotiv als Poster',
   {
     bild: bildKompakt,
     szeneBild: szeneKompakt,
@@ -440,7 +440,9 @@ check(
     v: 2,
     etsy: gespeichert!.etsy,
     pins: gespeichert!.pins,
-    mockup: { vorlage: 'tasse-griff-rechts' },
+    // Poster-Vorlage: seit der Owner-Regel 28.12.2026 rendert nur noch ein
+    // flaches 2D-Design ein Mockup (alte Tassen-Vorlagen werden ausgeblendet).
+    mockup: { vorlage: 'poster-schwarz-passepartout' },
     mockupHinweis: null,
     kiBild: false,
     hinweise: [],
