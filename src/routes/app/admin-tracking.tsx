@@ -5,6 +5,7 @@ import { useUser } from "@clerk/clerk-react";
 import { ProtectedRoute } from "~/components/ProtectedRoute";
 import { useTranslation } from "~/i18n";
 import { OWNER_USER_ID } from "~/lib/tracking";
+import { hintergrundStilLabel } from "~/lib/kampagne/paket-hintergrund";
 
 export const Route = createFileRoute("/app/admin-tracking")({
   head: () => seoHead({ titleKey: 'meta_app_admin_tracking_title' }),
@@ -27,6 +28,62 @@ interface Report {
   }[];
   funnel: { stage: string; users: number }[];
   fotoPins?: FotoPinAdminZeile[];
+  letzteEintraege?: LetzterEintragZeile[];
+}
+
+/** Zeile der Liste „Letzte Projekte & Generierungen" (Server: src/lib/admin/letzte-projekte.ts). */
+interface LetzterEintragZeile {
+  quelleId: string;
+  zeit: string;
+  kanal: string;
+  titel: string;
+  auszug: string;
+  istTest: boolean;
+  quelle: "projekt" | "paket" | "bild";
+  details: {
+    pinAnzahl: number | null;
+    mockupHinweis: string | null;
+    hintergrundStil: string | null;
+  } | null;
+  vorschau: string | null;
+}
+
+// Kanal-Schlüssel → i18n-Key. Unbekannte Inhaltstypen zeigt die Zeile roh an.
+const KANAL_LABEL_KEYS: Record<string, string> = {
+  etsy_listing: "admin_letzte_kanal_etsy",
+  pinterest_pin: "admin_letzte_kanal_pinterest",
+  social_post: "admin_letzte_kanal_social",
+  seo_blog: "admin_letzte_kanal_content",
+  marketing_plan: "admin_letzte_kanal_marketing",
+  email_newsletter: "admin_letzte_kanal_email",
+  product_idea: "admin_letzte_kanal_produktidee",
+  trend_insight: "admin_letzte_kanal_trend",
+  komplettpaket: "admin_letzte_kanal_komplettpaket",
+  image_studio: "admin_letzte_kanal_image_studio",
+  projekt: "admin_letzte_kanal_projekt",
+};
+
+const MOCKUP_HINWEIS_KEYS: Record<string, string> = {
+  kein_foto: "admin_letzte_mockup_kein_foto",
+  mockup_fehler: "admin_letzte_mockup_fehler",
+  keine_vorlage: "admin_letzte_mockup_keine_vorlage",
+};
+
+/** Zeitstempel in Europe/Berlin, z. B. „28.12., 11:30". */
+function formatBerlin(iso: string, locale: "de" | "en"): string {
+  const d = new Date(iso);
+  if (!iso || Number.isNaN(d.getTime())) return iso || "—";
+  try {
+    return new Intl.DateTimeFormat(locale === "de" ? "de-DE" : "en-GB", {
+      timeZone: "Europe/Berlin",
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(d);
+  } catch {
+    return iso;
+  }
 }
 
 interface FotoPinAdminZeile {
@@ -84,7 +141,7 @@ function AdminTrackingPage() {
 }
 
 function AdminTrackingContent() {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const [range, setRange] = useState<RangeKey>(7);
   const [hideOwn, setHideOwn] = useState(true);
   const [report, setReport] = useState<Report | null>(null);
@@ -318,6 +375,81 @@ function AdminTrackingContent() {
                   </div>
                 ))}
               </div>
+            )}
+          </section>
+
+          {/* Letzte Projekte & Generierungen (Owner-Auftrag 28.12.2026) */}
+          <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+            <h2 className="text-lg font-bold text-gray-900">{t.admin_letzte_title}</h2>
+            <p className="mt-1 text-xs text-gray-400">{t.admin_letzte_note}</p>
+            {(report.letzteEintraege ?? []).length === 0 ? (
+              <p className="py-6 text-center text-sm text-gray-400">{t.admin_letzte_empty}</p>
+            ) : (
+              <ul className="mt-4 divide-y divide-gray-100">
+                {(report.letzteEintraege ?? []).map((e) => {
+                  const kanalLabel = tAny[KANAL_LABEL_KEYS[e.kanal] ?? ""] ?? (e.kanal || "—");
+                  const stilLabel = e.details?.hintergrundStil
+                    ? hintergrundStilLabel(e.details.hintergrundStil, locale)
+                    : null;
+                  const detailsTeile = e.details
+                    ? [
+                        e.details.pinAnzahl != null
+                          ? t.admin_letzte_pins.replace("%d", String(e.details.pinAnzahl))
+                          : null,
+                        e.details.mockupHinweis
+                          ? (tAny[MOCKUP_HINWEIS_KEYS[e.details.mockupHinweis] ?? ""] ??
+                            e.details.mockupHinweis)
+                          : null,
+                        stilLabel ? t.paket_hintergrund_chip.replace("%s", stilLabel) : null,
+                      ].filter((x): x is string => Boolean(x))
+                    : [];
+                  return (
+                    <li key={e.quelleId} className="flex items-start gap-4 py-3">
+                      {e.vorschau && (
+                        <img
+                          src={e.vorschau}
+                          alt=""
+                          loading="lazy"
+                          className="h-16 w-16 shrink-0 rounded-lg border border-gray-100 bg-white object-cover"
+                        />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-700">
+                            {kanalLabel}
+                          </span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                              e.istTest
+                                ? "bg-amber-100 text-amber-700"
+                                : "bg-green-100 text-green-700"
+                            }`}
+                          >
+                            {e.istTest ? t.admin_letzte_badge_test : t.admin_letzte_badge_echt}
+                          </span>
+                          <span className="text-xs text-gray-400">
+                            {formatBerlin(e.zeit, locale)}
+                          </span>
+                        </div>
+                        <p
+                          className="mt-1 truncate text-sm font-semibold text-gray-900"
+                          title={e.titel}
+                        >
+                          {e.titel || t.admin_letzte_ohne_titel}
+                        </p>
+                        {e.auszug && (
+                          <p className="truncate text-xs text-gray-500" title={e.auszug}>
+                            {e.auszug}
+                          </p>
+                        )}
+                        {detailsTeile.length > 0 && (
+                          <p className="mt-1 text-xs text-gray-400">{detailsTeile.join(" · ")}</p>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
           </section>
         </>

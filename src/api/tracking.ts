@@ -8,6 +8,7 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 import { qGetTrackingReport } from "../db/queries";
 import { OWNER_USER_ID, TEST_USER_IDS } from "../lib/tracking";
 import type { AdminFotoPin } from "../lib/foto-pin/speicher";
+import type { LetzterEintrag } from "../lib/admin/letzte-projekte";
 
 let jwks: ReturnType<typeof createRemoteJWKSet> | null = null;
 function clerkFrontendApiOrigin(): string | null {
@@ -111,5 +112,27 @@ export async function handleTrackingApi(
   } catch (err) {
     console.error("[admin-tracking] foto pins failed:", err);
   }
-  return Response.json({ ...report, fotoPins });
+  // Letzte 20 Nutzer-Projekte/Generierungen (Owner-Auftrag 2026-12-28, Vorgabe
+  // docs/admin-letzte-projekte-2026-12-28.md): zusammengeführt aus `projects`,
+  // `paket_runs` und `generated_images`, nur lesend, kein KI-Aufruf, keine
+  // Einheit. Best-effort wie `fotoPins`: scheitert die Liste, bleibt der
+  // Tracking-Bericht vollständig. Testkonten (Owner + TEST_USER_IDS) folgen
+  // demselben Schalter `hideOwnerTest` (Standard: ausgeblendet).
+  let letzteEintraege: LetzterEintrag[] = [];
+  try {
+    const { initDb, dbSchemaReady } = await import("../db/init");
+    await initDb();
+    if (dbSchemaReady()) {
+      const { getDb } = await import("../db/index");
+      const { liesLetzteEintraege } = await import("../lib/admin/letzte-projekte");
+      letzteEintraege = await liesLetzteEintraege(getDb() as never, {
+        limit: 20,
+        hideOwnerTest,
+        testUserIds: TEST_USER_IDS,
+      });
+    }
+  } catch (err) {
+    console.error("[admin-tracking] letzte Eintraege failed:", err);
+  }
+  return Response.json({ ...report, fotoPins, letzteEintraege });
 }
