@@ -360,6 +360,33 @@ export async function komprimiereProduktbild(
 export const PAKET_SZENENBILD_MAX_BYTES = 250 * 1024;
 
 /**
+ * Obergrenze des Referenzbilds für `images.edit` (Binärbytes, 29.12.2026):
+ * ein 2,8-MB-PNG als Referenz riss die Verbindung ab (`terminated`); ein
+ * 262-KB-JPEG lief durch. Die drei erfolgreichen Becher-Läufe (27.12.) lagen
+ * bei ~265 KB.
+ */
+export const PAKET_REFERENZ_MAX_BYTES = 300 * 1024;
+
+/**
+ * Ist der Fehler ein Verbindungs-/Netzwerkabbruch (dann lohnt EIN
+ * Wiederholungsaufruf) — und kein Inhaltsfehler der API? Geprüft wird die
+ * Meldung, weil die OpenAI-SDK den Abbruch je nach Laufzeit anders benennt
+ * (`terminated`, `fetch failed`, `socket hang up`).
+ */
+export function istNetzwerkFehler(err: unknown): boolean {
+  const e = err as { name?: string; code?: string; message?: string } | null;
+  if (!e) return false;
+  if (e.name === 'APIConnectionError' || e.name === 'APIConnectionTimeoutError' || e.name === 'AbortError') {
+    return true;
+  }
+  if (e.code && ['ECONNRESET', 'ETIMEDOUT', 'EPIPE', 'ECONNREFUSED', 'UND_ERR_SOCKET'].includes(e.code)) {
+    return true;
+  }
+  const msg = String(e.message ?? '');
+  return /terminated|fetch failed|socket hang up|ECONNRESET|ETIMEDOUT|EPIPE|network|aborted/i.test(msg);
+}
+
+/**
  * KI-Pin-Design (29.12.2026): Zielgröße je Design-Bild (Binärbytes) in der
  * Zeile — drei Bilder à ≤ 100 KB Binär (≈ 133 KB Base64) passen zusammen mit
  * dem Produktbild unter die 1-MB-Grenze (`PAKET_ZEILE_MAX_BYTES`). Reicht der
@@ -440,6 +467,12 @@ export async function runPaket(
      */
     bildErzeugen: (prompt: string, referenz?: string) => Promise<{ url: string }>;
     /**
+     * Referenzbild VOR `images.edit` komprimieren (JPEG, ≤ 300 KB). Grund: ein
+     * 2,8-MB-PNG als Referenz hat am 29.12.2026 den Aufruf mit `terminated`
+     * abgerissen. Fehlt die Funktion (Tests), bleibt das Foto unverändert.
+     */
+    referenzVorbereiten?: (dataUrl: string) => Promise<string>;
+    /**
      * Textprüfung (Vision, A.4): transkribiert die Überschrift im Bild und
      * vergleicht sie normalisiert. Fehlt sie, gilt jedes Design als ungeprüft
      * (fail-closed) ⇒ Rückfall auf den Renderer, kein KI-Design.
@@ -489,6 +522,20 @@ export async function runPaket(
   const photoBytes = photoDataUrl
     ? new Uint8Array(Buffer.from(parseImageDataUrl(photoDataUrl)!.base64, 'base64'))
     : null;
+
+  // Referenzbild für die KI-Aufrufe: VOR `images.edit` komprimieren (JPEG,
+  // ≤ 300 KB). Ein 2,8-MB-PNG als Referenz hat am 29.12.2026 den Aufruf mit
+  // `terminated` abgerissen; mit einem 262-KB-JPEG lief derselbe Lauf durch.
+  // Scheitert die Kompression, bleibt das vorbereitete Foto unverändert.
+  let referenzDataUrl: string | null = photoDataUrl;
+  if (photoDataUrl && deps.referenzVorbereiten) {
+    try {
+      referenzDataUrl = await deps.referenzVorbereiten(photoDataUrl);
+    } catch (err) {
+      console.warn('[paket] Referenzbild nicht komprimierbar:', (err as Error).message);
+      referenzDataUrl = photoDataUrl;
+    }
+  }
 
   const pins: PaketPinErgebnis[] = paket.pins.map((pin) => ({
     index: pin.index,
@@ -541,11 +588,27 @@ export async function runPaket(
     });
     if (!prompt) return;
     for (let versuch = 0; versuch < 2; versuch++) {
-      let bildUrl: string;
-      try {
-        bildUrl = (await deps.bildErzeugen(prompt, photoBytes ? (photoDataUrl ?? undefined) : undefined)).url;
-      } catch (err) {
-        console.error('[paket] KI-Pin-Design fehlgeschlagen:', (err as Error).message);
+      // Netzwerkfehler je Pin EINMAL wiederholen (29.12.2026): ein abgerissenes
+      // Verbindung (`terminated`) brach sonst den ganzen Lauf ab.
+      let bildUrl: string | null = null;
+      let letzterFehler: unknown = null;
+      for (let netzVersuch = 0; netzVersuch < 2 && bildUrl === null; netzVersuch++) {
+        try {
+          bildUrl = (await deps.bildErzeugen(prompt, photoBytes ? (referenzDataUrl ?? undefined) : undefined)).url;
+        } catch (err) {
+          letzterFehler = err;
+          if (netzVersuch === 0 && istNetzwerkFehler(err)) {
+            console.warn(
+              '[paket] KI-Pin-Design Netzwerkfehler — ein Wiederholungsaufruf:',
+              (err as Error).message,
+            );
+            continue;
+          }
+          break;
+        }
+      }
+      if (bildUrl === null) {
+        console.error('[paket] KI-Pin-Design fehlgeschlagen:', (letzterFehler as Error)?.message);
         throw new PaketError(
           'bild_failed',
           'Das Pin-Design konnte nicht erzeugt werden. Es wurde nichts gebucht.',
@@ -586,7 +649,7 @@ export async function runPaket(
     if (rueckfallBasis) return rueckfallBasis;
     if (photoBytes && hintergrundStil && photoDataUrl) {
       try {
-        const url = (await deps.bildErzeugen(hintergrundSzenePrompt(hintergrundStil), photoDataUrl)).url;
+        const url = (await deps.bildErzeugen(hintergrundSzenePrompt(hintergrundStil), referenzDataUrl ?? undefined)).url;
         const parsed = parseImageDataUrl(url);
         if (!parsed) return null;
         szeneBildBytes = new Uint8Array(Buffer.from(parsed.base64, 'base64'));
@@ -802,6 +865,15 @@ export const runPaketServer = createServerFn({ method: 'POST' })
         bildErzeugen: (prompt, referenz) => generateImage(prompt, '2:3', referenz),
         // Textprüfung (A.4): Vision-Transkription der Überschrift, Textaufruf.
         bildTextPruefen: pruefePinDesignText,
+        // Referenzbild VOR images.edit auf JPEG ≤ 300 KB bringen (29.12.2026).
+        referenzVorbereiten: async (dataUrl) => {
+          const parsed = parseImageDataUrl(dataUrl);
+          if (!parsed) return dataUrl;
+          return komprimiereProduktbild(
+            new Uint8Array(Buffer.from(parsed.base64, 'base64')),
+            PAKET_REFERENZ_MAX_BYTES,
+          );
+        },
         vorpruefen: async () => {
           if (istOwner) return;
           const jetzt = await guard.getUsageInfo(clerkId);
