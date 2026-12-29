@@ -28,7 +28,11 @@ import {
   type PaketHintergrundId,
 } from '~/lib/kampagne/paket-hintergrund';
 import { runPaketServer, type PaketErgebnis } from '~/lib/kampagne/paket-server';
-import { loadPaketServer } from '~/lib/kampagne/paket-speicher';
+import {
+  listPaketeServer,
+  loadPaketServer,
+  type PaketListeEintrag,
+} from '~/lib/kampagne/paket-speicher';
 import { downscalePhoto } from '~/lib/kampagne/pin-client';
 import { buildZip, dataUrlToBytes, downloadBytes, pinFileName } from '~/lib/kampagne/pin-export';
 import {
@@ -95,6 +99,11 @@ function PaketInhalt() {
   const [exportFehler, setExportFehler] = useState(false);
   // Zeitpunkt der Wiederherstellung aus der Datenbank (null = frischer Lauf).
   const [wiederhergestellt, setWiederhergestellt] = useState<string | null>(null);
+  // „Meine Pakete" (Owner-Bonus 29.12.2026): frühere Läufe als Liste — nur lesend.
+  const [pakete, setPakete] = useState<PaketListeEintrag[]>([]);
+  const [oeffnetId, setOeffnetId] = useState<number | null>(null);
+  // Ein Klick in der Liste gewinnt immer gegen das automatische Laden beim Öffnen.
+  const manuellGewaehltRef = useRef(false);
   // Bearbeitung im Browser: kein Serveraufruf, keine Einheit, kein KI-Aufruf.
   const [titel, setTitel] = useState('');
   const [beschreibung, setBeschreibung] = useState('');
@@ -153,6 +162,20 @@ function PaketInhalt() {
     setPinBeschreibung(textMap);
   }, []);
 
+  // „Meine Pakete": frühere Läufe dieses Nutzers als Liste (neueste zuerst).
+  // Reines Lesen — kein KI-Aufruf, keine Einheit.
+  const paketeLaden = useCallback(async () => {
+    try {
+      setPakete(await listPaketeServer());
+    } catch (err) {
+      console.warn('[paket] Frühere Pakete nicht ladbar:', (err as Error).message);
+    }
+  }, []);
+
+  useEffect(() => {
+    void paketeLaden();
+  }, [paketeLaden]);
+
   // Beim Öffnen: das letzte gespeicherte Paket dieses Nutzers laden. Reines
   // Lesen — kein KI-Aufruf, keine Einheit. Fehlt eines oder ist es nicht
   // lesbar, bleibt die Seite im Eingabe-Zustand (kein Fehler, nichts erfunden).
@@ -160,10 +183,12 @@ function PaketInhalt() {
     let aktiv = true;
     void (async () => {
       try {
-        const record = await loadPaketServer();
+        const record = await loadPaketServer({ data: { id: null } });
         if (!aktiv || !record) return;
         // Ein bereits laufender/frischer Lauf gewinnt immer.
         if (ergebnisRef.current || laeuft) return;
+        // Ein Klick in „Meine Pakete" gewinnt gegen das automatische Laden.
+        if (manuellGewaehltRef.current) return;
         uebernehmen(record.paket);
         setWiederhergestellt(record.gespeichertAm || '');
       } catch (err) {
@@ -176,6 +201,35 @@ function PaketInhalt() {
     // Nur beim ersten Rendern laden.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uebernehmen]);
+
+  /**
+   * Ein früheres Paket aus „Meine Pakete" öffnen: lädt genau diese Zeile des
+   * angemeldeten Nutzers (Server prüft die Clerk-ID aus der Sitzung) — reines
+   * Lesen, kein KI-Aufruf, keine Einheit.
+   */
+  const paketOeffnen = useCallback(
+    async (id: number) => {
+      if (laeuft) return;
+      manuellGewaehltRef.current = true;
+      setOeffnetId(id);
+      setFehler(null);
+      try {
+        const record = await loadPaketServer({ data: { id } });
+        if (!record) {
+          setFehler(t.paket_meine_nicht_gefunden);
+          return;
+        }
+        uebernehmen(record.paket);
+        setWiederhergestellt(record.gespeichertAm || '');
+        setExportFehler(false);
+      } catch (err) {
+        setFehler((err as Error)?.message || t.paket_meine_fehler);
+      } finally {
+        setOeffnetId(null);
+      }
+    },
+    [laeuft, t.paket_meine_fehler, t.paket_meine_nicht_gefunden, uebernehmen],
+  );
 
   // Foto-zu-Pin (Owner-Auftrag 2026-12-03): Kommt der Besucher über den CTA unter
   // seinem Gratis-Pin, liegen Foto und Produktname als Token bereit (24 h gültig).
@@ -227,6 +281,8 @@ function PaketInhalt() {
       });
       uebernehmen(res);
       setWiederhergestellt(null);
+      // Der neue Lauf steht jetzt auch in „Meine Pakete" (Liste neu lesen).
+      void paketeLaden();
     } catch (err) {
       const message = (err as Error)?.message ?? '';
       setFehler(message || t.paket_fehler_allgemein);
@@ -236,7 +292,7 @@ function PaketInhalt() {
       setLaeuft(false);
       setStartZeit(null);
     }
-  }, [foto, idee, laeuft, stil, t.paket_fehler_allgemein, uebernehmen]);
+  }, [foto, idee, laeuft, paketeLaden, stil, t.paket_fehler_allgemein, uebernehmen]);
 
   // Der Preis VOR dem Klick kommt aus derselben Funktion wie die Buchung im
   // Server (`paketEinheiten`) — 3 ohne Foto, 2 mit Foto, 3 mit Foto + KI-Hintergrund.
@@ -444,6 +500,52 @@ function PaketInhalt() {
           </p>
         )}
       </section>
+
+      {/* ── „Meine Pakete" (Owner-Bonus 29.12.2026) ────────────────────────── */}
+      {/* Frühere Läufe dieses Nutzers: Datum, Idee, Pin-Anzahl, Vorschaubild.
+          Ein Klick lädt genau dieses Paket — nur lesend, ohne neue Einheit. */}
+      {pakete.length > 0 && (
+        <section data-testid="paket-meine" className="mt-4 rounded-xl border border-gray-200 bg-white p-4">
+          <h2 className="text-base font-bold text-gray-900">{t.paket_meine_titel}</h2>
+          <p className="mt-1 text-xs text-gray-600">{t.paket_meine_hinweis}</p>
+          <ul className="mt-3 space-y-2">
+            {pakete.map((eintrag) => (
+              <li key={eintrag.id}>
+                <button
+                  type="button"
+                  data-testid={`paket-mein-${eintrag.id}`}
+                  disabled={laeuft || oeffnetId !== null}
+                  onClick={() => void paketOeffnen(eintrag.id)}
+                  className="flex w-full items-center gap-3 rounded-lg border border-gray-200 bg-white p-2 text-left hover:border-purple-400 disabled:opacity-50"
+                >
+                  {eintrag.vorschau ? (
+                    <img
+                      src={eintrag.vorschau}
+                      alt=""
+                      className="h-16 w-12 shrink-0 rounded border border-gray-200 object-cover"
+                    />
+                  ) : (
+                    <span className="h-16 w-12 shrink-0 rounded border border-gray-200 bg-gray-100" />
+                  )}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold text-gray-900">
+                      {eintrag.produktIdee || t.paket_meine_ohne_idee}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-gray-600">
+                      {eintrag.gespeichertAm ? formatDateTime(eintrag.gespeichertAm, locale) : '—'}
+                      {' · '}
+                      {t.paket_meine_pins.replace('%d', String(eintrag.pinAnzahl))}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-xs font-semibold text-purple-700">
+                    {oeffnetId === eintrag.id ? t.paket_meine_laedt : t.paket_meine_oeffnen}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {ergebnis && (
         <>

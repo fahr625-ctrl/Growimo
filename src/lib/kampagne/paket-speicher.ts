@@ -490,19 +490,32 @@ async function renderePaket(
   };
 }
 
-/** Jüngstes Paket DIESES Nutzers lesen (`null` = noch keins gespeichert). */
-export async function readLetztesPaket(
+/**
+ * Ein Paket DIESES Nutzers lesen und aufbereiten (wie beim Neuladen).
+ * `id === null` → jüngste Zeile, sonst genau diese Zeile. Die Clerk-ID aus der
+ * Sitzung steht in JEDER WHERE-Klausel — fremde IDs laufen ins Leere.
+ */
+async function lesePaketZeile(
   sql: PaketSqlTag,
   clerkId: string,
+  id: number | null,
   deps: PaketLadeDeps,
 ): Promise<PaketRecord | null> {
-  const rows = await sql`
-    SELECT paket, created_at
-    FROM paket_runs
-    WHERE clerk_id = ${clerkId}
-    ORDER BY created_at DESC, id DESC
-    LIMIT 1
-  `;
+  const rows =
+    id === null
+      ? await sql`
+          SELECT paket, created_at
+          FROM paket_runs
+          WHERE clerk_id = ${clerkId}
+          ORDER BY created_at DESC, id DESC
+          LIMIT 1
+        `
+      : await sql`
+          SELECT paket, created_at
+          FROM paket_runs
+          WHERE clerk_id = ${clerkId} AND id = ${id}
+          LIMIT 1
+        `;
   if (rows.length === 0) return null;
   const zeile = parsePaket(rows[0].paket);
   if (!zeile) return null;
@@ -514,11 +527,181 @@ export async function readLetztesPaket(
   return { paket: await renderePaket(zeile, deps), gespeichertAm };
 }
 
+/** Jüngstes Paket DIESES Nutzers lesen (`null` = noch keins gespeichert). */
+export async function readLetztesPaket(
+  sql: PaketSqlTag,
+  clerkId: string,
+  deps: PaketLadeDeps,
+): Promise<PaketRecord | null> {
+  return lesePaketZeile(sql, clerkId, null, deps);
+}
+
+/** Ein bestimmtes Paket DIESES Nutzers öffnen (nur eigene Zeile, sonst `null`). */
+export async function readPaketById(
+  sql: PaketSqlTag,
+  clerkId: string,
+  id: number,
+  deps: PaketLadeDeps,
+): Promise<PaketRecord | null> {
+  if (!Number.isInteger(id) || id <= 0) return null;
+  return lesePaketZeile(sql, clerkId, id, deps);
+}
+
+// ── Liste „Meine Pakete" (Owner-Bonus 29.12.2026) ────────────────────────────
+// Für die Liste werden die Zeilen NICHT komplett gerendert (das wäre 20×
+// sharp-Arbeit und ein paar MB Antwort): nur Kopf, Pin-Anzahl und EIN
+// Bildkandidat, serverseitig auf ~160 px verkleinert. Nur lesend, keine Einheit.
+
+/** Ein Eintrag der Liste „Meine Pakete". */
+export interface PaketListeEintrag {
+  id: number;
+  produktIdee: string;
+  gespeichertAm: string;
+  pinAnzahl: number;
+  /** Kleines Vorschaubild (JPEG-Data-URL, ~160 px breit) oder null. */
+  vorschau: string | null;
+}
+
+/** Höchstens so viele frühere Pakete zeigt die Liste (neueste zuerst). */
+export const PAKET_LISTE_MAX = 20;
+
+/** Breite des Vorschaubilds in der Liste (Pixel). */
+const PAKET_VORSCHAU_BREITE = 160;
+
+/**
+ * Frühere Pakete DIESES Nutzers auflisten — neueste zuerst, max. 20.
+ * Gelesen wird bewusst NICHT das ganze `paket`-JSON, sondern nur, was die
+ * Liste braucht: Idee, Pin-Anzahl und der erste Bildkandidat
+ * (KI-Pin-Design → altes Inline-Bild → Szenen-Bild → Produktfoto).
+ */
+export async function readPaketListe(
+  sql: PaketSqlTag,
+  clerkId: string,
+  vorschauBauen: (dataUrl: string) => Promise<string | null>,
+): Promise<PaketListeEintrag[]> {
+  const rows = await sql`
+    SELECT
+      id,
+      created_at,
+      COALESCE(NULLIF(produkt_idee, ''), paket->'etsy'->>'titel', '') AS idee,
+      CASE WHEN jsonb_typeof(paket->'pins') = 'array'
+        THEN jsonb_array_length(paket->'pins') ELSE 0 END AS pin_anzahl,
+      COALESCE(
+        paket->'pinDesign'->'bilder'->>0,
+        paket->'pins'->0->>'dataUrl',
+        paket->>'szeneBild',
+        paket->>'bild'
+      ) AS vorschau
+    FROM paket_runs
+    WHERE clerk_id = ${clerkId}
+    ORDER BY created_at DESC, id DESC
+    LIMIT ${PAKET_LISTE_MAX}
+  `;
+  const liste: PaketListeEintrag[] = [];
+  for (const zeile of rows) {
+    const id = Number(zeile.id);
+    if (!Number.isInteger(id) || id <= 0) continue;
+    const roh = typeof zeile.vorschau === 'string' ? zeile.vorschau : null;
+    let vorschau: string | null = null;
+    if (roh) {
+      try {
+        vorschau = await vorschauBauen(roh);
+      } catch (err) {
+        console.warn('[paket] Vorschaubild nicht verkleinerbar:', (err as Error).message);
+      }
+    }
+    liste.push({
+      id,
+      produktIdee: typeof zeile.idee === 'string' ? zeile.idee : '',
+      gespeichertAm: isoOf(zeile.created_at),
+      pinAnzahl: Number(zeile.pin_anzahl) || 0,
+      vorschau,
+    });
+  }
+  return liste;
+}
+
+/** Data-URL → kleines JPEG-Vorschaubild (nur serverseitig, `sharp`). */
+export async function paketVorschauVerkleinern(dataUrl: string): Promise<string | null> {
+  const bytes = dataUrlBytes(dataUrl);
+  if (!bytes) return null;
+  const { loadSharp } = await import('./sharp-loader');
+  const sharp = await loadSharp();
+  const jpeg = await sharp(Buffer.from(bytes))
+    .resize({ width: PAKET_VORSCHAU_BREITE, withoutEnlargement: true })
+    .jpeg({ quality: 70 })
+    .toBuffer();
+  return `data:image/jpeg;base64,${jpeg.toString('base64')}`;
+}
+
 // ── ServerFn-Hülle (Sitzung → Clerk-ID) ──────────────────────────────────────
 
-/** Letztes Paket des angemeldeten Nutzers laden — nur lesend, ohne Einheit. */
-export const loadPaketServer = createServerFn({ method: 'GET' }).handler(
-  async (): Promise<PaketRecord | null> => {
+/** Server-only Module erst hier laden: `pin-font` (`node:fs`) und `compose` (`sharp`). */
+async function paketLadeDeps(): Promise<PaketLadeDeps> {
+  const { ensurePinFonts } = await import('./pin-font');
+  const { composeMockup } = await import('~/lib/mockup/compose');
+  const { findeVorlage } = await import('~/lib/mockup/vorlagen');
+  const { eingebetteteVorlage, mockupVorlagenVerzeichnis } = await import('~/lib/mockup/vorlagen-einbettung');
+  return {
+    schriftenBereitstellen: ensurePinFonts,
+    mockupKomponieren: async (foto, vorlage) => {
+      try {
+        // Wie `/api/mockup`: eingebettete Vorlage + ihr Verzeichnis. Ohne sie
+        // sucht `composeMockup` im Funktionsordner nach `public/` — im
+        // Vercel-Artefakt liegt dort nichts („Vorlage fehlt: …", 25.12.2026).
+        const katalog = findeVorlage(vorlage);
+        if (!katalog) throw new Error(`Unbekannte Vorlage „${vorlage}".`);
+        const vorlageDef = eingebetteteVorlage(katalog);
+        if (!vorlageDef) throw new Error(`Vorlage „${katalog.name}" ist im Build nicht eingebettet.`);
+        const ergebnis = await composeMockup({
+          vorlage: katalog.id,
+          vorlageDef,
+          vorlagenVerzeichnis: mockupVorlagenVerzeichnis(),
+          design: foto,
+        });
+        return {
+          dataUrl: `data:image/png;base64,${ergebnis.png.toString('base64')}`,
+          breite: ergebnis.breite,
+          hoehe: ergebnis.hoehe,
+          vorlage,
+        };
+      } catch (err) {
+        console.error('[paket] Mockup beim Laden nicht neu baubar:', (err as Error).message);
+        return null;
+      }
+    },
+  };
+}
+
+/** Frühere Pakete des angemeldeten Nutzers (neueste zuerst, max. 20) — nur lesend. */
+export const listPaketeServer = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<PaketListeEintrag[]> => {
+    const { requireUserIdFromServerFn } = await import('~/lib/usage-guard');
+    const clerkId = await requireUserIdFromServerFn();
+    const { getDb } = await import('~/db/index');
+    const sql = getDb() as unknown as PaketSqlTag;
+    return readPaketListe(sql, clerkId, paketVorschauVerkleinern);
+  },
+);
+
+/** Paket-ID aus der ServerFn-Eingabe: positive Ganzzahl oder `null` (dann „letztes"). */
+export function paketIdAusEingabe(input: unknown): number | null {
+  const roh = (input as { id?: unknown } | null)?.id;
+  if (typeof roh === 'number' && Number.isInteger(roh) && roh > 0) return roh;
+  if (typeof roh === 'string' && /^\d+$/.test(roh)) {
+    const id = Number(roh);
+    return Number.isInteger(id) && id > 0 ? id : null;
+  }
+  return null;
+}
+
+/**
+ * Paket des angemeldeten Nutzers laden — ohne `id` das letzte, mit `id` genau
+ * dieses (nur die eigene Zeile). Nur lesend, ohne Einheit.
+ */
+export const loadPaketServer = createServerFn({ method: 'GET' })
+  .validator((input: unknown): { id: number | null } => ({ id: paketIdAusEingabe(input) }))
+  .handler(async ({ data }): Promise<PaketRecord | null> => {
     const { requireUserIdFromServerFn } = await import('~/lib/usage-guard');
     const clerkId = await requireUserIdFromServerFn();
     const { getDb } = await import('~/db/index');
@@ -526,38 +709,8 @@ export const loadPaketServer = createServerFn({ method: 'GET' }).handler(
 
     // Server-only Module erst hier: `pin-font` (`node:fs`) und `compose`
     // (`sharp`) dürfen nie in den Client-Graphen geraten.
-    const { ensurePinFonts } = await import('./pin-font');
-    const { composeMockup } = await import('~/lib/mockup/compose');
-    const { findeVorlage } = await import('~/lib/mockup/vorlagen');
-    const { eingebetteteVorlage, mockupVorlagenVerzeichnis } = await import('~/lib/mockup/vorlagen-einbettung');
-    return readLetztesPaket(sql, clerkId, {
-      schriftenBereitstellen: ensurePinFonts,
-      mockupKomponieren: async (foto, vorlage) => {
-        try {
-          // Wie `/api/mockup`: eingebettete Vorlage + ihr Verzeichnis. Ohne sie
-          // sucht `composeMockup` im Funktionsordner nach `public/` — im
-          // Vercel-Artefakt liegt dort nichts („Vorlage fehlt: …", 25.12.2026).
-          const katalog = findeVorlage(vorlage);
-          if (!katalog) throw new Error(`Unbekannte Vorlage „${vorlage}".`);
-          const vorlageDef = eingebetteteVorlage(katalog);
-          if (!vorlageDef) throw new Error(`Vorlage „${katalog.name}" ist im Build nicht eingebettet.`);
-          const ergebnis = await composeMockup({
-            vorlage: katalog.id,
-            vorlageDef,
-            vorlagenVerzeichnis: mockupVorlagenVerzeichnis(),
-            design: foto,
-          });
-          return {
-            dataUrl: `data:image/png;base64,${ergebnis.png.toString('base64')}`,
-            breite: ergebnis.breite,
-            hoehe: ergebnis.hoehe,
-            vorlage,
-          };
-        } catch (err) {
-          console.error('[paket] Mockup beim Laden nicht neu baubar:', (err as Error).message);
-          return null;
-        }
-      },
-    });
-  },
-);
+    const deps = await paketLadeDeps();
+    return data.id === null
+      ? readLetztesPaket(sql, clerkId, deps)
+      : readPaketById(sql, clerkId, data.id, deps);
+  });

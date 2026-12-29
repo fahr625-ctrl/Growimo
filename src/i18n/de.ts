@@ -3085,6 +3085,16 @@ export const de = {
     'Dein letztes Paket vom %s ist wieder da — aus deinem Konto geladen, ohne neue KI-Anfrage und ohne neue Einheit.',
   paket_wiederhergestellt_ohne_datum:
     'Dein letztes Paket ist wieder da — aus deinem Konto geladen, ohne neue KI-Anfrage und ohne neue Einheit.',
+  // ── „Meine Pakete" im Paket-Tool (Owner-Bonus 29.12.2026) ────────────────
+  paket_meine_titel: 'Meine Pakete',
+  paket_meine_hinweis:
+    'Frühere Pakete öffnen — kostenlos, ohne neue KI-Anfrage und ohne neue Einheit.',
+  paket_meine_pins: '%d Pins',
+  paket_meine_oeffnen: 'Öffnen',
+  paket_meine_laedt: 'Lädt …',
+  paket_meine_ohne_idee: 'Ohne Produkt-Idee',
+  paket_meine_fehler: 'Das Paket konnte nicht geladen werden. Es wurde nichts gebucht.',
+  paket_meine_nicht_gefunden: 'Dieses Paket wurde nicht gefunden.',
   paket_fehler_allgemein: 'Das Paket konnte nicht erstellt werden. Es wurde nichts gebucht.',
   sidebar_paket: 'Komplettes Paket',
   meta_app_paket_title: 'Komplettes Kampagnen-Paket — Growimo',
