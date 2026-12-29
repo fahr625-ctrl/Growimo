@@ -827,30 +827,6 @@ function BillingContent() {
           </div>
         )}
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          {BILDPAKETE.map((p) => (
-            <div key={p.lookupKey} className="rounded-xl border border-gray-200 bg-gray-50 p-4">
-              <p className="text-2xl font-extrabold text-gray-900">
-                {formatMoney(p.preisCent, 'eur', locale)}
-              </p>
-              <p className="mt-1 text-sm font-semibold text-gray-700">
-                {t.bildpaket_bilder.replace('%d', String(p.bilder))}
-              </p>
-              <p className="mt-1 text-xs text-gray-500">{t.bildpaket_einmalig}</p>
-              <button
-                type="button"
-                onClick={() => handleBuyPaket(p.lookupKey)}
-                disabled={paketLoading !== null || isBlockedBillingCountry(billingCountry)}
-                className={`mt-3 inline-flex w-full items-center justify-center rounded-lg bg-gray-900 px-3 py-2 text-sm font-semibold text-white transition-all hover:bg-gray-800 ${
-                  paketLoading !== null ? 'cursor-wait opacity-60' : ''
-                }`}
-              >
-                {paketLoading === p.lookupKey ? t.billing_redirecting : t.bildpaket_kaufen}
-              </button>
-            </div>
-          ))}
-        </div>
-
         {consentRequired && (
           <div
             className={`mt-4 rounded-xl border p-3 ${
@@ -890,6 +866,29 @@ function BillingContent() {
 
         <div className="mt-3">
           <BillingCountryField value={billingCountry} onChange={setBillingCountry} />
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          {BILDPAKETE.map((p) => (
+            <div key={p.lookupKey} className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+              <p className="text-2xl font-extrabold text-gray-900">
+                {formatMoney(p.preisCent, 'eur', locale)}
+              </p>
+              <p className="mt-1 text-sm font-semibold text-gray-700">
+                {t.bildpaket_bilder.replace('%d', String(p.bilder))}
+              </p>
+              <p className="mt-1 text-xs text-gray-500">{t.bildpaket_einmalig}</p>
+              <button
+                type="button"
+                onClick={() => handleBuyPaket(p.lookupKey)}
+                disabled={paketLoading !== null || isBlockedBillingCountry(billingCountry)}
+                className={`mt-3 inline-flex w-full items-center justify-center rounded-lg bg-gray-900 px-3 py-2 text-sm font-semibold text-white transition-all hover:bg-gray-800 ${
+                  paketLoading !== null ? 'cursor-wait opacity-60' : ''
+                }`}
+              >
+                {paketLoading === p.lookupKey ? t.billing_redirecting : t.bildpaket_kaufen}
+              </button>
+            </div>
+          ))}
         </div>
 
         {paketError && (

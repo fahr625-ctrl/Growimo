@@ -602,7 +602,13 @@ function PricingPage() {
           {t.pricing_einmal_subtitle}
         </p>
 
-        <div className="mx-auto mt-6 grid max-w-2xl gap-4 sm:grid-cols-2">
+        {/* Einmalkauf-Wortlaut (eigene Textversion, s. checkout-consent.ts):
+            ohne Häkchen erzeugt `handleBuyPaket` keine Session. */}
+        {paketConsentBlock && (
+          <div className="mx-auto mt-6 max-w-2xl">{paketConsentBlock}</div>
+        )}
+
+        <div className="mx-auto mt-4 grid max-w-2xl gap-4 sm:grid-cols-2">
           {weiterePakete.map((p) => (
             <div
               key={p.lookupKey}
@@ -644,12 +650,6 @@ function PricingPage() {
             </div>
           ))}
         </div>
-
-        {/* Einmalkauf-Wortlaut (eigene Textversion, s. checkout-consent.ts):
-            ohne Häkchen erzeugt `handleBuyPaket` keine Session. */}
-        {paketConsentBlock && (
-          <div className="mx-auto mt-6 max-w-2xl">{paketConsentBlock}</div>
-        )}
 
         {paketError && (
           <p className="mx-auto mt-3 max-w-2xl rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-center text-xs text-red-700">
