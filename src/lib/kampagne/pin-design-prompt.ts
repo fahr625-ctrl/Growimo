@@ -22,7 +22,7 @@ import { de } from '~/i18n/de';
 import { hintergrundStil, type PaketHintergrundId } from './paket-hintergrund';
 
 /** Obergrenze des Prompts (die Route trimmt nur, sie begrenzt nicht). */
-export const PIN_DESIGN_PROMPT_MAX = 2200;
+export const PIN_DESIGN_PROMPT_MAX = 2400;
 
 export interface PinDesignPromptInput {
   /** Die Überschrift, die WÖRTLICH im Bild stehen soll. */
@@ -89,6 +89,10 @@ export function pinDesignPrompt(input: PinDesignPromptInput): string | null {
   ].filter(Boolean);
 
   const prompt = teile.join(' ');
-  const mitSperre = input.mitFoto ? `${prompt} ${de.image_studio_prompt_reference_lock}` : prompt;
-  return mitSperre.slice(0, PIN_DESIGN_PROMPT_MAX);
+  // Die Produkttreue-Sperre wird NIE abgeschnitten: erst den Prompt kürzen,
+  // dann die Sperre vollständig anhängen (sonst fehlte bei langer Produktidee
+  // das Ende der Sperre — und damit der Schutz des Produkts).
+  const sperre = input.mitFoto ? ` ${de.image_studio_prompt_reference_lock}` : '';
+  const basis = prompt.slice(0, Math.max(0, PIN_DESIGN_PROMPT_MAX - sperre.length));
+  return `${basis}${sperre}`;
 }
