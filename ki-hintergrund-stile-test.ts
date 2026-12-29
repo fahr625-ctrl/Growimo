@@ -1,24 +1,31 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Test: KI-Hintergrund-Stile im Paket (Owner-Entscheid 27.12.2026)
+//       auf den KI-Pin-Design-Ablauf umgestellt (Owner-Auftrag 29.12.2026)
 // ─────────────────────────────────────────────────────────────────────────────
 // Usage (aus der Repo-Wurzel):
 //   bun ki-hintergrund-stile-test.ts
 //
 // KEIN echter KI-Aufruf, kein Netz, keine DB, keine Buchung: Textaufruf,
-// Bildaufruf, Mockup-Komposition und Buchen sind Attrappen.
+// Bildaufruf, Textprüfung (Vision), Mockup-Komposition und Buchen sind Attrappen.
+//
+// Seit 29.12.2026 gestaltet die Bild-KI JEDEN Pin selbst (`pinDesignPrompt`,
+// 3 Bildaufrufe, mit Foto MIT dem Originalfoto als Referenz), jeder Pin läuft
+// durch die Textprüfung (A.4), bei falschem Text genau EIN Wiederholungsaufruf,
+// danach Rückfall auf den Renderer (Szenen-Bild bei Stil). Der Stil steckt im
+// Design-Prompt (Szene) und die Produkttreue-Sperre wird NIE abgeschnitten.
 //
 // Belegt:
-//   1. `paketEinheiten`: (false,false)=3, (true,false)=2, (true,true)=3 —
-//      Anzeige-Wert = Buchungswert (dieselbe Funktion).
-//   2. Mit Foto + Stil: EIN KI-Aufruf MIT dem Foto als Referenz, Prompt enthält
-//      die Stil-Szene UND den Produkttreue-Baustein; die Pins entstehen aus dem
-//      Szenen-Bild, das Mockup aus dem ORIGINALFOTO; gebucht 3.
-//      Gegenprobe ohne Stil: kein KI-Aufruf, gebucht 2.
-//   3. Fehler im KI-Hintergrund: `bild_failed`, ehrliche Meldung, nichts
-//      gespeichert/gebucht.
-//   4. Speicherform: Neuladen rendert die Pins aus dem Szenen-Bild und das
-//      Mockup aus dem Originalfoto; eine Alt-Zeile ohne Stil lädt wie bisher.
-//   5. Ungültige Stil-ID: `invalid_input`.
+//   1. `paketEinheiten`: (false,false)=3, (true,false)=2, (true,true)=3.
+//   2. Mit Foto + Stil: 3 KI-Bildaufrufe MIT Originalfoto als Referenz, jeder
+//      Prompt trägt Stil-Szene + vollständige Produkttreue-Sperre + Überschrift;
+//      3 Textprüfungen; Pins = KI-Design (1000×1500 PNG), kein Textbalken;
+//      Mockup weiter aus dem ORIGINALFOTO; gebucht 3.
+//   3. Fehler im KI-Bild: `bild_failed`, nichts gespeichert/gebucht.
+//   4. Rückfall bei falschem Text: 2 Versuche je Pin + 1 Szenen-Bild (Stil) =
+//      7 Bildaufrufe, Pins aus dem Renderer.
+//   5. Speicherform v:4 mit `pinDesign` + Stil; Neuladen zeigt die Designs;
+//      Alt-Zeilen (v:3 Szenen-Bild, v:2 Foto) rendern wie bisher.
+//   6. Ungültige Stil-ID: `invalid_input`.
 //
 // Exit-Code 0 nur, wenn alle Checks grün.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -34,6 +41,8 @@ import {
   hintergrundSzenePrompt,
   istHintergrundStil,
 } from './src/lib/kampagne/paket-hintergrund';
+import { PIN_DESIGN_PROMPT_MAX, pinDesignPrompt } from './src/lib/kampagne/pin-design-prompt';
+import { pinDesignAlsPng } from './src/lib/kampagne/pin-design-check';
 import {
   PAKET_SZENENBILD_MAX_BYTES,
   PaketError,
@@ -48,7 +57,7 @@ import { sanitizePinDrafts } from './src/lib/kampagne/pin-drafts';
 import { ensurePinFonts } from './src/lib/kampagne/pin-font';
 import { de } from './src/i18n/de';
 
-const BELEG_DIR = '/home/team/shared/ki-hintergrund-stile-2026-12-27';
+const BELEG_DIR = '/home/team/shared/pin-design';
 const checks: { name: string; ok: boolean; detail: string }[] = [];
 let failures = 0;
 function check(name: string, ok: boolean, detail?: string): void {
@@ -61,36 +70,29 @@ function check(name: string, ok: boolean, detail?: string): void {
 }
 
 // ── Testbilder (deterministisch, ohne Netz) ─────────────────────────────────
-async function testBild(variante: 'foto' | 'szene'): Promise<Uint8Array> {
-  const W = 800;
-  const H = 1200;
-  const raw = Buffer.alloc(W * H * 3);
-  let seed = variante === 'foto' ? 4711 : 99173;
-  const rnd = () => {
-    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-    return seed;
-  };
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const i = (y * W + x) * 3;
-      const s = rnd();
-      const a = (s >> 16) & 0x3f;
-      const b = (s >> 8) & 0x3f;
-      const c = s & 0x3f;
-      // Foto: dunkel/warm — Szene: hell/kühl (klar unterscheidbare Bytes).
-      raw[i] = variante === 'foto' ? 40 + a : 170 + a;
-      raw[i + 1] = variante === 'foto' ? 30 + b : 180 + b;
-      raw[i + 2] = variante === 'foto' ? 20 + c : 200 + c;
-    }
+async function testBild(seed: number, w = 1024, h = 1536): Promise<Uint8Array> {
+  const raw = Buffer.alloc(w * h * 3);
+  let s = seed;
+  for (let i = 0; i < w * h; i++) {
+    s = (s * 1103515245 + 12345) & 0x7fffffff;
+    raw[i * 3] = (s >> 16) & 0x7f;
+    raw[i * 3 + 1] = (s >> 8) & 0x7f;
+    raw[i * 3 + 2] = s & 0x7f;
   }
-  return new Uint8Array(await sharp(raw, { raw: { width: W, height: H, channels: 3 } }).jpeg({ quality: 90 }).toBuffer());
+  return new Uint8Array(await sharp(raw, { raw: { width: w, height: h, channels: 3 } }).png().toBuffer());
 }
 
-const fotoBytes = await testBild('foto');
-const szeneBytes = await testBild('szene');
-const fotoUrl = `data:image/jpeg;base64,${Buffer.from(fotoBytes).toString('base64')}`;
-const szeneUrl = `data:image/jpeg;base64,${Buffer.from(szeneBytes).toString('base64')}`;
+const fotoBytes = await testBild(4711);
+const designBytes = await testBild(99173);
+const fotoUrl = `data:image/png;base64,${Buffer.from(fotoBytes).toString('base64')}`;
+const designUrl = `data:image/png;base64,${Buffer.from(designBytes).toString('base64')}`;
+const png = await pinDesignAlsPng(designBytes);
+const pngUrl = `data:image/png;base64,${Buffer.from(png).toString('base64')}`;
 const bytesOf = (dataUrl: string): Buffer => Buffer.from(dataUrl.split(',')[1], 'base64');
+{
+  const meta = await sharp(Buffer.from(png)).metadata();
+  check('KI-Design wird als 1000x1500 PNG ausgegeben', meta.width === 1000 && meta.height === 1500 && meta.format === 'png', `${meta.width}x${meta.height}`);
+}
 
 // ── 1) Einheiten ────────────────────────────────────────────────────────────
 console.log('\n1) paketEinheiten — eine Quelle für Anzeige und Buchung');
@@ -108,8 +110,8 @@ check('Label de/en', hintergrundStilLabel('natuerlicher-holztisch', 'de') === 'N
   hintergrundStilLabel('natuerlicher-holztisch', 'en') === 'Natural wooden table');
 check('unbekannte ID → kein Stil', hintergrundStil('regenbogen') === null && !istHintergrundStil('regenbogen'));
 
-// ── Prompt-Baustein ─────────────────────────────────────────────────────────
-console.log('\n1b) Stil-Prompt');
+// ── Prompt-Bausteine ────────────────────────────────────────────────────────
+console.log('\n1b) Stil-Prompt (Rückfall-Szenenbild)');
 for (const stil of PAKET_HINTERGRUND_STILE) {
   const prompt = hintergrundSzenePrompt(stil.id);
   check(
@@ -122,6 +124,49 @@ for (const stil of PAKET_HINTERGRUND_STILE) {
 }
 check('Studio-Baustein (ohne Sperre) enthält die Sperre NICHT', !hintergrundSzene('helles-studio').includes(de.image_studio_prompt_reference_lock));
 check('unbekannter Stil → leerer Prompt (fail-closed)', hintergrundSzenePrompt('x') === '');
+
+console.log('\n1c) KI-Pin-Design-Prompt mit Stil');
+for (const stil of PAKET_HINTERGRUND_STILE) {
+  const p = pinDesignPrompt({
+    headline: 'Natur trifft Eleganz',
+    unterzeile: 'Für stilvolle Akzente',
+    produktIdee: 'Weißes Keramik-Reh mit goldenem Geweih',
+    stil: stil.id,
+    mitFoto: true,
+  });
+  check(
+    `Design-Prompt „${stil.id}" trägt Szene + Überschrift + volle Produkttreue-Sperre`,
+    Boolean(p) &&
+      p!.includes(stil.szene) &&
+      p!.includes('„Natur trifft Eleganz"') &&
+      p!.includes(de.image_studio_prompt_reference_lock) &&
+      p!.length <= PIN_DESIGN_PROMPT_MAX,
+    `${p?.length ?? 0} Zeichen`,
+  );
+}
+{
+  // Lead-Fix 29.12.: auch bei sehr langer Produktidee wird die Produkttreue-
+  // Sperre NIE abgeschnitten — es wird der Prompt davor gekürzt.
+  const lang = pinDesignPrompt({
+    headline: 'Natur trifft Eleganz',
+    unterzeile: 'Für stilvolle Akzente',
+    produktIdee: 'Handgefertigtes Keramik-Reh '.repeat(30),
+    stil: 'natuerlicher-holztisch',
+    mitFoto: true,
+  });
+  check(
+    'lange Produktidee: Produkttreue-Sperre bleibt vollständig erhalten',
+    Boolean(lang) &&
+      lang!.includes(de.image_studio_prompt_reference_lock) &&
+      lang!.length <= PIN_DESIGN_PROMPT_MAX,
+    `${lang?.length ?? 0} Zeichen`,
+  );
+}
+check(
+  'Design-Prompt ohne Foto: keine Produkttreue-Sperre',
+  !pinDesignPrompt({ headline: 'Natur trifft Eleganz', stil: 'helles-studio', mitFoto: false })?.includes(de.image_studio_prompt_reference_lock),
+);
+check('Design-Prompt ohne Überschrift → null (fail-closed)', pinDesignPrompt({ headline: '  ', stil: 'helles-studio' }) === null);
 
 // ── Attrappen ───────────────────────────────────────────────────────────────
 const paketJson = {
@@ -147,19 +192,25 @@ interface Lauf {
   ergebnis?: PaketErgebnis;
   fehler?: unknown;
   bildAufrufe: { prompt: string; referenz: string | undefined }[];
+  pruefAufrufe: string[];
   mockupFotos: Uint8Array[];
-  mockupVorlagen: string[];
   gebucht: number;
   buchenAufrufe: number;
-  quelle?: { produktbild: Uint8Array; szeneBild?: Uint8Array | null; hintergrundStil?: string | null };
+  quelle?: {
+    produktbild?: Uint8Array | null;
+    szeneBild?: Uint8Array | null;
+    hintergrundStil?: string | null;
+    pinDesignBilder?: (Uint8Array | null)[];
+  };
 }
 
 async function lauf(opts: {
   mitFoto: boolean;
   stil?: string | null;
   bildFehler?: boolean;
+  pruefung?: () => boolean;
 }): Promise<Lauf> {
-  const out: Lauf = { bildAufrufe: [], mockupFotos: [], mockupVorlagen: [], gebucht: 0, buchenAufrufe: 0 };
+  const out: Lauf = { bildAufrufe: [], pruefAufrufe: [], mockupFotos: [], gebucht: 0, buchenAufrufe: 0 };
   try {
     out.ergebnis = await runPaket(
       {
@@ -175,18 +226,21 @@ async function lauf(opts: {
         schriftenBereitstellen: ensurePinFonts,
         mockupKomponieren: async (foto, vorlage) => {
           out.mockupFotos.push(foto);
-          out.mockupVorlagen.push(vorlage);
           return { dataUrl: 'data:image/png;base64,AA==', breite: 1024, hoehe: 1024, vorlage };
         },
         bildErzeugen: async (prompt, referenz) => {
           out.bildAufrufe.push({ prompt, referenz });
           if (opts.bildFehler) throw new Error('OpenAI 500 (Attrappe)');
-          // Mit Referenz = Szenen-Bild, ohne Referenz = KI-Produktbild (ohne Foto).
-          return { url: referenz ? szeneUrl : szeneUrl };
+          return { url: designUrl };
         },
-        buchen: async (paketErgebnis, quelle) => {
+        bildTextPruefen: async (_bild, erwartet) => {
+          out.pruefAufrufe.push(erwartet);
+          const ok = opts.pruefung ? opts.pruefung() : true;
+          return { ok, transkript: ok ? erwartet : 'Kunstdruck trifftt' };
+        },
+        buchen: async (_paketErgebnis, quelle) => {
           out.buchenAufrufe++;
-          out.quelle = quelle;
+          out.quelle = quelle as typeof out.quelle;
           const stilAktiv = Boolean(quelle.hintergrundStil);
           out.gebucht = paketEinheiten(opts.mitFoto, stilAktiv);
           return { verbraucht: out.gebucht, verbleibend: 10 - out.gebucht, limit: 10 };
@@ -200,128 +254,101 @@ async function lauf(opts: {
 }
 
 // ── 2) Lauf mit Foto + Stil ─────────────────────────────────────────────────
-console.log('\n2) Lauf mit Foto + Stil: Referenz, Szenen-Bild, Mockup, Buchung');
+console.log('\n2) Lauf mit Foto + Stil: 3 KI-Pin-Designs, Originalfoto als Referenz');
 const mitStil = await lauf({ mitFoto: true, stil: 'warmes-zuhause' });
+const szeneWarm = hintergrundStil('warmes-zuhause')!.szene;
 check('Lauf erfolgreich', !mitStil.fehler && Boolean(mitStil.ergebnis), String((mitStil.fehler as Error)?.message ?? ''));
-check('genau EIN KI-Bildaufruf', mitStil.bildAufrufe.length === 1, String(mitStil.bildAufrufe.length));
+check('genau DREI KI-Bildaufrufe (ein Design je Pin)', mitStil.bildAufrufe.length === 3, String(mitStil.bildAufrufe.length));
 check(
-  'KI-Aufruf MIT dem (vorbereiteten) Foto als Referenz',
-  mitStil.bildAufrufe[0]?.referenz === fotoUrl,
-  mitStil.bildAufrufe[0]?.referenz ? `${bytesOf(mitStil.bildAufrufe[0].referenz!).length} B` : 'keine Referenz',
+  'jeder KI-Aufruf MIT dem Originalfoto als Referenz',
+  mitStil.bildAufrufe.every((a) => a.referenz === fotoUrl),
+  mitStil.bildAufrufe.map((a) => (a.referenz ? `${bytesOf(a.referenz).length} B` : 'keine')).join(','),
 );
 check(
-  'Prompt = Stil-Szene + Produkttreue-Sperre',
-  Boolean(mitStil.bildAufrufe[0]?.prompt.includes(hintergrundStil('warmes-zuhause')!.szene)) &&
-    Boolean(mitStil.bildAufrufe[0]?.prompt.includes(de.image_studio_prompt_reference_lock)),
+  'jeder Prompt trägt Stil-Szene + volle Produkttreue-Sperre + seine Überschrift',
+  mitStil.bildAufrufe.every(
+    (a) =>
+      a.prompt.includes(szeneWarm) &&
+      a.prompt.includes(de.image_studio_prompt_reference_lock) &&
+      /„Kunstdruck \d"/.test(a.prompt) &&
+      a.prompt.length <= PIN_DESIGN_PROMPT_MAX,
+  ),
+  mitStil.bildAufrufe.map((a) => a.prompt.length).join(','),
+);
+check('genau DREI Textprüfungen (eine je Design)', mitStil.pruefAufrufe.length === 3, String(mitStil.pruefAufrufe.length));
+check(
+  'Pins = KI-Design (1000x1500 PNG), kein Textbalken',
+  mitStil.ergebnis?.pins.every((p) => p.dataUrl === pngUrl && p.fehler === null) === true,
+  mitStil.ergebnis?.pins.map((p) => (p.dataUrl ? 'ki' : String(p.fehler))).join(',') ?? '',
 );
 check(
-  'Ergebnis trägt den Stil',
-  mitStil.ergebnis?.hintergrundStil === 'warmes-zuhause',
-  String(mitStil.ergebnis?.hintergrundStil),
+  'Quelle: 3 KI-Designs, Stil gesetzt, kein Szenen-Bild nötig',
+  mitStil.quelle?.pinDesignBilder?.filter(Boolean).length === 3 &&
+    mitStil.quelle?.hintergrundStil === 'warmes-zuhause' &&
+    !mitStil.quelle?.szeneBild,
+  String(mitStil.quelle?.pinDesignBilder?.filter(Boolean).length),
 );
+check('Ergebnis trägt den Stil', mitStil.ergebnis?.hintergrundStil === 'warmes-zuhause', String(mitStil.ergebnis?.hintergrundStil));
 check('kein kiBild-Flag (es war ein echtes Foto)', mitStil.ergebnis?.kiBild === false);
 check(
-  'Mockup aus dem ORIGINALFOTO (nicht aus der Szene)',
+  'Mockup aus dem ORIGINALFOTO (nicht aus dem Design)',
   mitStil.mockupFotos.length === 1 &&
     Buffer.compare(Buffer.from(mitStil.mockupFotos[0]), Buffer.from(fotoBytes)) === 0 &&
-    Buffer.compare(Buffer.from(mitStil.mockupFotos[0]), Buffer.from(szeneBytes)) !== 0,
+    Buffer.compare(Buffer.from(mitStil.mockupFotos[0]), Buffer.from(designBytes)) !== 0,
   `${mitStil.mockupFotos[0]?.length ?? 0} B`,
 );
 check('gebucht: 3 Einheiten', mitStil.gebucht === 3, String(mitStil.gebucht));
-check(
-  'Quelle: szeneBild getrennt vom Originalfoto',
-  Boolean(mitStil.quelle?.szeneBild) &&
-    Buffer.compare(Buffer.from(mitStil.quelle!.szeneBild!), Buffer.from(szeneBytes)) === 0 &&
-    Buffer.compare(Buffer.from(mitStil.quelle!.produktbild), Buffer.from(fotoBytes)) === 0,
-);
-check(
-  'alle drei Pins entstanden',
-  mitStil.ergebnis?.pins.every((p) => Boolean(p.dataUrl) && p.fehler === null) === true,
-  mitStil.ergebnis?.pins.map((p) => (p.dataUrl ? 'png' : String(p.fehler))).join(',') ?? '',
-);
 
-// Beweis: die Pins sind aus dem SZENEN-Bild gerendert (byte-gleich zur direkten
-// Ableitung aus `szeneBytes`, verschieden von der aus dem Originalfoto).
-{
-  const pins = mitStil.ergebnis!.pins;
-  const drafts = sanitizePinDrafts(
-    paketToPinDrafts({
-      etsy: mitStil.ergebnis!.etsy,
-      pins: pins.map<PaketPin>((p, i) => ({
-        index: p.index,
-        design: (p.design as PaketPin['design']) ?? PAKET_DESIGNS[i],
-        overlay: p.overlay ?? '',
-        unterzeile: p.unterzeile ?? '',
-        titel: p.titel,
-        beschreibung: p.beschreibung,
-        keywords: p.keywords,
-      })),
-      hinweise: [],
-    }),
-  );
-  const render = async (photo: Uint8Array, i: number): Promise<string> => {
-    const draft = drafts[i];
-    const res = await renderPinPng({
-      photo,
-      layout: draft.layout,
-      crop: draft.crop ?? null,
-      overlay: {
-        textColor: draft.textColor,
-        align: draft.align,
-        offsetY: draft.offsetY,
-        fontId: draft.fontId ?? null,
-        panelColor: draft.panelColor ?? null,
-        accentColor: draft.accentColor ?? null,
-      },
-      brandLine: null,
-      brand: null,
-      logo: null,
-      title: draft.headline,
-      subtitle: draft.subline || null,
-      panelLimit: { maxShare: 0.25, forbidProductCover: true },
-    });
-    return `data:image/png;base64,${res.png.toString('base64')}`;
-  };
-  let alleGleich = true;
-  for (let i = 0; i < pins.length; i++) {
-    const ausSzene = await render(szeneBytes, i);
-    if (ausSzene !== pins[i].dataUrl) alleGleich = false;
-  }
-  check('Pins = Neurender aus dem SZENEN-Bild (byte-gleich, alle drei)', alleGleich);
-  const ausFoto = await render(fotoBytes, 0);
-  check('Pins sind NICHT aus dem Originalfoto gerendert', ausFoto !== pins[0].dataUrl);
-}
-
-// Gegenprobe: Foto OHNE Stil → kein KI-Aufruf, 2 Einheiten
+// Gegenprobe: Foto OHNE Stil → 3 KI-Designs mit Referenz, 2 Einheiten, kein Stil
 console.log('\n2b) Gegenprobe: Foto ohne Stil');
 const ohneStil = await lauf({ mitFoto: true, stil: null });
 check('Lauf erfolgreich', !ohneStil.fehler && Boolean(ohneStil.ergebnis));
-check('KEIN KI-Bildaufruf', ohneStil.bildAufrufe.length === 0, String(ohneStil.bildAufrufe.length));
+check('3 KI-Bildaufrufe MIT Referenz', ohneStil.bildAufrufe.length === 3 && ohneStil.bildAufrufe.every((a) => a.referenz === fotoUrl), String(ohneStil.bildAufrufe.length));
+check('Prompt ohne Stil-Szene, mit Produkttreue-Sperre', ohneStil.bildAufrufe.every((a) => !a.prompt.includes(szeneWarm) && a.prompt.includes(de.image_studio_prompt_reference_lock)));
+check('Pins = KI-Design', ohneStil.ergebnis?.pins.every((p) => p.dataUrl === pngUrl) === true);
 check('gebucht: 2 Einheiten', ohneStil.gebucht === 2, String(ohneStil.gebucht));
 check('kein Stil im Ergebnis', ohneStil.ergebnis?.hintergrundStil === null, String(ohneStil.ergebnis?.hintergrundStil));
-check('kein szeneBild in der Quelle', !ohneStil.quelle?.szeneBild);
+check('kein Szenen-Bild in der Quelle', !ohneStil.quelle?.szeneBild);
 
-// Ohne Foto + Stil: Stil wird ignoriert, KI-Produktbild wie bisher (ohne Referenz)
+// Ohne Foto + Stil: Stil wird ignoriert, 3 KI-Designs OHNE Referenz
 console.log('\n2c) Ohne Foto (Stil wird ignoriert)');
 const ohneFoto = await lauf({ mitFoto: false, stil: 'helles-studio' });
 check('Lauf erfolgreich', !ohneFoto.fehler && Boolean(ohneFoto.ergebnis));
-check('genau EIN KI-Aufruf, OHNE Referenz', ohneFoto.bildAufrufe.length === 1 && ohneFoto.bildAufrufe[0].referenz === undefined);
+check('3 KI-Aufrufe, OHNE Referenz', ohneFoto.bildAufrufe.length === 3 && ohneFoto.bildAufrufe.every((a) => a.referenz === undefined), String(ohneFoto.bildAufrufe.length));
+check('Prompt ohne Stil-Szene und ohne Produkttreue-Sperre', ohneFoto.bildAufrufe.every((a) => !a.prompt.includes(hintergrundStil('helles-studio')!.szene) && !a.prompt.includes(de.image_studio_prompt_reference_lock)));
 check('kiBild = true wie bisher', ohneFoto.ergebnis?.kiBild === true);
 check('Stil nicht übernommen', ohneFoto.ergebnis?.hintergrundStil === null);
+check('Pins = KI-Design', ohneFoto.ergebnis?.pins.every((p) => p.dataUrl === pngUrl) === true);
 check('gebucht: 3 Einheiten', ohneFoto.gebucht === 3, String(ohneFoto.gebucht));
 
-// ── 3) Fehler im KI-Hintergrund ─────────────────────────────────────────────
-console.log('\n3) Fehler im KI-Hintergrund: nichts gespeichert, nichts gebucht');
+// ── 3) Fehler im KI-Bild ────────────────────────────────────────────────────
+console.log('\n3) Fehler im KI-Bild: nichts gespeichert, nichts gebucht');
 const kaputt = await lauf({ mitFoto: true, stil: 'helles-studio', bildFehler: true });
 check('PaketError bild_failed', kaputt.fehler instanceof PaketError && (kaputt.fehler as PaketError).code === 'bild_failed',
   String((kaputt.fehler as PaketError)?.code));
 check(
   'ehrliche Meldung',
-  (kaputt.fehler as Error)?.message === 'Der KI-Hintergrund konnte nicht erzeugt werden. Es wurde nichts gebucht.',
+  (kaputt.fehler as Error)?.message === 'Das Pin-Design konnte nicht erzeugt werden. Es wurde nichts gebucht.',
   (kaputt.fehler as Error)?.message ?? '',
 );
 check('buchen NICHT aufgerufen (nichts gespeichert/gebucht)', kaputt.buchenAufrufe === 0, String(kaputt.buchenAufrufe));
 check('kein Ergebnis', kaputt.ergebnis === undefined);
+
+// ── 4) Rückfall: Textprüfung bleibt falsch ──────────────────────────────────
+console.log('\n4) Rückfall bei falschem Text: Renderer mit Textbalken');
+const rueckfall = await lauf({ mitFoto: true, stil: 'helles-studio', pruefung: () => false });
+check('2 Versuche je Pin + 1 Szenen-Bild = 7 Bildaufrufe', rueckfall.bildAufrufe.length === 7, String(rueckfall.bildAufrufe.length));
+check(
+  'das Szenen-Bild kommt aus dem Stil-Prompt (mit Originalfoto als Referenz)',
+  rueckfall.bildAufrufe[6]?.prompt === hintergrundSzenePrompt('helles-studio') &&
+    rueckfall.bildAufrufe[6]?.referenz === fotoUrl,
+);
+check(
+  'Rückfall: Pins sind Renderer-PNGs (nicht das KI-Design)',
+  rueckfall.ergebnis?.pins.every((p) => p.dataUrl && p.dataUrl !== pngUrl && p.dataUrl.startsWith('data:image/png')) === true,
+);
+check('Rückfall: kein KI-Design in der Quelle', rueckfall.quelle?.pinDesignBilder?.every((x) => x === null) === true);
+check('Rückfall: Szenen-Bild in der Quelle', Boolean(rueckfall.quelle?.szeneBild));
 
 // ── 5) Ungültige Stil-ID ────────────────────────────────────────────────────
 console.log('\n5) Ungültige Stil-ID → invalid_input');
@@ -334,40 +361,37 @@ check('runPaket wirft invalid_input', ungueltig.fehler instanceof PaketError && 
   String((ungueltig.fehler as PaketError)?.code));
 check('… und bucht nichts', ungueltig.buchenAufrufe === 0 && ungueltig.bildAufrufe.length === 0);
 
-// ── 4) Speicherform + Neuladen ──────────────────────────────────────────────
-console.log('\n4) Speicherform: Neuladen mit Stil und Alt-Zeile ohne Stil');
+// ── 6) Speicherform v:4 + Neuladen ──────────────────────────────────────────
+console.log('\n6) Speicherform: v:4 mit pinDesign, Neuladen, Alt-Zeilen');
 let gespeichert: Record<string, unknown> | null = null;
 const schreibSql: PaketSqlTag = async (_s, ...params) => {
   gespeichert = JSON.parse(String(params[2]));
-  return [{ created_at: '2026-12-27T10:00:00.000Z' }];
+  return [{ created_at: '2026-12-29T10:00:00.000Z' }];
 };
 const ergebnisMitStil = mitStil.ergebnis!;
-// Wie im Handler: BEIDE Bilder vor dem Speichern komprimieren (Originalfoto
-// ≤ 400 KB, Szenen-Bild ≤ 250 KB Binär) — sonst passt die Zeile nicht unter 1 MB.
-const bildKompakt = await komprimiereProduktbild(fotoBytes);
-const szeneKompakt = await komprimiereProduktbild(szeneBytes, PAKET_SZENENBILD_MAX_BYTES);
-const schreib = await writePaket(
-  schreibSql,
-  'user_test',
-  ergebnisMitStil,
-  'Kunstdruck A3 Waldmotiv als Poster',
-  {
-    bild: bildKompakt,
-    szeneBild: szeneKompakt,
-    hintergrundStil: 'warmes-zuhause',
-    brand: null,
-    brandLine: null,
-    logo: null,
-  },
-);
+const bildKompakt = await komprimiereProduktbild(fotoBytes, 300 * 1024);
+const designKompakt = await komprimiereProduktbild(designBytes, 100 * 1024);
+const schreib = await writePaket(schreibSql, 'user_test', ergebnisMitStil, 'Kunstdruck A3 Waldmotiv als Poster', {
+  bild: bildKompakt,
+  szeneBild: null,
+  hintergrundStil: 'warmes-zuhause',
+  pinDesign: { art: 'ki', geprueft: true, bilder: [designKompakt, designKompakt, designKompakt] },
+  brand: null,
+  brandLine: null,
+  logo: null,
+});
 check('kompakte Zeile geschrieben', schreib?.kompakt === true, `${schreib?.groesseBytes ?? 0} B`);
-check('Speicherversion 3', gespeichert?.v === PAKET_SPEICHER_VERSION, String(gespeichert?.v));
-check('Stil + Szenen-Bild stehen in der Zeile',
-  gespeichert?.hintergrundStil === 'warmes-zuhause' && typeof gespeichert?.szeneBild === 'string');
+check('Speicherversion 4', gespeichert?.v === PAKET_SPEICHER_VERSION && PAKET_SPEICHER_VERSION === 4, String(gespeichert?.v));
+check(
+  'Zeile trägt pinDesign (3 Bilder) + Stil',
+  (gespeichert?.pinDesign as { art?: string; bilder?: unknown[] })?.art === 'ki' &&
+    ((gespeichert?.pinDesign as { bilder?: unknown[] })?.bilder?.length ?? 0) === 3 &&
+    gespeichert?.hintergrundStil === 'warmes-zuhause',
+);
 check('Zeile bleibt unter 1 MB', (schreib?.groesseBytes ?? 0) < 1_000_000, `${schreib?.groesseBytes ?? 0} B`);
 
 function ladeSql(zeile: unknown): PaketSqlTag {
-  return async () => [{ paket: JSON.stringify(zeile), created_at: '2026-12-27T10:00:00.000Z' }];
+  return async () => [{ paket: JSON.stringify(zeile), created_at: '2026-12-29T10:00:00.000Z' }];
 }
 
 const geladenFotos: Uint8Array[] = [];
@@ -380,20 +404,56 @@ const geladen = await readLetztesPaket(ladeSql(gespeichert), 'user_test', {
 });
 check('Neuladen liefert ein Paket', Boolean(geladen?.paket));
 check('Stil ist nach dem Neuladen sichtbar', geladen?.paket.hintergrundStil === 'warmes-zuhause', String(geladen?.paket.hintergrundStil));
+{
+  const designGeladen = await pinDesignAlsPng(new Uint8Array(bytesOf(designKompakt)));
+  const erwartet = `data:image/png;base64,${Buffer.from(designGeladen).toString('base64')}`;
+  check(
+    'Neuladen: Pins kommen aus dem gespeicherten KI-Design (nicht neu gerendert)',
+    geladen?.paket.pins.every((p) => p.dataUrl === erwartet) === true,
+  );
+}
 check(
   'Neuladen: Mockup aus dem ORIGINALFOTO',
   geladenFotos.length === 1 &&
-    Buffer.compare(Buffer.from(geladenFotos[0]), bytesOf(String(gespeichert!.bild))) === 0 &&
-    Buffer.compare(Buffer.from(geladenFotos[0]), bytesOf(String(gespeichert!.szeneBild))) !== 0,
+    Buffer.compare(Buffer.from(geladenFotos[0]), bytesOf(bildKompakt)) === 0 &&
+    Buffer.compare(Buffer.from(geladenFotos[0]), bytesOf(designKompakt)) !== 0,
 );
+
+// Alt-Zeile v:3 (Szenen-Bild, kein pinDesign) rendert wie bisher aus dem Szenen-Bild.
 {
-  const pinsGeladen = geladen!.paket.pins;
-  const szeneGespeichert = new Uint8Array(bytesOf(String(gespeichert!.szeneBild)));
-  const fotoGespeichert = new Uint8Array(bytesOf(String(gespeichert!.bild)));
+  const szeneKompakt = await komprimiereProduktbild(designBytes, PAKET_SZENENBILD_MAX_BYTES);
+  const altV3 = {
+    v: 3,
+    etsy: gespeichert!.etsy,
+    pins: gespeichert!.pins,
+    mockup: { vorlage: 'poster-schwarz-passepartout' },
+    mockupHinweis: null,
+    kiBild: false,
+    hinweise: [],
+    dauerSekunden: 37,
+    brandAngewendet: false,
+    hintergrundStil: 'warmes-zuhause',
+    bild: bildKompakt,
+    szeneBild: szeneKompakt,
+    render: { brand: null, brandLine: null, logo: null },
+  };
+  const altFotos: Uint8Array[] = [];
+  const altGeladen = await readLetztesPaket(ladeSql(altV3), 'user_test', {
+    schriftenBereitstellen: ensurePinFonts,
+    mockupKomponieren: async (foto, vorlage) => {
+      altFotos.push(foto);
+      return { dataUrl: 'data:image/png;base64,AA==', breite: 1024, hoehe: 1024, vorlage };
+    },
+  });
+  check('Alt-Zeile v:3 lädt', Boolean(altGeladen?.paket));
+  check('Alt-Zeile v:3: Stil bleibt sichtbar', altGeladen?.paket.hintergrundStil === 'warmes-zuhause');
+  check('Alt-Zeile v:3: kein KI-Design in der Zeile', !('pinDesign' in altV3));
+  check('Alt-Zeile v:3: Mockup aus dem Originalfoto', altFotos.length === 1 && Buffer.compare(Buffer.from(altFotos[0]), bytesOf(bildKompakt)) === 0);
+  // Pins neu aus dem Szenen-Bild gerendert (byte-gleich zum direkten Renderer-Lauf).
   const drafts = sanitizePinDrafts(
     paketToPinDrafts({
-      etsy: geladen!.paket.etsy,
-      pins: pinsGeladen.map<PaketPin>((p, i) => ({
+      etsy: altGeladen!.paket.etsy,
+      pins: altGeladen!.paket.pins.map<PaketPin>((p, i) => ({
         index: p.index,
         design: (p.design as PaketPin['design']) ?? PAKET_DESIGNS[i],
         overlay: p.overlay ?? '',
@@ -405,50 +465,45 @@ check(
       hinweise: [],
     }),
   );
-  const render = async (photo: Uint8Array, i: number): Promise<string> => {
-    const draft = drafts[i];
-    const res = await renderPinPng({
-      photo,
-      layout: draft.layout,
-      crop: draft.crop ?? null,
-      overlay: {
-        textColor: draft.textColor,
-        align: draft.align,
-        offsetY: draft.offsetY,
-        fontId: draft.fontId ?? null,
-        panelColor: draft.panelColor ?? null,
-        accentColor: draft.accentColor ?? null,
-      },
-      brandLine: null,
-      brand: null,
-      logo: null,
-      title: draft.headline,
-      subtitle: draft.subline || null,
-      panelLimit: { maxShare: 0.25, forbidProductCover: true },
-    });
-    return `data:image/png;base64,${res.png.toString('base64')}`;
-  };
-  const erwartetSzene = await render(szeneGespeichert, 0);
-  const erwartetFoto = await render(fotoGespeichert, 0);
-  check('Neuladen: Pins aus dem gespeicherten SZENEN-Bild', pinsGeladen[0]?.dataUrl === erwartetSzene);
-  check('Neuladen: Pins NICHT aus dem Originalfoto', pinsGeladen[0]?.dataUrl !== erwartetFoto);
+  const d = drafts[0];
+  const gerendert = await renderPinPng({
+    photo: new Uint8Array(bytesOf(szeneKompakt)),
+    layout: d.layout,
+    crop: d.crop ?? null,
+    overlay: {
+      textColor: d.textColor,
+      align: d.align,
+      offsetY: d.offsetY,
+      fontId: d.fontId ?? null,
+      panelColor: d.panelColor ?? null,
+      accentColor: d.accentColor ?? null,
+    },
+    brandLine: null,
+    brand: null,
+    logo: null,
+    title: d.headline,
+    subtitle: d.subline || null,
+    panelLimit: { maxShare: 0.25, forbidProductCover: true },
+  });
+  check(
+    'Alt-Zeile v:3: Pins = Neurender aus dem Szenen-Bild (byte-gleich)',
+    altGeladen?.paket.pins[0]?.dataUrl === `data:image/png;base64,${gerendert.png.toString('base64')}`,
+  );
 }
 
-// Alt-Zeile ohne Stil (v:2, kompakt) lädt wie bisher: Pins + Mockup aus `bild`.
+// Alt-Zeile v:2 (Foto, kein Stil) lädt wie bisher: Pins + Mockup aus `bild`.
 {
   const altZeile = {
     v: 2,
     etsy: gespeichert!.etsy,
     pins: gespeichert!.pins,
-    // Poster-Vorlage: seit der Owner-Regel 28.12.2026 rendert nur noch ein
-    // flaches 2D-Design ein Mockup (alte Tassen-Vorlagen werden ausgeblendet).
     mockup: { vorlage: 'poster-schwarz-passepartout' },
     mockupHinweis: null,
     kiBild: false,
     hinweise: [],
     dauerSekunden: 37,
     brandAngewendet: false,
-    bild: fotoUrl,
+    bild: bildKompakt,
     render: { brand: null, brandLine: null, logo: null },
   };
   const altFotos: Uint8Array[] = [];
@@ -459,14 +514,14 @@ check(
       return { dataUrl: 'data:image/png;base64,AA==', breite: 1024, hoehe: 1024, vorlage };
     },
   });
-  check('Alt-Zeile lädt', Boolean(altGeladen?.paket));
-  check('Alt-Zeile: kein Stil', !altGeladen?.paket.hintergrundStil, String(altGeladen?.paket.hintergrundStil ?? 'null'));
+  check('Alt-Zeile v:2 lädt', Boolean(altGeladen?.paket));
+  check('Alt-Zeile v:2: kein Stil', !altGeladen?.paket.hintergrundStil, String(altGeladen?.paket.hintergrundStil ?? 'null'));
   check(
-    'Alt-Zeile: Mockup aus dem gespeicherten Foto',
-    altFotos.length === 1 && Buffer.compare(Buffer.from(altFotos[0]), Buffer.from(fotoBytes)) === 0,
+    'Alt-Zeile v:2: Mockup aus dem gespeicherten Foto',
+    altFotos.length === 1 && Buffer.compare(Buffer.from(altFotos[0]), bytesOf(bildKompakt)) === 0,
   );
   check(
-    'Alt-Zeile: Pins entstehen weiter (aus dem Foto)',
+    'Alt-Zeile v:2: Pins entstehen weiter (aus dem Foto)',
     altGeladen?.paket.pins.every((p) => Boolean(p.dataUrl)) === true,
   );
 }
@@ -475,15 +530,16 @@ check(
 try {
   mkdirSync(BELEG_DIR, { recursive: true });
   writeFileSync(
-    `${BELEG_DIR}/beleg.json`,
+    `${BELEG_DIR}/ki-hintergrund-stile-beleg.json`,
     JSON.stringify(
       {
-        datum: '2026-12-27',
+        datum: '2026-12-29',
         test: 'ki-hintergrund-stile-test.ts',
+        ablauf: 'KI-Pin-Design (3 Bildaufrufe, Textpruefung, Rueckfall)',
         echter_ki_aufruf: false,
-        ki_attrappen: ['chat', 'bildErzeugen', 'mockupKomponieren', 'buchen', 'sql'],
+        ki_attrappen: ['chat', 'bildErzeugen', 'bildTextPruefen', 'mockupKomponieren', 'buchen', 'sql'],
         speicherversion: PAKET_SPEICHER_VERSION,
-        zeile_mit_stil_bytes: schreib?.groesseBytes ?? 0,
+        zeile_mit_design_bytes: schreib?.groesseBytes ?? 0,
         checks,
         failures,
         ergebnis: failures === 0 ? 'GRUEN' : 'ROT',
@@ -492,7 +548,7 @@ try {
       2,
     ),
   );
-  console.log(`\nBeleg: ${BELEG_DIR}/beleg.json`);
+  console.log(`\nBeleg: ${BELEG_DIR}/ki-hintergrund-stile-beleg.json`);
 } catch (err) {
   console.log('Beleg konnte nicht geschrieben werden:', (err as Error).message);
 }
