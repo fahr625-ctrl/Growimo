@@ -3167,9 +3167,9 @@ export const en: EnShape = {
   fp_vergleich_nachher: 'After',
   fp_vergleich_beispiel: 'Example',
   fp_vergleich_alt_vorher:
-    'Before: the product photo with a white text bar and the headline “Natur trifft Eleganz”.',
+    'Before: the product photo with a white text bar and the headline “Kaffeegenuss im Winter”.',
   fp_vergleich_alt_nachher:
-    'After: the same product as a full AI pin design with typography, gold frame and a festive scene.',
+    'After: the same product as a full AI pin design with typography, gold frame and a scene on a natural wooden table.',
   fp_veredeln_button:
     '✨ Upgrade now to the full AI pin design (1× free after 1-click Google login)',
   legal_privacy_fotopin_heading: '3.6a Photo-to-pin without an account (home page)',

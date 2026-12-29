@@ -3216,9 +3216,9 @@ export const de = {
   fp_vergleich_nachher: 'Nachher',
   fp_vergleich_beispiel: 'Beispiel',
   fp_vergleich_alt_vorher:
-    'Vorher: das Produktfoto mit weißem Textbalken und der Überschrift „Natur trifft Eleganz“.',
+    'Vorher: das Produktfoto mit weißem Textbalken und der Überschrift „Kaffeegenuss im Winter“.',
   fp_vergleich_alt_nachher:
-    'Nachher: dasselbe Produkt als vollständiges KI-Pin-Design mit Typografie, Goldrahmen und weihnachtlicher Szene.',
+    'Nachher: dasselbe Produkt als vollständiges KI-Pin-Design mit Typografie, Goldrahmen und Szene auf natürlichem Holztisch.',
   fp_veredeln_button:
     '✨ Jetzt mit vollem KI-Pin-Design veredeln (1× gratis nach 1-Klick-Google-Login)',
   legal_privacy_fotopin_heading: '3.6a Foto-zu-Pin ohne Anmeldung (Startseite)',
