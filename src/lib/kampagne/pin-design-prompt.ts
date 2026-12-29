@@ -48,6 +48,53 @@ function klartext(value: string | null | undefined, max: number): string {
     .trim();
 }
 
+/**
+ * Text in Zeilen umbrechen, wie er im Bild stehen soll: an Wortgrenzen,
+ * höchstens `maxZeilen` Zeilen. Die Bild-KI bekommt Überschrift und Unterzeile
+ * so als mehrzeiligen Textblock genannt — und zeichnet deshalb keine
+ * Anführungszeichen und keine Satzzeichen-Deko mit (Owner-Befund 29.12.2026:
+ * Pin 1 „Festlicher Glanz", „Ideal für Ihre Weihnachtsdekoration", Pin 2
+ * „Stilvoller Akzent").
+ */
+export function pinTextZeilen(text: string, maxZeilen = 3): string[] {
+  const worte = text.split(' ').filter(Boolean);
+  if (worte.length <= 1) return worte.length ? worte : [text];
+  const anzahl = text.length <= 16 ? 1 : text.length <= 40 ? 2 : Math.min(maxZeilen, 3);
+  if (anzahl <= 1) return [text];
+  const n = worte.length;
+  const k = Math.min(anzahl, n);
+  const laenge = (a: number, b: number) => worte.slice(a, b).join(' ').length;
+  // Alle Schnitte durchprobieren (n klein, k <= 3): die Zeilen werden so
+  // ausgewogen wie möglich — längste Zeile minimal, bei Gleichstand kleinste Spanne.
+  let beste: { max: number; span: number; schnitte: number[] } | null = null;
+  const suche = (start: number, rest: number, schnitte: number[]) => {
+    if (rest === 1) {
+      const s = [...schnitte, n];
+      const ls: number[] = [];
+      let von = 0;
+      for (const bis of s) {
+        ls.push(laenge(von, bis));
+        von = bis;
+      }
+      const max = Math.max(...ls);
+      const span = max - Math.min(...ls);
+      if (!beste || max < beste.max || (max === beste.max && span < beste.span)) {
+        beste = { max, span, schnitte: s };
+      }
+      return;
+    }
+    for (let i = start + 1; i <= n - (rest - 1); i++) suche(i, rest - 1, [...schnitte, i]);
+  };
+  suche(0, k, []);
+  const zeilen: string[] = [];
+  let von = 0;
+  for (const bis of (beste as { schnitte: number[] }).schnitte) {
+    zeilen.push(worte.slice(von, bis).join(' '));
+    von = bis;
+  }
+  return zeilen;
+}
+
 function hex(value: string | null | undefined): string {
   return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value) ? value.toLowerCase() : '';
 }
@@ -80,10 +127,13 @@ export function pinDesignPrompt(input: PinDesignPromptInput): string | null {
       ? `Szene: ${stil.szene}`
       : 'Hintergrund: passend zum Produkt, weichgezeichnet und aufgewertet — ruhige Fläche, stimmungsvolles Licht, sanftes Bokeh.',
     'Licht und Atmosphäre: warmes, stimmungsvolles Licht, sanftes Bokeh im Hintergrund, hochwertige Bildwirkung.',
-    `Integrierte Typografie direkt im Bild: Schreibe die Überschrift EXAKT und WÖRTLICH in Anführungszeichen: „${headline}".`,
-    unterzeile ? `Zusätzlich die Unterzeile EXAKT und WÖRTLICH: „${unterzeile}".` : '',
-    'Die Überschrift steht als hochwertige, in das Bild eingearbeitete Typografie im oberen und unteren Bildbereich — Serif-/Schreibschrift-Mix, feiner Goldrahmen, dezente Deko-Akzente (z. B. Tannenzweige, Bokeh-Lichter, zarte Linien).',
-    'Rechtschreibung der Überschrift: exakt wie vorgegeben, kein Buchstabe mehr und keiner weniger.',
+    `Integrierte Typografie direkt im Bild. Die Überschrift steht EXAKT und WÖRTLICH im Bild, in genau diesen Zeilen (Zeilenumbruch wie hier):\n${pinTextZeilen(headline).join('\n')}`,
+    unterzeile
+      ? `Zusätzlich die Unterzeile EXAKT und WÖRTLICH im Bild, in genau diesen Zeilen (Zeilenumbruch wie hier):\n${pinTextZeilen(unterzeile).join('\n')}`
+      : '',
+    'KEINE Anführungszeichen im Bild: Überschrift und Unterzeile erscheinen ohne Anführungszeichen (weder doppelte noch einfache, auch keine Guillemets) und ohne sonstige Satzzeichen-Deko — keine Sternchen, keine Ausrufe- oder Fragezeichen, keine Bindestriche, keine Unterstreichungen, keine Nummerierung. Nur die Wörter selbst, so wie oben in den Zeilen genannt.',
+    'Die Überschrift steht als hochwertige, in das Bild eingearbeitete Typografie im oberen und unteren Bildbereich — Serif-/Schreibschrift-Mix, feiner Goldrahmen, dezente Deko-Akzente (z. B. Tannenzweige, Bokeh-Lichter, zarte Linien), aber keine Satzzeichen um den Text.',
+    'Rechtschreibung der Überschrift: exakt wie vorgegeben, kein Buchstabe mehr und keiner weniger — und keine Zeichen ergänzen.',
     farbZeile,
     'Sonst kein Text, keine weiteren Wörter, keine Logos, keine Wasserzeichen, keine Schaltflächen oder Bedienelemente im Bild.',
   ].filter(Boolean);

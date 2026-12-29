@@ -3,7 +3,7 @@
 import sharp from 'sharp';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { paketToPinDrafts, type PaketPin } from './src/lib/kampagne/paket';
-import { pinDesignPrompt } from './src/lib/kampagne/pin-design-prompt';
+import { pinDesignPrompt, pinTextZeilen } from './src/lib/kampagne/pin-design-prompt';
 import { normalisierePinText, pinDesignAlsPng } from './src/lib/kampagne/pin-design-check';
 import { PaketError, runPaket, type PaketErgebnis } from './src/lib/kampagne/paket-server';
 import { PAKET_SPEICHER_VERSION, readLetztesPaket, writePaket, type PaketSqlTag } from './src/lib/kampagne/paket-speicher';
@@ -44,7 +44,9 @@ check('pinDesignAlsPng: 1000x1500 PNG', meta.width === 1000 && meta.height === 1
 
 // ── 1) Prompt ───────────────────────────────────────────────────────────────
 const p = pinDesignPrompt({ headline: 'Natur trifft Eleganz', unterzeile: 'Für stilvolle Akzente', produktIdee: 'Keramik-Hirsch', stil: 'warmes-zuhause', markenfarben: { primaryColor: '#c9a227' }, mitFoto: true });
-check('Prompt: Überschrift wörtlich in Anführungszeichen', Boolean(p?.includes('„Natur trifft Eleganz"')));
+check('Prompt: Überschrift wörtlich, in Zeilen umbrochen, OHNE Anführungszeichen', Boolean(p?.includes('Natur trifft\nEleganz')) && Boolean(p?.includes('Für stilvolle\nAkzente')) && !p?.includes('„Natur trifft Eleganz"'));
+check('Prompt: keine Anführungszeichen im Bild ausdrücklich verlangt', Boolean(p?.includes('KEINE Anführungszeichen im Bild')) && Boolean(p?.includes('ohne sonstige Satzzeichen-Deko')));
+check('pinTextZeilen: kurz = 1 Zeile, lang = 3 Zeilen, Wörter bleiben erhalten', pinTextZeilen('Festlicher Glanz').length === 1 && pinTextZeilen('Ideal für Ihre Weihnachtsdekoration').length === 2 && pinTextZeilen('Weihnachtsdeko Rentier aus Porzellan mit goldenem Geweih').length === 3 && pinTextZeilen('Weihnachtsdeko Rentier aus Porzellan mit goldenem Geweih').join(' ') === 'Weihnachtsdeko Rentier aus Porzellan mit goldenem Geweih');
 check('Prompt: Stil-Szene + Produkttreue-Sperre', Boolean(p?.includes('warme, gemütliche Wohnszene')) && Boolean(p?.includes(de.image_studio_prompt_reference_lock)));
 check('Prompt: kein Text ohne Überschrift (fail-closed)', pinDesignPrompt({ headline: '  ' }) === null);
 check('Prompt ohne Foto: keine Produkttreue-Sperre', !pinDesignPrompt({ headline: 'X' })?.includes(de.image_studio_prompt_reference_lock));
@@ -104,7 +106,7 @@ async function lauf(opts: { mitFoto: boolean; stil?: string | null; pruefung?: (
 const mitFoto = await lauf({ mitFoto: true, stil: 'warmes-zuhause' });
 check('Foto+Stil: Lauf ok', !mitFoto.fehler && Boolean(mitFoto.ergebnis));
 check('Foto+Stil: 3 Bildaufrufe, je MIT Originalfoto als Referenz', mitFoto.bildAufrufe.length === 3 && mitFoto.bildAufrufe.every((a) => a.referenz === fotoUrl), String(mitFoto.bildAufrufe.length));
-check('Foto+Stil: jeder Prompt trägt die Überschrift', mitFoto.bildAufrufe.every((a) => a.prompt.includes('„Natur trifft Eleganz"')));
+check('Foto+Stil: jeder Prompt trägt die Überschrift (ohne Anführungszeichen)', mitFoto.bildAufrufe.every((a) => a.prompt.includes('Natur trifft\nEleganz') && a.prompt.includes('KEINE Anführungszeichen im Bild')));
 check('Foto+Stil: 3 Textprüfungen', mitFoto.pruefAufrufe.length === 3, String(mitFoto.pruefAufrufe.length));
 check('Foto+Stil: Pins = KI-Design (1000x1500 PNG), kein Textbalken', mitFoto.ergebnis?.pins.every((x) => x.dataUrl === b64(png)) === true);
 check('Foto+Stil: 3 Designs in der Quelle, gebucht 3', mitFoto.quelle?.pinDesignBilder?.filter(Boolean).length === 3 && mitFoto.gebucht === 3);

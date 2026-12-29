@@ -138,7 +138,8 @@ for (const stil of PAKET_HINTERGRUND_STILE) {
     `Design-Prompt „${stil.id}" trägt Szene + Überschrift + volle Produkttreue-Sperre`,
     Boolean(p) &&
       p!.includes(stil.szene) &&
-      p!.includes('„Natur trifft Eleganz"') &&
+      p!.includes('Natur trifft\nEleganz') &&
+      p!.includes('KEINE Anführungszeichen im Bild') &&
       p!.includes(de.image_studio_prompt_reference_lock) &&
       p!.length <= PIN_DESIGN_PROMPT_MAX,
     `${p?.length ?? 0} Zeichen`,
@@ -270,7 +271,9 @@ check(
     (a) =>
       a.prompt.includes(szeneWarm) &&
       a.prompt.includes(de.image_studio_prompt_reference_lock) &&
-      /„Kunstdruck \d"/.test(a.prompt) &&
+      /(^|\n)Kunstdruck \d(?!\d)/.test(a.prompt) &&
+      !a.prompt.includes('„Kunstdruck') &&
+      a.prompt.includes('KEINE Anführungszeichen im Bild') &&
       a.prompt.length <= PIN_DESIGN_PROMPT_MAX,
   ),
   mitStil.bildAufrufe.map((a) => a.prompt.length).join(','),
