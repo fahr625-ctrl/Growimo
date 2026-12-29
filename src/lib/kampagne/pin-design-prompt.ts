@@ -88,7 +88,9 @@ export function pinTextZeilen(text: string, maxZeilen = 3): string[] {
   suche(0, k, []);
   const zeilen: string[] = [];
   let von = 0;
-  for (const bis of (beste as { schnitte: number[] }).schnitte) {
+  // TS sieht die Zuweisung in `suche` nicht — deshalb über unknown gelesen.
+  const gewaehlt = beste as unknown as { schnitte: number[] } | null;
+  for (const bis of (gewaehlt ?? { schnitte: [n] }).schnitte) {
     zeilen.push(worte.slice(von, bis).join(' '));
     von = bis;
   }
