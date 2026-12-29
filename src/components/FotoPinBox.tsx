@@ -88,6 +88,17 @@ function FotoPinBoxKern({ signiert }: { signiert: boolean }) {
   const [kopiert, setKopiert] = useState<string | null>(null);
   const dateiRef = useRef<HTMLInputElement>(null);
   const ctaRef = useRef<HTMLAnchorElement>(null);
+  /** Letztes Token (auch aus einer früheren Runde) für den KI-Pin-Design-Knopf. */
+  const [letzterToken, setLetzterToken] = useState('');
+
+  useEffect(() => {
+    try {
+      const gespeichert = localStorage.getItem(FOTO_PIN_TOKEN_STORAGE) ?? '';
+      if (TOKEN_RE.test(gespeichert)) setLetzterToken(gespeichert);
+    } catch {
+      /* ohne localStorage bleibt der Knopf ohne Parameter */
+    }
+  }, []);
 
   const dateiWaehlen = useCallback((file: File | null) => {
     setHinweis(null);
@@ -163,6 +174,7 @@ function FotoPinBoxKern({ signiert }: { signiert: boolean }) {
       const daten = (await antwort.json()) as FotoPinAntwort;
       if (antwort.ok && daten.ok && daten.bild) {
         setErgebnis(daten);
+        if (daten.token) setLetzterToken(daten.token);
         setZustand('fertig');
         // Mit Sitzung ist der Pin sofort freigeschaltet — kein Modellaufruf,
         // keine Einheit (die Texte liegen schon in der Zeile).
@@ -266,10 +278,55 @@ function FotoPinBoxKern({ signiert }: { signiert: boolean }) {
 
   const gesperrt = zustand === 'gesperrt' || zustand === 'tageslimit';
   const kopierFehler = kopiert === '__fehler__';
+  // Derselbe Token wie im Lead-CTA; ohne Token geht es ohne Parameter weiter.
+  const veredelnHref = letzterToken
+    ? `/app/sign-up?fotopin=${encodeURIComponent(letzterToken)}`
+    : '/app/sign-up';
 
   return (
     <section id="foto-pin" className="relative scroll-mt-24 pb-16 pt-2 sm:pb-20">
       <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
+        {/* Vorher-Nachher (Owner-Auftrag 29.12.2026): echte Bilder — links der
+            heutige Renderer (weißer Textbalken), rechts das KI-Pin-Design
+            desselben Produkts. Die Gratis-Box selbst bleibt unverändert. */}
+        <figure
+          data-testid="fotopin-vorher-nachher"
+          className="mx-auto mb-6 max-w-xl sm:max-w-2xl"
+        >
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
+            <div className="relative">
+              <img
+                src="/pin-design/vorher.webp"
+                alt={t.fp_vergleich_alt_vorher}
+                width={600}
+                height={900}
+                loading="lazy"
+                decoding="async"
+                className="block h-auto w-full rounded-2xl border border-gray-200 shadow-sm"
+              />
+              <span className="absolute left-2 top-2 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-gray-700 shadow-sm">
+                {t.fp_vergleich_vorher}
+              </span>
+            </div>
+            <div className="relative">
+              <img
+                src="/pin-design/nachher.webp"
+                alt={t.fp_vergleich_alt_nachher}
+                width={600}
+                height={900}
+                loading="lazy"
+                decoding="async"
+                className="block h-auto w-full rounded-2xl border border-amber-200 shadow-md"
+              />
+              <span className="absolute left-2 top-2 rounded-full bg-amber-500 px-2.5 py-1 text-[11px] font-semibold text-white shadow-sm">
+                {t.fp_vergleich_nachher}
+              </span>
+            </div>
+          </div>
+          <figcaption className="mt-2 text-center text-xs text-gray-400">
+            {t.fp_vergleich_beispiel}
+          </figcaption>
+        </figure>
         <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-xl shadow-gray-900/5 sm:p-8">
           <div className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
             {t.fp_badge}
@@ -556,6 +613,19 @@ function FotoPinBoxKern({ signiert }: { signiert: boolean }) {
               </div>
             </div>
           )}
+        </div>
+        {/* Voller KI-Pin-Design-Weg (Owner-Auftrag 29.12.2026): direkt unter
+            der Gratis-Vorschau, auch ohne erzeugten Pin sichtbar. Die
+            Gratis-Box bleibt kostenlos und erzeugt kein KI-Bild. */}
+        <div className="mt-4 text-center">
+          <a
+            href={veredelnHref}
+            onClick={merkeToken}
+            data-testid="fotopin-ki-pin-design-cta"
+            className="inline-flex min-h-[48px] w-full items-center justify-center rounded-xl bg-gray-900 px-5 py-3 text-center text-sm font-semibold leading-snug text-white shadow-lg shadow-gray-900/10 transition-all hover:bg-gray-800 sm:w-auto"
+          >
+            {t.fp_veredeln_button}
+          </a>
         </div>
         {/* Hinweis unter der Box (Owner-Entscheid 27.12.2026) — sichtbar ohne
             Anmeldung, vor und nach der Vorschau. Am Gratis-Pin selbst ändert

@@ -3212,6 +3212,15 @@ export const de = {
   fp_lead_note: '100 % kostenlos · Keine Kreditkarte nötig · Inkl. 3 Gratis-Generierungen',
   fp_ki_hintergrund_tipp:
     '💡 Tipp: Nach der kostenlosen Registrierung kannst du auch den Hintergrund deines Produktfotos per KI in eine stimmungsvolle Szene verwandeln!',
+  fp_vergleich_vorher: 'Vorher',
+  fp_vergleich_nachher: 'Nachher',
+  fp_vergleich_beispiel: 'Beispiel',
+  fp_vergleich_alt_vorher:
+    'Vorher: das Produktfoto mit weißem Textbalken und der Überschrift „Natur trifft Eleganz“.',
+  fp_vergleich_alt_nachher:
+    'Nachher: dasselbe Produkt als vollständiges KI-Pin-Design mit Typografie, Goldrahmen und weihnachtlicher Szene.',
+  fp_veredeln_button:
+    '✨ Jetzt mit vollem KI-Pin-Design veredeln (1× gratis nach 1-Klick-Google-Login)',
   legal_privacy_fotopin_heading: '3.6a Foto-zu-Pin ohne Anmeldung (Startseite)',
   legal_privacy_fotopin_body:
     'Auf der Startseite kannst du ohne Konto ein Produktfoto hochladen und daraus einen Pinterest-Pin erstellen lassen. Das Foto wird zur Prüfung auf unzulässige Inhalte an OpenAI übermittelt (Moderation) und dient außerdem dazu, den Pin aus Foto und Text zusammenzusetzen — es entsteht kein KI-Bild. Den Text auf dem Pin schreibt ein Sprachmodell von OpenAI; dabei wird ausschließlich der eingegebene Produktname übermittelt, nicht das Foto. Ohne Konto gespeichert werden das verkleinerte Foto, der Produktname und das fertige Pin-Bild — ohne Zuordnung zu einer Person.',
