@@ -1,6 +1,6 @@
 import { ROBOTS_PUBLIC, seoHead } from "~/lib/seo";
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useUser } from '@clerk/clerk-react';
 import {
   getUserSubscription,
@@ -93,6 +93,27 @@ function PricingPage() {
   const [paketLoading, setPaketLoading] = useState<string | null>(null);
   const [paketError, setPaketError] = useState<string | null>(null);
 
+  // Owner-Auftrag 2026-12-29: Fehlt das Pflicht-Häkchen, erscheint die rote
+  // Meldung direkt am Häkchen (statt nur unten auf der Seite), das Feld wird
+  // rot umrandet und angesprungen. Die Rechtslogik bleibt unverändert: ohne
+  // Zustimmung wird keine Checkout-Session erzeugt (Server prüft erneut).
+  const [consentError, setConsentError] = useState<{ msg: string } | null>(null);
+  const [paketConsentError, setPaketConsentError] = useState<{ msg: string } | null>(null);
+  const consentRef = useRef<HTMLInputElement | null>(null);
+  const paketConsentRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!consentError) return;
+    consentRef.current?.focus({ preventScroll: true });
+    consentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [consentError]);
+
+  useEffect(() => {
+    if (!paketConsentError) return;
+    paketConsentRef.current?.focus({ preventScroll: true });
+    paketConsentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [paketConsentError]);
+
   useEffect(() => {
     let cancelled = false;
     getSubscriptionStatus()
@@ -147,7 +168,9 @@ function PricingPage() {
     // Der Server prüft dasselbe noch einmal (fail-closed) — die Vorprüfung
     // hier ist nur die bessere Fehlermeldung, nie die einzige Prüfung.
     if (consentRequired && !consentChecked) {
-      setError(t.widerruf_consent_required);
+      // 2026-12-29: Meldung direkt am Häkchen statt nur unten auf der Seite.
+      setError(null);
+      setConsentError({ msg: t.widerruf_consent_required });
       return;
     }
     setIsLoading(true);
@@ -196,7 +219,8 @@ function PricingPage() {
       return;
     }
     if (consentRequired && !paketConsentChecked) {
-      setPaketError(t.widerruf_consent_required);
+      setPaketError(null);
+      setPaketConsentError({ msg: t.widerruf_consent_required });
       return;
     }
     setPaketLoading(lookupKey);
@@ -242,18 +266,39 @@ function PricingPage() {
   // verlinkt.
   const consentBlock =
     userTier === 'pro' || !consentRequired ? null : (
-      <div className="mb-4 rounded-xl border border-gray-200 bg-gray-50 p-3 text-left">
+      <div
+        className={`mb-4 rounded-xl border p-3 text-left ${
+          consentError
+            ? 'border-red-400 bg-red-50 ring-2 ring-red-200'
+            : 'border-gray-200 bg-gray-50'
+        }`}
+      >
         <label className="flex items-start gap-2">
           <input
+            ref={consentRef}
             type="checkbox"
             checked={consentChecked}
-            onChange={(e) => setConsentChecked(e.target.checked)}
-            className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+            aria-invalid={consentError ? true : undefined}
+            onChange={(e) => {
+              setConsentChecked(e.target.checked);
+              if (e.target.checked) setConsentError(null);
+            }}
+            className={`mt-0.5 h-4 w-4 flex-shrink-0 rounded text-blue-600 focus:ring-blue-500 ${
+              consentError ? 'border-red-500 ring-2 ring-red-300' : 'border-gray-300'
+            }`}
           />
           <span className="text-xs font-medium leading-relaxed text-gray-800">
             {t.widerruf_consent_label_short}
           </span>
         </label>
+        {consentError && (
+          <p
+            role="alert"
+            className="mt-2 text-xs font-semibold leading-relaxed text-red-700"
+          >
+            {consentError.msg}
+          </p>
+        )}
         <button
           type="button"
           onClick={() => setConsentDetailsOpen((open) => !open)}
@@ -296,18 +341,39 @@ function PricingPage() {
   // Einmalkauf-Wortlaut (Bildpakete): sichtbar nur der kurze Zustimmungssatz,
   // der vollständige §-356-Wortlaut steht hinter „Details anzeigen".
   const paketConsentBlock = !consentRequired ? null : (
-    <div className="rounded-xl border border-gray-200 bg-gray-50 p-3 text-left">
+    <div
+      className={`rounded-xl border p-3 text-left ${
+        paketConsentError
+          ? 'border-red-400 bg-red-50 ring-2 ring-red-200'
+          : 'border-gray-200 bg-gray-50'
+      }`}
+    >
       <label className="flex items-start gap-2">
         <input
+          ref={paketConsentRef}
           type="checkbox"
           checked={paketConsentChecked}
-          onChange={(e) => setPaketConsentChecked(e.target.checked)}
-          className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+          aria-invalid={paketConsentError ? true : undefined}
+          onChange={(e) => {
+            setPaketConsentChecked(e.target.checked);
+            if (e.target.checked) setPaketConsentError(null);
+          }}
+          className={`mt-0.5 h-4 w-4 flex-shrink-0 rounded text-blue-600 focus:ring-blue-500 ${
+            paketConsentError ? 'border-red-500 ring-2 ring-red-300' : 'border-gray-300'
+          }`}
         />
         <span className="text-xs font-medium leading-relaxed text-gray-800">
           {t.widerruf_consent_label_paket_short}
         </span>
       </label>
+      {paketConsentError && (
+        <p
+          role="alert"
+          className="mt-2 text-xs font-semibold leading-relaxed text-red-700"
+        >
+          {paketConsentError.msg}
+        </p>
+      )}
       <button
         type="button"
         onClick={() => setPaketDetailsOpen((open) => !open)}

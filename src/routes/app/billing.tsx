@@ -1,6 +1,6 @@
 import { seoHead } from "~/lib/seo";
 import { createFileRoute, Link, useSearch } from '@tanstack/react-router';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useUser } from '@clerk/clerk-react';
 import { ProtectedRoute } from '~/components/ProtectedRoute';
 import { useTranslation } from '~/i18n';
@@ -110,6 +110,28 @@ function BillingContent() {
   const [paketError, setPaketError] = useState<string | null>(null);
   const [paketConsentChecked, setPaketConsentChecked] = useState(false);
 
+  // Owner-Auftrag 2026-12-29: Fehlt das Pflicht-Häkchen, stand die rote Meldung
+  // bisher nur ganz unten auf der Seite (außerhalb des Sichtbereichs) — der
+  // Klick auf „Upgrade" wirkte folgenlos. Jetzt erscheint die Meldung direkt am
+  // Häkchen, das Feld wird rot umrandet und angesprungen. Die Rechtslogik
+  // (Zustimmung bleibt Pflicht, Server prüft erneut) ist unverändert.
+  const [consentError, setConsentError] = useState<{ msg: string } | null>(null);
+  const [paketConsentError, setPaketConsentError] = useState<{ msg: string } | null>(null);
+  const consentRef = useRef<HTMLInputElement | null>(null);
+  const paketConsentRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!consentError) return;
+    consentRef.current?.focus({ preventScroll: true });
+    consentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [consentError]);
+
+  useEffect(() => {
+    if (!paketConsentError) return;
+    paketConsentRef.current?.focus({ preventScroll: true });
+    paketConsentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [paketConsentError]);
+
   // Server-Status laden (Phase 8.3): initial + wenn ein session_id zurückkommt
   // (Checkout abgeschlossen → Webhook ggf. noch unterwegs → manuell refreshen).
   // Zusätzlich (Phase 8.4b): Rechnungen (Stripe, ServerFn, sk_test) + Live-Periodenende.
@@ -215,7 +237,9 @@ function BillingContent() {
     // Der Server prüft dasselbe noch einmal (fail-closed) — die Vorprüfung
     // hier ist nur die bessere Fehlermeldung, nie die einzige Prüfung.
     if (consentRequired && !consentChecked) {
-      setError(t.widerruf_consent_required);
+      // 2026-12-29: Meldung direkt am Häkchen statt nur unten auf der Seite.
+      setError(null);
+      setConsentError({ msg: t.widerruf_consent_required });
       return;
     }
     setCheckoutLoading(true);
@@ -262,7 +286,8 @@ function BillingContent() {
       return;
     }
     if (consentRequired && !paketConsentChecked) {
-      setPaketError(t.widerruf_consent_required);
+      setPaketError(null);
+      setPaketConsentError({ msg: t.widerruf_consent_required });
       return;
     }
     setPaketLoading(lookupKey);
@@ -391,18 +416,39 @@ function BillingContent() {
   // sichtbar und abwählbar ist (Art. 246a § 1 Abs. 2 EGBGB / § 312j BGB).
   const consentBlock =
     isPro || isOwner || !consentRequired ? null : (
-      <div className="mb-4 rounded-xl border border-gray-200 bg-gray-50 p-3 text-left">
+      <div
+        className={`mb-4 rounded-xl border p-3 text-left ${
+          consentError
+            ? 'border-red-400 bg-red-50 ring-2 ring-red-200'
+            : 'border-gray-200 bg-gray-50'
+        }`}
+      >
         <label className="flex items-start gap-2">
           <input
+            ref={consentRef}
             type="checkbox"
             checked={consentChecked}
-            onChange={(e) => setConsentChecked(e.target.checked)}
-            className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+            aria-invalid={consentError ? true : undefined}
+            onChange={(e) => {
+              setConsentChecked(e.target.checked);
+              if (e.target.checked) setConsentError(null);
+            }}
+            className={`mt-0.5 h-4 w-4 flex-shrink-0 rounded text-blue-600 focus:ring-blue-500 ${
+              consentError ? 'border-red-500 ring-2 ring-red-300' : 'border-gray-300'
+            }`}
           />
           <span className="text-xs font-medium leading-relaxed text-gray-800">
             {t.widerruf_consent_label}
           </span>
         </label>
+        {consentError && (
+          <p
+            role="alert"
+            className="mt-2 text-xs font-semibold leading-relaxed text-red-700"
+          >
+            {consentError.msg}
+          </p>
+        )}
         <p className="mt-2 text-[11px] leading-relaxed text-gray-500">
           {t.widerruf_consent_hint}
         </p>
@@ -806,17 +852,40 @@ function BillingContent() {
         </div>
 
         {consentRequired && (
-          <label className="mt-4 flex items-start gap-2">
-            <input
-              type="checkbox"
-              checked={paketConsentChecked}
-              onChange={(e) => setPaketConsentChecked(e.target.checked)}
-              className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-            />
-            <span className="text-xs font-medium leading-relaxed text-gray-800">
-              {t.widerruf_consent_label_paket}
-            </span>
-          </label>
+          <div
+            className={`mt-4 rounded-xl border p-3 ${
+              paketConsentError
+                ? 'border-red-400 bg-red-50 ring-2 ring-red-200'
+                : 'border-transparent'
+            }`}
+          >
+            <label className="flex items-start gap-2">
+              <input
+                ref={paketConsentRef}
+                type="checkbox"
+                checked={paketConsentChecked}
+                aria-invalid={paketConsentError ? true : undefined}
+                onChange={(e) => {
+                  setPaketConsentChecked(e.target.checked);
+                  if (e.target.checked) setPaketConsentError(null);
+                }}
+                className={`mt-0.5 h-4 w-4 flex-shrink-0 rounded text-blue-600 focus:ring-blue-500 ${
+                  paketConsentError ? 'border-red-500 ring-2 ring-red-300' : 'border-gray-300'
+                }`}
+              />
+              <span className="text-xs font-medium leading-relaxed text-gray-800">
+                {t.widerruf_consent_label_paket}
+              </span>
+            </label>
+            {paketConsentError && (
+              <p
+                role="alert"
+                className="mt-2 text-xs font-semibold leading-relaxed text-red-700"
+              >
+                {paketConsentError.msg}
+              </p>
+            )}
+          </div>
         )}
 
         <div className="mt-3">
