@@ -2970,6 +2970,8 @@ export const de = {
   // Fortschrittsanzeige der Bilderstellung (Owner-Auftrag 2026-11-30): benannte
   // Phasen, mitlaufende Uhr, ehrliche Erwartung — kein Prozentbalken.
   bild_fortschritt_erwartung: 'Meist 30–40 Sekunden.',
+  // Paketlauf (mehrere Bilder je Lauf): längere Erwartung, eigener Key.
+  bild_fortschritt_erwartung_paket: 'Meist 60–90 Sekunden.',
   bild_fortschritt_sekunden: 'seit %d s',
   bild_fortschritt_langsam:
     'Es dauert länger als üblich — das Bild wird noch erzeugt. Diese Seite bitte offen lassen.',

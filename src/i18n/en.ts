@@ -2925,6 +2925,7 @@ export const en: EnShape = {
   // Progress display for image creation (owner brief 2026-11-30): named phases,
   // running clock, honest expectation — no percentage bar.
   bild_fortschritt_erwartung: 'Usually 30–40 seconds.',
+  bild_fortschritt_erwartung_paket: 'Usually 60–90 seconds.',
   bild_fortschritt_sekunden: 'for %d s',
   bild_fortschritt_langsam:
     'This is taking longer than usual — the image is still being created. Please keep this page open.',

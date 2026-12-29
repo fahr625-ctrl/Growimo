@@ -3,7 +3,7 @@
 import sharp from 'sharp';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { paketToPinDrafts, type PaketPin } from './src/lib/kampagne/paket';
-import { pinDesignPrompt, pinTextZeilen } from './src/lib/kampagne/pin-design-prompt';
+import { istFruehlingOderSommer, PIN_DESIGN_PROMPT_MAX, pinDesignPrompt, pinTextZeilen } from './src/lib/kampagne/pin-design-prompt';
 import { normalisierePinText, pinDesignAlsPng } from './src/lib/kampagne/pin-design-check';
 import { PaketError, runPaket, type PaketErgebnis } from './src/lib/kampagne/paket-server';
 import { PAKET_SPEICHER_VERSION, readLetztesPaket, writePaket, type PaketSqlTag } from './src/lib/kampagne/paket-speicher';
@@ -50,6 +50,30 @@ check('pinTextZeilen: kurz = 1 Zeile, lang = 3 Zeilen, Wörter bleiben erhalten'
 check('Prompt: Stil-Szene + Produkttreue-Sperre', Boolean(p?.includes('warme, gemütliche Wohnszene')) && Boolean(p?.includes(de.image_studio_prompt_reference_lock)));
 check('Prompt: kein Text ohne Überschrift (fail-closed)', pinDesignPrompt({ headline: '  ' }) === null);
 check('Prompt ohne Foto: keine Produkttreue-Sperre', !pinDesignPrompt({ headline: 'X' })?.includes(de.image_studio_prompt_reference_lock));
+
+// ── 1b) Frühlings-/Sommer-Motive: KEINE Tannenzweige, keine Weihnachtsdeko ──
+// (Owner-Korrektur 29.12.2026)
+const promptOstern = pinDesignPrompt({ headline: 'Frohe Ostern', unterzeile: 'Deko für den Frühlingstisch', produktIdee: 'Ostereier aus Keramik', stil: 'helles-studio' });
+check(
+  'Ostern/Frühling: Deko-Akzente neutral (Blüten), ausdrücklich KEINE Tannenzweige/Weihnachtskugeln/Schnee/Zapfen/Weihnachtsstern',
+  Boolean(promptOstern?.includes('zarte Blüten')) &&
+    Boolean(promptOstern?.includes('KEINE Tannenzweige, keine Weihnachtskugeln, kein Schnee, keine Zapfen, kein Weihnachtsstern')) &&
+    !promptOstern?.includes('z. B. Tannenzweige'),
+);
+const promptSommer = pinDesignPrompt({ headline: 'Sommerliche Tischdeko', unterzeile: 'Für lange Abende', produktIdee: 'Leinenläufer', stil: 'natuerlicher-holztisch' });
+check('Sommer: ebenfalls ohne Tannenzweige', Boolean(promptSommer?.includes('KEINE Tannenzweige')) && !promptSommer?.includes('z. B. Tannenzweige'));
+const promptWinter = pinDesignPrompt({ headline: 'Weihnachtszauber erleben', unterzeile: 'Edle Weihnachtsdeko', produktIdee: 'Kerze im Glas', stil: 'warmes-zuhause' });
+check('Winter/Weihnachten: Tannenzweige bleiben erlaubt, kein Frühlings-Verbot', Boolean(promptWinter?.includes('z. B. Tannenzweige')) && !promptWinter?.includes('KEINE Tannenzweige'));
+const promptPoster = pinDesignPrompt({ headline: 'Poster im Rahmen', unterzeile: 'Für die Wand', produktIdee: 'Kunstdruck' });
+check('„Poster" zählt NICHT als „Oster…" (kein falscher Frühlingstreffer)', !istFruehlingOderSommer('Poster im Rahmen') && Boolean(promptPoster?.includes('z. B. Tannenzweige')));
+check('Frühlings-Erkennung direkt: Ostern/Spring/Sommer ja, Schneeglöckchen ja, Winter/Weihnachten nein', istFruehlingOderSommer('Osterschmuck') && istFruehlingOderSommer('Spring wreath') && istFruehlingOderSommer('Sommerkleid') && istFruehlingOderSommer('Schneeglöckchen') && !istFruehlingOderSommer('Weihnachtsdeko') && !istFruehlingOderSommer('Winterzauber'));
+const promptOsternFoto = pinDesignPrompt({ headline: 'Frohe Ostern', unterzeile: 'Deko für den Frühlingstisch', produktIdee: 'Ostereier aus Keramik', stil: 'helles-studio', mitFoto: true });
+check(
+  'Frühlings-Prompt mit Foto: unter der Obergrenze, Verbot bleibt drin, Produkttreue-Sperre vollständig',
+  (promptOsternFoto ?? '').length <= PIN_DESIGN_PROMPT_MAX &&
+    Boolean(promptOsternFoto?.includes('KEINE Tannenzweige')) &&
+    Boolean(promptOsternFoto?.endsWith(de.image_studio_prompt_reference_lock)),
+);
 
 // ── 2) Normalisierung ───────────────────────────────────────────────────────
 check('Normalisierung: „trifftt" ≠ „trifft"', normalisierePinText('Natur trifftt Eleganz') !== normalisierePinText('Natur trifft Eleganz'));

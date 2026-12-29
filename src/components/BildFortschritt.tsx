@@ -31,9 +31,16 @@ export interface BildFortschrittProps {
   /** Index der gerade laufenden Phase; alles davor gilt als erledigt. */
   aktivIndex: number;
   testId: string;
+  /**
+   * Erwartungstext oben in der Box. Fehlt er, gilt der kurze Text für EIN
+   * Bild (`bild_fortschritt_erwartung`, 30–40 s). Der Paketlauf erzeugt
+   * mehrere Bilder und übergibt deshalb seine eigene, längere Erwartung
+   * (`bild_fortschritt_erwartung_paket`, 60–90 s).
+   */
+  erwartung?: string;
 }
 
-export function BildFortschritt({ startZeit, schritte, aktivIndex, testId }: BildFortschrittProps) {
+export function BildFortschritt({ startZeit, schritte, aktivIndex, testId, erwartung }: BildFortschrittProps) {
   const { t } = useTranslation();
   const [sekunden, setSekunden] = useState(0);
 
@@ -61,7 +68,7 @@ export function BildFortschritt({ startZeit, schritte, aktivIndex, testId }: Bil
       className="w-full rounded-xl border border-purple-200 bg-purple-50 px-3 py-2.5 text-xs text-purple-900"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <span className="font-semibold">{t.bild_fortschritt_erwartung}</span>
+        <span className="font-semibold">{erwartung ?? t.bild_fortschritt_erwartung}</span>
         {/* Die Uhr läuft sichtbar mit; für Screenreader ist sie ausgeblendet,
             damit nicht jede Sekunde vorgelesen wird. */}
         <span

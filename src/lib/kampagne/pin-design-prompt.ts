@@ -97,6 +97,43 @@ export function pinTextZeilen(text: string, maxZeilen = 3): string[] {
   return zeilen;
 }
 
+/**
+ * Frühlings-/Sommer-Motive (Owner-Korrektur 29.12.2026): Ein Pin zu Ostern,
+ * Frühling oder Sommer bekam Tannenzweige als „Deko-Akzente" vorgeschlagen —
+ * die Bild-KI malte dann Weihnachtsdeko an ein Frühlingsprodukt. Erkennung nur
+ * über Wörter (kein Modellaufruf, 0 €); geprüft werden Produkt-Idee, Überschrift
+ * und Unterzeile. Wortanfang nötig, damit „Poster" nicht als „Oster…" zählt.
+ */
+const FRUEHLING_SOMMER_RE =
+  /(?:^|[^a-zäöüß])(?:ostern?|osterei\w*|osterschmuck|ostergeschenk|ostermotiv\w*|frühling\w*|fruehling\w*|frühlings\w*|sommer\w*|schneeglöckchen|schneegloeckchen|easter|spring|summer\w*)/i;
+
+/**
+ * Winter-/Weihnachts-Motive — dort bleiben Tannenzweige erlaubt. „Schnee" und
+ * „Tanne" stehen bewusst NICHT hier: „Schneeglöckchen" ist ein Frühlingsmotiv.
+ */
+const WINTER_WEIHNACHT_RE =
+  /(?:^|[^a-zäöüß])(?:weihnacht\w*|weihnachten|xmas\w*|christmas|advent\w*|winter\w*|nikolaus)/i;
+
+/**
+ * true = MINDESTENS EIN Text beschreibt ein Frühlings-/Sommer-Motiv und
+ * enthält selbst kein Winter-/Weihnachtswort. Pro Text geprüft, damit z. B.
+ * eine Oster-Überschrift zu einer winterlichen Produktidee nicht untergeht.
+ */
+export function istFruehlingOderSommer(...texte: (string | null | undefined)[]): boolean {
+  return texte.some((text) => {
+    const s = (text ?? '').toLowerCase();
+    if (WINTER_WEIHNACHT_RE.test(s)) return false;
+    return FRUEHLING_SOMMER_RE.test(s);
+  });
+}
+
+/** Deko-Baustein: mit Tannenzweigen (Winter/Weihnachten) oder neutral mit Verbot. */
+export const PIN_DESIGN_DEKO_WINTER =
+  'dezente Deko-Akzente (z. B. Tannenzweige, Bokeh-Lichter, zarte Linien), aber keine Satzzeichen um den Text.';
+
+export const PIN_DESIGN_DEKO_FRUEHLING =
+  'dezente Deko-Akzente (z. B. zarte Blüten, Bokeh-Lichter, zarte Linien), aber keine Satzzeichen um den Text. KEINE Tannenzweige, keine Weihnachtskugeln, kein Schnee, keine Zapfen, kein Weihnachtsstern und keine Winter- oder Weihnachtsdekoration im Bild — die Szene bleibt frühlingshaft, sommerlich oder neutral, niemals weihnachtlich.';
+
 function hex(value: string | null | undefined): string {
   return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value) ? value.toLowerCase() : '';
 }
@@ -111,6 +148,9 @@ export function pinDesignPrompt(input: PinDesignPromptInput): string | null {
   const unterzeile = klartext(input.unterzeile, 90);
   const produkt = klartext(input.produktIdee, 400);
   const stil = hintergrundStil(input.stil ?? null);
+  // Frühlings-/Sommer-Motiv (Ostern, Frühling, Sommer) → keine Tannenzweige,
+  // keine Weihnachtsdeko. Geprüft werden Produkt-Idee, Überschrift, Unterzeile.
+  const fruehlingSommer = istFruehlingOderSommer(produkt, headline, unterzeile);
 
   const primary = hex(input.markenfarben?.primaryColor);
   const secondary = hex(input.markenfarben?.secondaryColor);
@@ -134,7 +174,9 @@ export function pinDesignPrompt(input: PinDesignPromptInput): string | null {
       ? `Zusätzlich die Unterzeile EXAKT und WÖRTLICH im Bild, in genau diesen Zeilen (Zeilenumbruch wie hier):\n${pinTextZeilen(unterzeile).join('\n')}`
       : '',
     'KEINE Anführungszeichen im Bild: Überschrift und Unterzeile erscheinen ohne Anführungszeichen (weder doppelte noch einfache, auch keine Guillemets) und ohne sonstige Satzzeichen-Deko — keine Sternchen, keine Ausrufe- oder Fragezeichen, keine Bindestriche, keine Unterstreichungen, keine Nummerierung. Nur die Wörter selbst, so wie oben in den Zeilen genannt.',
-    'Die Überschrift steht als hochwertige, in das Bild eingearbeitete Typografie im oberen und unteren Bildbereich — Serif-/Schreibschrift-Mix, feiner Goldrahmen, dezente Deko-Akzente (z. B. Tannenzweige, Bokeh-Lichter, zarte Linien), aber keine Satzzeichen um den Text.',
+    `Die Überschrift steht als hochwertige, in das Bild eingearbeitete Typografie im oberen und unteren Bildbereich — Serif-/Schreibschrift-Mix, feiner Goldrahmen, ${
+      fruehlingSommer ? PIN_DESIGN_DEKO_FRUEHLING : PIN_DESIGN_DEKO_WINTER
+    }`,
     'Rechtschreibung der Überschrift: exakt wie vorgegeben, kein Buchstabe mehr und keiner weniger — und keine Zeichen ergänzen.',
     farbZeile,
     'Sonst kein Text, keine weiteren Wörter, keine Logos, keine Wasserzeichen, keine Schaltflächen oder Bedienelemente im Bild.',

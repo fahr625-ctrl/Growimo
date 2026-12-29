@@ -433,6 +433,7 @@ function PaketInhalt() {
               schritte={[t.paket_phase_laeuft]}
               aktivIndex={0}
               testId="paket-fortschritt"
+              erwartung={t.bild_fortschritt_erwartung_paket}
             />
           </div>
         )}

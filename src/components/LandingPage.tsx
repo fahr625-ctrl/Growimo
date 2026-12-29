@@ -299,13 +299,17 @@ const BEISPIEL_PINS: BeispielPin[] = [
     produkt: "home_product_poster",
   },
   {
+    // Kachel 5/6 (Owner-Korrektur 29.12.): die Galerie nennt nur die drei
+    // echten KI-Hintergrund-Stile (Warmes Zuhause, Helles Studio, Natürlicher
+    // Holztisch) — „Editorial"/„Studio" sind keine davon. Die alten i18n-Keys
+    // bleiben bestehen, die Bilder bleiben dieselben.
     src: "/startseite-galerie/papeterie-editorial.webp",
-    design: "home_design_editorial",
+    design: "home_design_helles_studio",
     produkt: "home_product_papeterie",
   },
   {
     src: "/startseite-galerie/deko-studio.webp",
-    design: "home_design_studio",
+    design: "home_design_helles_studio",
     produkt: "home_product_deko",
   },
 ];
