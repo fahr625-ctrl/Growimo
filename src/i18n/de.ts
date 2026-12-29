@@ -2506,18 +2506,26 @@ export const de = {
 
   home_gallery_headline: 'Sechs echte Beispiel-Ergebnisse',
   home_gallery_sub:
-    'Fünf Pin-Designs und ein Etsy-Mockup: Kerze und Poster im Rahmen. Mit dem echten Growimo-Renderer erzeugt, aus Demo-Produktfotos.',
+    'Fünf KI-gestaltete Pin-Designs aus verschiedenen Shop-Nischen und ein Poster-Mockup.',
   home_gallery_badge: 'Beispiel-Ergebnis',
   home_gallery_note:
-    'Alle sechs Bilder sind Beispiel-Ergebnisse aus Growimo (Pin-Renderer und Mockup-Komposition) aus Demo-Vorlagen. Deine Pins entstehen aus deinem eigenen Produktfoto. Die gezeigten Designs sind in der Vorschau fertig, noch nicht live.',
+    'Alle sechs Bilder sind Beispiel-Ergebnisse: fünf KI-gestaltete Pin-Designs und ein Poster-Mockup. Deine Pins entstehen aus deinem eigenen Produktfoto.',
   home_design_editorial: 'Editorial',
   home_design_atelier: 'Atelier',
   home_design_galerie: 'Galerie',
   home_design_signal: 'Signal',
   home_design_kontrast: 'Kontrast',
   home_design_mockup: 'Mockup',
+  home_design_warmes_zuhause: 'Warmes Zuhause',
+  home_design_holztisch: 'Natürlicher Holztisch',
+  home_design_helles_studio: 'Helles Studio',
+  home_design_studio: 'Studio',
   home_product_kerze: 'Kerze',
   home_product_poster: 'Poster im Rahmen',
+  home_product_keramik: 'Keramik',
+  home_product_schmuck: 'Schmuck',
+  home_product_papeterie: 'Papeterie',
+  home_product_deko: 'Deko',
 
   home_tools_headline: 'Drei Werkzeuge. Drei fertige Ergebnisse.',
   home_tools_sub:

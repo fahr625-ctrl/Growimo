@@ -258,30 +258,39 @@ function Footer() {
 interface BeispielPin {
   src: string;
   design:
+    | "home_design_warmes_zuhause"
+    | "home_design_holztisch"
+    | "home_design_helles_studio"
     | "home_design_editorial"
-    | "home_design_atelier"
-    | "home_design_galerie"
-    | "home_design_signal"
-    | "home_design_kontrast"
+    | "home_design_studio"
     | "home_design_mockup";
-  produkt: "home_product_kerze" | "home_product_poster";
+  produkt:
+    | "home_product_kerze"
+    | "home_product_keramik"
+    | "home_product_schmuck"
+    | "home_product_papeterie"
+    | "home_product_deko"
+    | "home_product_poster";
 }
 
+// Fünf KI-gestaltete Pin-Designs (public/startseite-galerie/, 1000x1500 webp)
+// aus verschiedenen Shop-Nischen plus das Poster-Mockup (echte Komposition,
+// 0 €, keine KI).
 const BEISPIEL_PINS: BeispielPin[] = [
   {
-    src: "/design-bilder-neu/editorial-kerze-1000x1500.png",
-    design: "home_design_editorial",
+    src: "/startseite-galerie/kerze-warmes-zuhause.webp",
+    design: "home_design_warmes_zuhause",
     produkt: "home_product_kerze",
   },
   {
-    src: "/design-bilder-neu/signal-kerze-palette-1000x1500.png",
-    design: "home_design_signal",
-    produkt: "home_product_kerze",
+    src: "/startseite-galerie/becher-holztisch.webp",
+    design: "home_design_holztisch",
+    produkt: "home_product_keramik",
   },
   {
-    src: "/design-bilder-neu/atelier-kerze-1000x1500.png",
-    design: "home_design_atelier",
-    produkt: "home_product_kerze",
+    src: "/startseite-galerie/schmuck-helles-studio.webp",
+    design: "home_design_helles_studio",
+    produkt: "home_product_schmuck",
   },
   {
     // Echte Mockup-Komposition (0 €, keine KI): flacher Kunstdruck im Rahmen.
@@ -290,14 +299,14 @@ const BEISPIEL_PINS: BeispielPin[] = [
     produkt: "home_product_poster",
   },
   {
-    src: "/design-bilder-neu/galerie-kerze-1000x1500.png",
-    design: "home_design_galerie",
-    produkt: "home_product_kerze",
+    src: "/startseite-galerie/papeterie-editorial.webp",
+    design: "home_design_editorial",
+    produkt: "home_product_papeterie",
   },
   {
-    src: "/design-bilder-neu/kontrast-kerze-1000x1500.png",
-    design: "home_design_kontrast",
-    produkt: "home_product_kerze",
+    src: "/startseite-galerie/deko-studio.webp",
+    design: "home_design_studio",
+    produkt: "home_product_deko",
   },
 ];
 

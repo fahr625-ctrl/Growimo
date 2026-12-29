@@ -2483,18 +2483,26 @@ export const en: EnShape = {
 
   home_gallery_headline: 'Six real example results',
   home_gallery_sub:
-    'Five pin designs and one Etsy mockup: candle and framed poster. Made with the real Growimo renderer, from demo product photos.',
+    'Five AI-designed pin designs from different shop niches and one poster mockup.',
   home_gallery_badge: 'Example result',
   home_gallery_note:
-    'All six images are example results from Growimo (pin renderer and mockup composition), built from demo assets. Your pins are built from your own product photo. The designs shown are ready in preview, not live yet.',
+    'All six images are example results: five AI-designed pin designs and one poster mockup. Your pins are built from your own product photo.',
   home_design_editorial: 'Editorial',
   home_design_atelier: 'Atelier',
   home_design_galerie: 'Galerie',
   home_design_signal: 'Signal',
   home_design_kontrast: 'Contrast',
   home_design_mockup: 'Mockup',
+  home_design_warmes_zuhause: 'Warm home',
+  home_design_holztisch: 'Natural wood table',
+  home_design_helles_studio: 'Bright studio',
+  home_design_studio: 'Studio',
   home_product_kerze: 'Candle',
   home_product_poster: 'Framed poster',
+  home_product_keramik: 'Ceramics',
+  home_product_schmuck: 'Jewelry',
+  home_product_papeterie: 'Stationery',
+  home_product_deko: 'Home decor',
 
   home_tools_headline: 'Three tools. Three finished results.',
   home_tools_sub:
