@@ -37,6 +37,9 @@ import {
 } from './paket-hintergrund';
 import { generatePaketText, paketChatOpenAI, type PaketChat } from './paket-text';
 import { buildPinImagePrompt } from './pin-image-prompt';
+import { PAKET_ZEILE_MAX_BYTES } from './paket-speicher';
+import { pinDesignPrompt } from './pin-design-prompt';
+import { pinDesignAlsPng, pruefePinDesignText, type PinDesignTextPruefung } from './pin-design-check';
 import { PIN_DESIGN_NAMES, renderPinPng, type PinBrand } from './pin-render';
 import type { PinBrandInput } from './pin-server';
 import { sanitizePinDrafts } from './pin-drafts';
@@ -356,6 +359,20 @@ export async function komprimiereProduktbild(
  */
 export const PAKET_SZENENBILD_MAX_BYTES = 250 * 1024;
 
+/**
+ * KI-Pin-Design (29.12.2026): Zielgröße je Design-Bild (Binärbytes) in der
+ * Zeile — drei Bilder à ≤ 100 KB Binär (≈ 133 KB Base64) passen zusammen mit
+ * dem Produktbild unter die 1-MB-Grenze (`PAKET_ZEILE_MAX_BYTES`). Reicht der
+ * Platz nicht, wird die Zielgröße im Handler aus dem Restsplatz berechnet.
+ */
+export const PAKET_PIN_DESIGN_MAX_BYTES = 100 * 1024;
+
+/** Produktbild-Grenze, wenn zusätzlich drei KI-Designs in der Zeile liegen. */
+export const PAKET_BILD_MIT_DESIGN_MAX_BYTES = 300 * 1024;
+
+/** Reserve für Text/Parameter in der Zeile (Etsy-Text, Pins, Render-Parameter). */
+export const PAKET_DESIGN_TEXT_RESERVE = 60_000;
+
 export interface PaketRunOptions {
   /** Nur für Tests: Textaufruf ersetzen (kein bezahlter Aufruf). */
   chat?: PaketChat;
@@ -384,14 +401,20 @@ export async function runPaket(
       paket: PaketErgebnis,
       quelle: {
         /** Originalfoto (oder das KI-Produktbild ohne Foto) — Quelle fürs Mockup. */
-        produktbild: Uint8Array;
+        produktbild: Uint8Array | null;
         /**
-         * Szenen-Bild (nur mit KI-Hintergrund-Stil): daraus entstehen die Pins.
-         * Fehlt = die Pins entstehen wie bisher aus `produktbild`.
+         * Szenen-Bild (nur mit KI-Hintergrund-Stil, nur beim Rückfall):
+         * daraus entstehen die Pins, wenn das KI-Design nicht durchkam.
          */
         szeneBild?: Uint8Array | null;
         /** Gewählter Stil (für die Speicherform) oder null. */
         hintergrundStil?: PaketHintergrundId | null;
+        /**
+         * KI-Pin-Designs (29.12.2026): je Pin die Bild-Bytes des vollständigen
+         * KI-Designs oder null (Rückfall auf den Renderer). Werden komprimiert
+         * in der Zeile abgelegt und beim Neuladen direkt gezeigt.
+         */
+        pinDesignBilder?: (Uint8Array | null)[];
         brand: PinBrand | null;
         brandLine: string | null;
         logo: string | null;
@@ -411,12 +434,17 @@ export async function runPaket(
      */
     mockupKomponieren: (foto: Uint8Array, vorlage: MockupVorlageId) => Promise<PaketMockup | null>;
     /**
-     * EIN KI-Bild pro Lauf (gpt-image-2, `medium`, 2:3): ohne Foto das
-     * Produktbild zur Idee, mit Foto + Stil das Szenen-Bild (dann MIT
-     * `referenz` = vorbereitetes Originalfoto → `images.edit`).
+     * EIN KI-Bild pro Aufruf (gpt-image-2, `medium`, 2:3): mit `referenz`
+     * (= vorbereitetes Originalfoto) läuft der Aufruf über `images.edit`.
      * Im Handler geladen (`generate.ts` zieht `openai`).
      */
     bildErzeugen: (prompt: string, referenz?: string) => Promise<{ url: string }>;
+    /**
+     * Textprüfung (Vision, A.4): transkribiert die Überschrift im Bild und
+     * vergleicht sie normalisiert. Fehlt sie, gilt jedes Design als ungeprüft
+     * (fail-closed) ⇒ Rückfall auf den Renderer, kein KI-Design.
+     */
+    bildTextPruefen?: (bild: Uint8Array, erwartet: string) => Promise<PinDesignTextPruefung>;
   },
 ): Promise<PaketErgebnis> {
   const start = Date.now();
@@ -462,70 +490,6 @@ export async function runPaket(
     ? new Uint8Array(Buffer.from(parseImageDataUrl(photoDataUrl)!.base64, 'base64'))
     : null;
 
-  // ── Pin-Bild: Foto ODER (ohne Foto) EIN KI-Produktbild zur Idee ────────────
-  // Der Renderer braucht ein Bild. Ohne Foto wird EIN Bild erzeugt (gpt-image-2,
-  // `medium`, 2:3) und für alle drei Pins verwendet — ein Aufruf, nicht drei.
-  // Scheitert der Bildaufruf, bricht der Lauf VOR Speichern und Buchung ab:
-  // für reine Texte wären die Einheiten nicht ehrlich.
-  let kiBild = false;
-  let pinBildBytes: Uint8Array<ArrayBuffer> | null = photoBytes;
-  if (!pinBildBytes) {
-    const prompt = kiBildPromptFor(
-      produktIdee,
-      deps.brandProfile,
-      paket.pins[0]?.titel ?? '',
-      paket.pins[0]?.beschreibung ?? '',
-    );
-    if (!prompt) throw new PaketError('invalid_input', 'Eingabe unvollständig.', ['produkt_idee_required']);
-    let bildUrl: string;
-    try {
-      bildUrl = (await deps.bildErzeugen(prompt)).url;
-    } catch (err) {
-      console.error('[paket] KI-Produktbild fehlgeschlagen:', (err as Error).message);
-      throw new PaketError(
-        'bild_failed',
-        'Das Produktbild konnte nicht erzeugt werden. Es wurde nichts gebucht.',
-      );
-    }
-    const parsedBild = parseImageDataUrl(bildUrl);
-    if (!parsedBild) {
-      throw new PaketError('bild_failed', 'Das Produktbild war unlesbar. Es wurde nichts gebucht.');
-    }
-    pinBildBytes = new Uint8Array(Buffer.from(parsedBild.base64, 'base64'));
-    kiBild = true;
-  }
-
-  // ── KI-Hintergrund (Owner-Entscheid 27.12.2026) ────────────────────────────
-  // Mit Foto + Stil: EIN KI-Aufruf MIT dem vorbereiteten Originalfoto als
-  // Referenz (`images.edit`, Produkt bleibt gebunden) → Szenen-Bild. Die drei
-  // Pins entstehen aus dem Szenen-Bild, das Mockup weiter aus dem Originalfoto.
-  // Scheitert der Aufruf, bricht der Lauf VOR Speichern und Buchung ab.
-  let szeneBildBytes: Uint8Array<ArrayBuffer> | null = null;
-  if (hintergrundStil && photoBytes && photoDataUrl) {
-    const prompt = hintergrundSzenePrompt(hintergrundStil);
-    let szeneUrl: string;
-    try {
-      szeneUrl = (await deps.bildErzeugen(prompt, photoDataUrl)).url;
-    } catch (err) {
-      console.error('[paket] KI-Hintergrund fehlgeschlagen:', (err as Error).message);
-      throw new PaketError(
-        'bild_failed',
-        'Der KI-Hintergrund konnte nicht erzeugt werden. Es wurde nichts gebucht.',
-      );
-    }
-    const parsedSzene = parseImageDataUrl(szeneUrl);
-    if (!parsedSzene) {
-      console.error('[paket] KI-Hintergrund war kein lesbares Bild.');
-      throw new PaketError(
-        'bild_failed',
-        'Der KI-Hintergrund konnte nicht erzeugt werden. Es wurde nichts gebucht.',
-      );
-    }
-    szeneBildBytes = new Uint8Array(Buffer.from(parsedSzene.base64, 'base64'));
-    // Die Pins zeigen die Szene — nicht das Originalfoto.
-    pinBildBytes = szeneBildBytes;
-  }
-
   const pins: PaketPinErgebnis[] = paket.pins.map((pin) => ({
     index: pin.index,
     design: pin.design,
@@ -540,13 +504,146 @@ export async function runPaket(
     fehler: null,
   }));
 
-  // Drei Pins aus demselben Bild; ein gescheiterter Pin wird benannt.
+  // ── KI-Pin-Design (Owner-Auftrag 29.12.2026) ───────────────────────────────
+  // Die Bild-KI gestaltet JEDEN Pin als vollständiges Design (Szene, Licht,
+  // Bokeh, Rahmen, integrierte Typografie): 3 Aufrufe, `2:3`, mit Foto MIT dem
+  // ORIGINALFOTO als Referenz (ohne Foto ohne Referenz). Jedes Bild läuft durch
+  // die Textprüfung (A.4): stimmt die Überschrift nicht, genau EIN
+  // Wiederholungsaufruf; stimmt sie dann noch nicht, Rückfall auf den heutigen
+  // Weg (Basisbild + `renderPinPng` mit Textbalken) für DIESEN Pin. Ein Bild
+  // mit falschem Text geht nie hinaus. Scheitert ein Bildaufruf selbst, bricht
+  // der Lauf VOR Speichern und Buchung ab (`bild_failed`, fail-closed).
+  const kiBild = !photoBytes;
+  const designPruefen = deps.bildTextPruefen ?? (async () => ({ ok: false, transkript: '' }));
+  const markenfarben =
+    deps.brandProfile && deps.brandProfile.enabled !== false
+      ? {
+          primaryColor: isHexColor(deps.brandProfile.primaryColor) ? deps.brandProfile.primaryColor : null,
+          secondaryColor: isHexColor(deps.brandProfile.secondaryColor) ? deps.brandProfile.secondaryColor : null,
+        }
+      : null;
+  const designBilder: (Uint8Array | null)[] = pins.map(() => null);
+
+  const gestaltePinDesign = async (i: number): Promise<void> => {
+    const pin = pins[i];
+    if (!pin) return;
+    // Die Überschrift je Pin ist der Overlay-Haupttext des Pakets (der kurze
+    // Pin-Titel, der sonst im Textbalken steht), nie der lange SEO-Titel.
+    const headline = (pin.overlay || pin.titel || '').trim();
+    if (!headline) return;
+    const prompt = pinDesignPrompt({
+      headline,
+      unterzeile: pin.unterzeile ?? null,
+      produktIdee,
+      stil: hintergrundStil,
+      markenfarben,
+      mitFoto: Boolean(photoBytes),
+    });
+    if (!prompt) return;
+    for (let versuch = 0; versuch < 2; versuch++) {
+      let bildUrl: string;
+      try {
+        bildUrl = (await deps.bildErzeugen(prompt, photoBytes ? (photoDataUrl ?? undefined) : undefined)).url;
+      } catch (err) {
+        console.error('[paket] KI-Pin-Design fehlgeschlagen:', (err as Error).message);
+        throw new PaketError(
+          'bild_failed',
+          'Das Pin-Design konnte nicht erzeugt werden. Es wurde nichts gebucht.',
+        );
+      }
+      const parsed = parseImageDataUrl(bildUrl);
+      if (!parsed) {
+        console.error('[paket] KI-Pin-Design war kein lesbares Bild.');
+        throw new PaketError(
+          'bild_failed',
+          'Das Pin-Design konnte nicht erzeugt werden. Es wurde nichts gebucht.',
+        );
+      }
+      const bytes = new Uint8Array(Buffer.from(parsed.base64, 'base64'));
+      const pruefung = await designPruefen(bytes, headline);
+      if (pruefung.ok) {
+        designBilder[i] = bytes;
+        return;
+      }
+      console.warn(
+        `[paket] KI-Pin-Design Textprüfung fehlgeschlagen (Versuch ${versuch + 1}, Pin ${pin.index}):`,
+        (pruefung.transkript || '—').slice(0, 80),
+      );
+    }
+  };
+
+  await Promise.all(pins.map((_, i) => gestaltePinDesign(i)));
+
+  // ── Basisbild für den Rückfall (heutiger Weg) ──────────────────────────────
+  // Originalfoto ohne Stil, sonst Szenen-Bild (mit Stil) bzw. KI-Produktbild
+  // (ohne Foto) — erst bei Bedarf erzeugt, damit ein erfolgreicher Design-Lauf
+  // keinen Zusatzaufruf kostet.
+  let rueckfallBasis: Uint8Array | null = photoBytes && !hintergrundStil ? photoBytes : null;
+  let szeneBildBytes: Uint8Array | null = null;
+  let kiProduktbildBytes: Uint8Array | null = null;
+
+  const basisBildFuerRueckfall = async (): Promise<Uint8Array | null> => {
+    if (rueckfallBasis) return rueckfallBasis;
+    if (photoBytes && hintergrundStil && photoDataUrl) {
+      try {
+        const url = (await deps.bildErzeugen(hintergrundSzenePrompt(hintergrundStil), photoDataUrl)).url;
+        const parsed = parseImageDataUrl(url);
+        if (!parsed) return null;
+        szeneBildBytes = new Uint8Array(Buffer.from(parsed.base64, 'base64'));
+        rueckfallBasis = szeneBildBytes;
+        return rueckfallBasis;
+      } catch (err) {
+        console.error('[paket] Szenen-Bild für den Rückfall fehlgeschlagen:', (err as Error).message);
+        return null;
+      }
+    }
+    if (!photoBytes) {
+      const prompt = kiBildPromptFor(
+        produktIdee,
+        deps.brandProfile,
+        paket.pins[0]?.titel ?? '',
+        paket.pins[0]?.beschreibung ?? '',
+      );
+      if (!prompt) return null;
+      try {
+        const url = (await deps.bildErzeugen(prompt)).url;
+        const parsed = parseImageDataUrl(url);
+        if (!parsed) return null;
+        kiProduktbildBytes = new Uint8Array(Buffer.from(parsed.base64, 'base64'));
+        rueckfallBasis = kiProduktbildBytes;
+        return rueckfallBasis;
+      } catch (err) {
+        console.error('[paket] KI-Produktbild für den Rückfall fehlgeschlagen:', (err as Error).message);
+        return null;
+      }
+    }
+    return null;
+  };
+
+  // Drei Pins; ein gescheiterter Pin wird benannt und bricht die anderen nicht ab.
   await deps.schriftenBereitstellen();
   for (let i = 0; i < drafts.length && i < pins.length; i++) {
     const draft = drafts[i];
+    // A.3: Das KI-Bild IST der Pin (1000 × 1500) — kein Textbalken darüber.
+    if (designBilder[i]) {
+      try {
+        const png = await pinDesignAlsPng(designBilder[i] as Uint8Array);
+        pins[i].dataUrl = `data:image/png;base64,${Buffer.from(png).toString('base64')}`;
+        continue;
+      } catch (err) {
+        console.error('[paket] KI-Pin-Design nicht als Pin ausgebbar:', (err as Error).message);
+        designBilder[i] = null;
+      }
+    }
+    // Rückfall: Basisbild + Renderer mit Textbalken (der heutige Weg).
+    const basis = await basisBildFuerRueckfall();
+    if (!basis) {
+      pins[i].fehler = 'kein_basisbild';
+      continue;
+    }
     try {
       const result = await renderPinPng({
-        photo: pinBildBytes,
+        photo: basis,
         layout: draft.layout,
         crop: draft.crop ?? null,
         overlay: {
@@ -604,10 +701,12 @@ export async function runPaket(
   };
   const einheiten = await deps.buchen(inhalt, {
     // Originalfoto (oder KI-Produktbild ohne Foto) — Quelle fürs Mockup.
-    produktbild: photoBytes ?? pinBildBytes,
-    // Szenen-Bild nur mit Stil — Quelle für die Pins beim Neuladen.
+    produktbild: photoBytes ?? kiProduktbildBytes,
+    // Szenen-Bild nur mit Stil und nur beim Rückfall — Quelle für die Pins.
     szeneBild: szeneBildBytes,
     hintergrundStil,
+    // KI-Pin-Designs je Pin (null = dieser Pin fiel auf den Renderer zurück).
+    pinDesignBilder: designBilder,
     brand,
     brandLine,
     logo: brandInput.applied === true ? (brandInput.logo ?? null) : null,
@@ -699,8 +798,10 @@ export const runPaketServer = createServerFn({ method: 'POST' })
           );
         },
         // 2:3 = 1024 × 1536, dasselbe Hochformat wie die Pins. Mit `referenz`
-        // läuft der Aufruf über `images.edit` (KI-Hintergrund-Stil, 27.12.).
+        // läuft der Aufruf über `images.edit` (Produkttreue, 27.12.).
         bildErzeugen: (prompt, referenz) => generateImage(prompt, '2:3', referenz),
+        // Textprüfung (A.4): Vision-Transkription der Überschrift, Textaufruf.
+        bildTextPruefen: pruefePinDesignText,
         vorpruefen: async () => {
           if (istOwner) return;
           const jetzt = await guard.getUsageInfo(clerkId);
@@ -724,23 +825,59 @@ export const runPaketServer = createServerFn({ method: 'POST' })
             // die Render-Parameter — die Pin-PNGs entstehen beim Laden neu.
             // Scheitert die Kompression, bleibt `bild` null und `writePaket`
             // schreibt die Alt-Form mit Bildern inline (nichts geht verloren).
+            const designRoh = quelle.pinDesignBilder ?? [];
+            const hatDesign = designRoh.some(Boolean);
+            const designDecktAlle = hatDesign && designRoh.length > 0 && designRoh.every(Boolean);
             let bild: string | null = null;
-            try {
-              bild = await komprimiereProduktbild(quelle.produktbild);
-            } catch (err) {
-              console.warn('[paket] Produktbild nicht komprimierbar:', (err as Error).message);
+            if (quelle.produktbild) {
+              try {
+                // Mit KI-Pin-Designs zusätzlich in der Zeile: das Foto etwas
+                // kleiner halten, damit drei Designs + Foto unter 1 MB bleiben.
+                bild = await komprimiereProduktbild(
+                  quelle.produktbild,
+                  hatDesign ? PAKET_BILD_MIT_DESIGN_MAX_BYTES : PAKET_PRODUKTBILD_MAX_BYTES,
+                );
+              } catch (err) {
+                console.warn('[paket] Produktbild nicht komprimierbar:', (err as Error).message);
+              }
             }
-            // Szenen-Bild (nur mit KI-Hintergrund-Stil) ZUSÄTZLICH, kleineres
-            // Ziel, damit beide Bilder in die Zeile passen. Scheitert es, bleibt
-            // es null — dann rendert das Neuladen die Pins aus dem Originalfoto
-            // (der Stil wird dann NICHT gespeichert, siehe `paket-speicher.ts`).
+            // Szenen-Bild nur, wenn ein Pin auf den Renderer zurückfiel und den
+            // Stil braucht. Decken die KI-Designs alle drei Pins ab, wird es
+            // nicht gebraucht und bleibt draußen (Zeilengröße).
             let szeneBild: string | null = null;
-            if (quelle.szeneBild) {
+            if (quelle.szeneBild && !designDecktAlle) {
               try {
                 szeneBild = await komprimiereProduktbild(quelle.szeneBild, PAKET_SZENENBILD_MAX_BYTES);
               } catch (err) {
                 console.warn('[paket] Szenen-Bild nicht komprimierbar:', (err as Error).message);
               }
+            }
+            // KI-Pin-Designs (A.5): je Bild komprimiert (JPEG) in die Zeile.
+            // Zielgröße aus dem Restsplatz: Foto + Szenen-Bild + Textreserve
+            // zuerst, der Rest wird auf die drei Designs verteilt.
+            let pinDesign: { art: 'ki' | 'renderer'; geprueft: boolean; bilder: (string | null)[] } | null =
+              null;
+            if (hatDesign) {
+              const belegt = (bild?.length ?? 0) + (szeneBild?.length ?? 0) + PAKET_DESIGN_TEXT_RESERVE;
+              const rest = Math.max(0, PAKET_ZEILE_MAX_BYTES - belegt);
+              const zielBytes = Math.min(
+                PAKET_PIN_DESIGN_MAX_BYTES,
+                Math.max(40 * 1024, Math.floor((rest / designRoh.length) * 0.75)),
+              );
+              const bilder: (string | null)[] = [];
+              for (const roh of designRoh) {
+                if (!roh) {
+                  bilder.push(null);
+                  continue;
+                }
+                try {
+                  bilder.push(await komprimiereProduktbild(roh, zielBytes));
+                } catch (err) {
+                  console.warn('[paket] KI-Pin-Design nicht komprimierbar:', (err as Error).message);
+                  bilder.push(null);
+                }
+              }
+              pinDesign = { art: bilder.some(Boolean) ? 'ki' : 'renderer', geprueft: true, bilder };
             }
             const zeile = await writePaket(
               sql as never,
@@ -750,7 +887,9 @@ export const runPaketServer = createServerFn({ method: 'POST' })
               {
                 bild,
                 szeneBild,
-                hintergrundStil: szeneBild ? (quelle.hintergrundStil ?? null) : null,
+                hintergrundStil:
+                  szeneBild || pinDesign?.art === 'ki' ? (quelle.hintergrundStil ?? null) : null,
+                pinDesign,
                 brand: quelle.brand,
                 brandLine: quelle.brandLine,
                 logo: quelle.logo,

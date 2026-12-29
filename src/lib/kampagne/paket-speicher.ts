@@ -59,6 +59,7 @@ import { isPinLayoutId, PIN_DESIGN_NAMES, renderPinPng, type PinBrand } from './
 import type { PaketErgebnis, PaketMockup, PaketMockupHinweis, PaketPinErgebnis } from './paket-server';
 import { PAKET_MOCKUP_VORLAGE_FALLBACK, PAKET_MOCKUP_VORLAGEN_3D_ALT } from './paket-mockup-vorlage';
 import { istHintergrundStil } from './paket-hintergrund';
+import { pinDesignAlsPng } from './pin-design-check';
 
 /** SQL-Executor (Neon-Tag). Injizierbar, damit Tests ohne DB laufen können. */
 export type PaketSqlTag = (
@@ -69,9 +70,23 @@ export type PaketSqlTag = (
 /**
  * Kennung der kompakten Speicherform (fehlt = Alt-Zeile mit Bildern inline).
  * `v: 3` (27.12.2026) = zusätzlich `szeneBild` + `hintergrundStil` (KI-Hintergrund).
- * Zeilen mit `v: 2` bleiben gültig und laden wie bisher (kein Szenen-Bild).
+ * `v: 4` (29.12.2026) = zusätzlich `pinDesign` (die drei KI-Pin-Designs als
+ * komprimierte Bilder, die beim Neuladen direkt gezeigt werden).
+ * Zeilen mit `v: 2`/`v: 3` bleiben gültig und laden wie bisher.
  */
-export const PAKET_SPEICHER_VERSION = 3;
+export const PAKET_SPEICHER_VERSION = 4;
+
+/**
+ * KI-Pin-Designs (29.12.2026): je Pin ein komprimiertes Design-Bild
+ * (JPEG-Data-URL) oder null — null heißt: dieser Pin kam aus dem Renderer
+ * (Textbalken) und wird beim Laden neu gerendert. `art` fasst zusammen, woher
+ * die Pins kommen (`ki` = mindestens ein KI-Design, `renderer` = alle Rückfall).
+ */
+export interface PaketPinDesign {
+  art: 'ki' | 'renderer';
+  geprueft: boolean;
+  bilder: (string | null)[];
+}
 
 /** Obergrenze einer Zeile, gemessen als `length(paket::text)`. */
 export const PAKET_ZEILE_MAX_BYTES = 1_000_000;
@@ -106,8 +121,10 @@ export interface PaketQuelle {
    * Pins werden beim Laden DARAUS gerendert, das Mockup weiter aus `bild`.
    */
   szeneBild?: string | null;
-  /** Gewählter KI-Hintergrund-Stil oder null (nur mit `szeneBild` gespeichert). */
+  /** Gewählter KI-Hintergrund-Stil oder null (mit `szeneBild` oder KI-Design). */
   hintergrundStil?: string | null;
+  /** KI-Pin-Designs (29.12.2026) oder null/fehlend (dann wie bisher). */
+  pinDesign?: PaketPinDesign | null;
   brand: PinBrand | null;
   brandLine: string | null;
   /** Logo-Data-URL, mit der gerendert wurde (oder null). */
@@ -191,20 +208,49 @@ function pinOhneBild(pin: PaketPinErgebnis): Record<string, unknown> {
 }
 
 /**
- * Kompakte Zeile: Produktbild einmal + Render-Parameter. Gibt `null` zurück,
- * wenn kein Produktbild vorliegt — dann schreibt `writePaket` die Alt-Form.
+ * KI-Pin-Designs prüfen (geschrieben wie gelesen): je Pin ein lesbares
+ * Bild-Data-URL oder null; ohne ein einziges Bild ist es kein Design.
+ */
+export function lesePinDesign(value: unknown): PaketPinDesign | null {
+  if (!value || typeof value !== 'object') return null;
+  const v = value as { art?: unknown; geprueft?: unknown; bilder?: unknown };
+  if (!Array.isArray(v.bilder)) return null;
+  const bilder = v.bilder
+    .slice(0, PAKET_DESIGNS.length)
+    .map((b) => (typeof b === 'string' && parseImageDataUrl(b) ? b : null));
+  if (!bilder.some(Boolean)) return null;
+  return {
+    art: v.art === 'ki' ? 'ki' : 'renderer',
+    geprueft: v.geprueft === true,
+    bilder,
+  };
+}
+
+/**
+ * Kompakte Zeile: Produktbild einmal + Render-Parameter (+ KI-Pin-Designs).
+ * Gibt `null` zurück, wenn weder ein Produktbild noch eine vollständige
+ * Design-Abdeckung vorliegt — dann schreibt `writePaket` die Alt-Form.
  */
 function baueKompakt(paket: PaketErgebnis, quelle: PaketQuelle): Record<string, unknown> | null {
-  if (!quelle.bild || !parseImageDataUrl(quelle.bild)) return null;
+  const bild = typeof quelle.bild === 'string' && parseImageDataUrl(quelle.bild) ? quelle.bild : null;
+  const pinDesign = lesePinDesign(quelle.pinDesign);
+  // Ohne Produktbild geht die kompakte Form nur, wenn die KI-Designs ALLE Pins
+  // abdecken (dann braucht das Neuladen kein Basisbild mehr).
+  const designDecktAlle =
+    pinDesign !== null && paket.pins.length > 0 && paket.pins.every((_, i) => Boolean(pinDesign.bilder[i]));
+  if (!bild && !designDecktAlle) return null;
   const logo =
     typeof quelle.logo === 'string' && quelle.logo.length > 0 && quelle.logo.length <= LOGO_MAX_BYTES
       ? quelle.logo
       : null;
-  // Szenen-Bild + Stil nur, wenn BEIDES da ist: ohne Szenen-Bild entstehen die
-  // Pins beim Laden aus dem Originalfoto — dann darf auch kein Stil dranstehen.
+  // Szenen-Bild nur, wenn es da ist; der Stil bleibt auch dann gültig, wenn die
+  // Pins als KI-Designs in der Zeile liegen (dann steckt er in den Bildern).
   const szeneBild =
     typeof quelle.szeneBild === 'string' && parseImageDataUrl(quelle.szeneBild) ? quelle.szeneBild : null;
-  const hintergrundStil = szeneBild && istHintergrundStil(quelle.hintergrundStil) ? quelle.hintergrundStil : null;
+  const hintergrundStil =
+    (szeneBild || pinDesign?.art === 'ki') && istHintergrundStil(quelle.hintergrundStil)
+      ? quelle.hintergrundStil
+      : null;
   return {
     v: PAKET_SPEICHER_VERSION,
     etsy: paket.etsy,
@@ -213,11 +259,13 @@ function baueKompakt(paket: PaketErgebnis, quelle: PaketQuelle): Record<string, 
     mockup: paket.mockup ? { vorlage: paket.mockup.vorlage ?? null } : null,
     mockupHinweis: paket.mockupHinweis,
     kiBild: paket.kiBild,
-    ...(hintergrundStil ? { hintergrundStil, szeneBild } : {}),
+    ...(hintergrundStil ? { hintergrundStil } : {}),
+    ...(hintergrundStil && szeneBild ? { szeneBild } : {}),
+    ...(pinDesign ? { pinDesign } : {}),
     hinweise: paket.hinweise,
     dauerSekunden: paket.dauerSekunden,
     brandAngewendet: paket.brandAngewendet,
-    bild: quelle.bild,
+    bild,
     render: { brand: quelle.brand ?? null, brandLine: quelle.brandLine ?? null, logo },
   };
 }
@@ -328,6 +376,26 @@ async function renderePaket(
     fehler: null,
   }));
 
+  // KI-Pin-Designs (29.12.2026, Speicherform v: 4): die drei Design-Bilder
+  // liegen komprimiert in der Zeile und werden beim Neuladen DIREKT gezeigt
+  // (als 1000×1500-PNG) — kein neues Rendern, kein Textbalken. Pins ohne
+  // Design-Bild (Rückfall im Lauf) rendern wie bisher aus dem Basisbild.
+  const pinDesign = lesePinDesign(zeile.pinDesign);
+  if (pinDesign) {
+    for (let i = 0; i < pins.length; i++) {
+      const design = pinDesign.bilder[i];
+      if (!design) continue;
+      try {
+        const bytes = dataUrlBytes(design);
+        if (!bytes) continue;
+        const png = await pinDesignAlsPng(bytes);
+        pins[i].dataUrl = `data:image/png;base64,${Buffer.from(png).toString('base64')}`;
+      } catch (err) {
+        console.error('[paket] KI-Pin-Design beim Laden nicht lesbar:', (err as Error).message);
+      }
+    }
+  }
+
   if (pinBildBytes) {
     // Dieselbe Ableitung wie im Lauf (`paket-server.ts`): Paket-Pins →
     // Pin-Entwürfe. Damit entstehen exakt dieselben Layouts, Farben und Texte.
@@ -345,6 +413,8 @@ async function renderePaket(
     }
     for (let i = 0; i < drafts.length && i < pins.length; i++) {
       const draft = drafts[i];
+      // Hat dieser Pin schon sein KI-Design, bleibt es dabei (kein Textbalken).
+      if (pins[i].dataUrl) continue;
       try {
         const result = await renderPinPng({
           photo: pinBildBytes,
@@ -408,8 +478,12 @@ async function renderePaket(
           : ((zeile.mockupHinweis ?? null) as PaketMockupHinweis | null),
     kiBild: zeile.kiBild === true,
     // Der gewählte KI-Hintergrund-Stil steht nur dann in der Anzeige, wenn das
-    // Szenen-Bild wirklich geladen wurde — sonst zeigen die Pins das Original.
-    hintergrundStil: szeneBytes && istHintergrundStil(zeile.hintergrundStil) ? zeile.hintergrundStil : null,
+    // Szenen-Bild ODER ein KI-Pin-Design geladen wurde — sonst zeigen die Pins
+    // das Originalfoto.
+    hintergrundStil:
+      (szeneBytes || pinDesign?.art === 'ki') && istHintergrundStil(zeile.hintergrundStil)
+        ? zeile.hintergrundStil
+        : null,
     hinweise: (zeile.hinweise ?? []) as PaketHinweis[],
     dauerSekunden: typeof zeile.dauerSekunden === 'number' ? zeile.dauerSekunden : 0,
     brandAngewendet: zeile.brandAngewendet === true,

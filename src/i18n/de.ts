@@ -2728,6 +2728,8 @@ export const de = {
   pinimg_edit_close: 'Design schließen',
   pinimg_finished_hint:
     'Dein Pin ist fertig. Herunterladen oder Design bearbeiten — beides kostet keine weitere Einheit.',
+  pinimg_ki_design_hint:
+    'Überschrift und Layout sind hier Teil des KI-Bildes. Für einen anderen Text erstelle ein neues Bild.',
   // §2: nach den SEO-Texten genau EINE Wahl — Einzelbild (bestehender Weg über
   // PinImageFromText) oder Kampagne (bestehende Seite /app/kampagne).
   pinwahl_titel: 'Wie soll dein Pin-Bild entstehen?',

@@ -2696,6 +2696,8 @@ export const en: EnShape = {
   pinimg_edit_close: 'Close design',
   pinimg_finished_hint:
     'Your pin is ready. Download or edit the design — neither costs another unit.',
+  pinimg_ki_design_hint:
+    'The headline and layout are part of the AI image here. Create a new image for different text.',
   // §2: after the SEO texts exactly ONE choice — single pin image (existing path
   // via PinImageFromText) or campaign (existing page /app/kampagne).
   pinwahl_titel: 'How should your pin image be made?',

@@ -52,10 +52,12 @@ import {
   PIN_RENDER_BODY_LIMIT_BYTES,
   checkPinTextServer,
   estimatePinRenderBodyBytes,
+  pinDesignPruefenServer,
   renderPinsServer,
   type PinBrandInput,
 } from '~/lib/kampagne/pin-server';
 import { buildPinImagePrompt } from '~/lib/kampagne/pin-image-prompt';
+import { pinDesignPrompt } from '~/lib/kampagne/pin-design-prompt';
 import {
   ImageStreamQuotaError,
   ImageStreamServerError,
@@ -171,6 +173,12 @@ export function PinImageFromText({ title, description, productIdea }: PinImageFr
   const photoSourceRef = useRef<{ dataUrl: string; imageId: string | null } | null>(null);
   const [partial, setPartial] = useState<string | null>(null);
   const [png, setPng] = useState<string | null>(null);
+  /**
+   * true = das Bild ist ein vollständiges KI-Pin-Design (29.12.2026): Überschrift
+   * und Layout sind Teil des Bildes. Die Renderer-Regler (Layout, Schrift,
+   * Farben) würden einen zweiten Text darüber setzen — sie erscheinen dann nicht.
+   */
+  const [kiDesign, setKiDesign] = useState(false);
   const [renderedHeadline, setRenderedHeadline] = useState('');
   /** Sichtbarer Hinweis, wenn der Kontrast automatisch gerettet wurde. */
   const [contrastNotice, setContrastNotice] = useState<string | null>(null);
@@ -299,6 +307,7 @@ export function PinImageFromText({ title, description, productIdea }: PinImageFr
         const first = res.pins[0];
         if (!first) throw new Error('render_failed');
         setPng(first.dataUrl);
+        setKiDesign(false);
         setRenderedHeadline(next.headline);
         // Sichtbarer Hinweis, wenn der Kontrast automatisch gerettet wurde.
         setContrastNotice(first.contrastNotice ?? null);
@@ -419,12 +428,27 @@ export function PinImageFromText({ title, description, productIdea }: PinImageFr
         tonality: p.tonality,
       };
     })();
-    const prompt = buildPinImagePrompt({
-      title,
-      description,
-      productIdea,
-      brand: brandForPrompt,
+    // KI-Pin-Design (Owner-Auftrag 29.12.2026, Teil B): derselbe Baustein wie im
+    // Komplettpaket — die Bild-KI gestaltet das GANZE Pin-Design mit der
+    // Überschrift des Nutzers als integrierter Typografie. Kein Textbalken mehr.
+    // Fällt der Prompt aus (leere Überschrift), gilt der bisherige Hintergrund-
+    // Prompt; der Renderer setzt dann wie heute den Text.
+    const designPrompt = pinDesignPrompt({
+      headline: text,
+      unterzeile: null,
+      produktIdee: productIdea,
+      stil: null,
+      markenfarben: brandForPrompt,
+      mitFoto: false,
     });
+    const prompt =
+      designPrompt ??
+      buildPinImagePrompt({
+        title,
+        description,
+        productIdea,
+        brand: brandForPrompt,
+      });
     if (!prompt) {
       setError(t.pinimg_error_no_input);
       return;
@@ -473,7 +497,28 @@ export function PinImageFromText({ title, description, productIdea }: PinImageFr
       setPhoto(done.url);
       setPhotoId(done.imageId ?? null);
       setFortschritt((f) => (f ? { ...f, phase: 'zusammensetzen' } : f));
-      await renderPin(draft);
+      // KI-Pin-Design: Textprüfung (Vision) + Ausgabe direkt als 1000 × 1500-PNG.
+      // Stimmt die Überschrift im Bild nicht, wiederholt der Server EINMAL und
+      // sagt danach ehrlich `ok: false` — dann läuft der heutige Weg (Renderer
+      // mit Textbalken) über dasselbe Bild. Kein Bild mit falschem Text.
+      let designFertig = false;
+      if (done.imageId) {
+        try {
+          const pruefung = await pinDesignPruefenServer({
+            data: { imageId: done.imageId, headline: text, prompt },
+          });
+          if (pruefung.ok && pruefung.dataUrl) {
+            setPng(pruefung.dataUrl);
+            setKiDesign(true);
+            setRenderedHeadline(text);
+            setContrastNotice(null);
+            designFertig = true;
+          }
+        } catch (err) {
+          console.warn('[pin-design] Prüfung nicht erreichbar:', (err as Error)?.message ?? '');
+        }
+      }
+      if (!designFertig) await renderPin(draft);
     } catch (err) {
       if (err instanceof ImageStreamQuotaError) {
         // 402 vor dem Stream: Server-Meldung zeigen, Zähler nachziehen.
@@ -566,12 +611,55 @@ export function PinImageFromText({ title, description, productIdea }: PinImageFr
     headlineRef.current?.focus();
   }, []);
 
-  const dirty = (png !== null || photo !== null) && draft.headline !== renderedHeadline;
+  const dirty = !kiDesign && (png !== null || photo !== null) && draft.headline !== renderedHeadline;
   // §2: „fertig" heißt: es gibt ein gerendertes Pin-Bild (png). Vorher ist der
   // Pin noch nicht fertig und die Design-Optionen bleiben beim Erstellen sichtbar.
   const pinFertig = png !== null;
   const blocked = fit.status === 'blocked';
   const checking = busy === 'check' || fit.status === 'checking';
+
+  /** Das Überschrift-Feld (für den Renderer-Weg und für das KI-Design). */
+  const headlineField = (
+    <label className="min-w-[240px] flex-1">
+      <span className="mb-1 block text-xs font-semibold text-gray-700">
+        {t.kampagne_pin_overlay}
+      </span>
+      <input
+        ref={headlineRef}
+        type="text"
+        data-testid="pin-image-headline"
+        value={headline}
+        maxLength={PIN_HEADLINE_MAX}
+        onChange={(e) => {
+          setHeadline(e.target.value);
+          setSuggestionHidden(false);
+        }}
+        disabled={busy !== null}
+        className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-900 focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20"
+      />
+    </label>
+  );
+
+  /**
+   * KI-Pin-Design (29.12.2026): Überschrift und Layout stecken im Bild. Statt
+   * der Renderer-Regler (die einen zweiten Text darüber setzen würden) gibt es
+   * hier nur die Überschrift und „Bild erstellen" für ein neues Design.
+   */
+  const kiDesignControls = (
+    <div className="flex w-full flex-wrap items-end gap-3">
+      {headlineField}
+      <button
+        type="button"
+        data-testid="pin-image-create-new"
+        onClick={() => void create()}
+        disabled={busy !== null || costState.blocked}
+        className="inline-flex items-center gap-2 rounded-xl border border-purple-300 bg-white px-5 py-2.5 text-sm font-semibold text-purple-700 shadow-sm transition-all hover:bg-purple-50 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        🖼️ {busy === 'image' ? t.pinimg_working : t.pinimg_create}
+      </button>
+      <p className="w-full text-[11px] text-gray-500">{t.pinimg_ki_design_hint}</p>
+    </div>
+  );
 
   /** §2: die Design-Optionen des Pins — nur sichtbar, wenn sie gebraucht werden. */
   const designControls = (
@@ -624,24 +712,7 @@ export function PinImageFromText({ title, description, productIdea }: PinImageFr
       )}
 
       <div className="flex w-full flex-wrap items-end gap-3">
-        <label className="min-w-[240px] flex-1">
-          <span className="mb-1 block text-xs font-semibold text-gray-700">
-            {t.kampagne_pin_overlay}
-          </span>
-          <input
-            ref={headlineRef}
-            type="text"
-            data-testid="pin-image-headline"
-            value={headline}
-            maxLength={PIN_HEADLINE_MAX}
-            onChange={(e) => {
-              setHeadline(e.target.value);
-              setSuggestionHidden(false);
-            }}
-            disabled={busy !== null}
-            className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-900 focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20"
-          />
-        </label>
+        {headlineField}
 
         <div>
           <span className="mb-1 block text-xs font-semibold text-gray-700">{t.pinimg_layout}</span>
@@ -896,8 +967,9 @@ export function PinImageFromText({ title, description, productIdea }: PinImageFr
         </div>
       )}
 
-      {/* §2: erst nach „Design bearbeiten" — unter dem fertigen Pin. */}
-      {pinFertig && designOffen && designControls}
+      {/* §2: erst nach „Design bearbeiten" — unter dem fertigen Pin. Beim
+          KI-Pin-Design nur Überschrift + neues Bild (kein zweiter Text). */}
+      {pinFertig && designOffen && (kiDesign ? kiDesignControls : designControls)}
 
       {error && !partial && !png && !photo && (
         <p

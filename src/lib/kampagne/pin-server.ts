@@ -199,6 +199,87 @@ export interface PinTextCheckResult {
   scale: number | null;
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// KI-Pin-Design: Textprüfung + Ausgabe als 1000 × 1500-PNG (29.12.2026, Teil B)
+// ─────────────────────────────────────────────────────────────────────────────
+// „Pin-Bild aus Text" lässt die Bild-KI jetzt das ganze Pin-Design gestalten
+// (`pinDesignPrompt`, mit der Überschrift des Nutzers). Weil KI-Text im Bild
+// nicht fehlerfrei ist, prüft dieser Aufruf die Überschrift im Bild (Vision,
+// Textaufruf) und liefert das Bild nur dann direkt als 1000 × 1500-PNG aus.
+// Stimmt sie nicht: genau EIN Wiederholungsaufruf (Bildaufruf, Teil derselben
+// bezahlten Einheit — der Nutzer zahlt weiter 1 Einheit); stimmt sie danach
+// noch nicht, sagt der Aufruf `ok: false` und der Baustein nimmt den heutigen
+// Weg (Bild + `renderPinPng` mit Textbalken). Kein Bild mit falschem Text.
+
+export interface PinDesignPruefenInput {
+  /** Referenz auf das gespeicherte KI-Bild (`generated_images.id`). */
+  imageId?: string | null;
+  /** Rückfall: Bild als Data-URL, wenn es nicht gespeichert werden konnte. */
+  photoDataUrl?: string | null;
+  /** Die Überschrift, die im Bild stehen soll. */
+  headline: string;
+  /** Prompt für den einen Wiederholungsaufruf (fehlt er, kein Wiederholen). */
+  prompt?: string | null;
+}
+
+export interface PinDesignPruefenResult {
+  /** true = Überschrift stimmt (normalisiert); `dataUrl` ist der fertige Pin. */
+  ok: boolean;
+  /** Was die Textprüfung im Bild gelesen hat (leer bei Fehler). */
+  transkript: string;
+  /** 1000 × 1500-PNG des KI-Bildes — nur wenn `ok`. */
+  dataUrl: string | null;
+  /** Bildaufrufe dieses Aufrufs (1 = erster Lauf, 2 = mit Wiederholung). */
+  versuche: number;
+}
+
+export const pinDesignPruefenServer = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input as PinDesignPruefenInput)
+  .handler(async ({ data }): Promise<PinDesignPruefenResult> => {
+    const { requireUserIdFromServerFn } = await import('~/lib/usage-guard');
+    const clerkId = await requireUserIdFromServerFn();
+    const headline = typeof data?.headline === 'string' ? data.headline.trim() : '';
+    if (!headline) throw new PinServerError('invalid_input', 'Keine Überschrift.');
+
+    const { pruefePinDesignText, pinDesignAlsPng } = await import('./pin-design-check');
+    const bytes = await loadPinPhotoBytes(data, clerkId);
+
+    const alsDataUrl = async (bild: Uint8Array): Promise<string> =>
+      `data:image/png;base64,${Buffer.from(await pinDesignAlsPng(bild)).toString('base64')}`;
+
+    const erste = await pruefePinDesignText(bytes, headline);
+    if (erste.ok) {
+      return { ok: true, transkript: erste.transkript, dataUrl: await alsDataUrl(bytes), versuche: 1 };
+    }
+    console.warn('[pin-design] Textprüfung fehlgeschlagen:', (erste.transkript || '—').slice(0, 80));
+
+    // Ein Wiederholungsaufruf — nur mit Prompt. Er gehört zur selben Einheit,
+    // die der Nutzer für dieses Bild schon bezahlt hat.
+    const prompt = typeof data?.prompt === 'string' ? data.prompt.trim() : '';
+    if (!prompt) {
+      return { ok: false, transkript: erste.transkript, dataUrl: null, versuche: 1 };
+    }
+    let zweiteUrl: string;
+    try {
+      const { generateImage } = await import('~/ai/image-providers/generate');
+      zweiteUrl = (await generateImage(prompt, '2:3')).url;
+    } catch (err) {
+      console.warn('[pin-design] Wiederholungsaufruf fehlgeschlagen:', (err as Error).message);
+      return { ok: false, transkript: erste.transkript, dataUrl: null, versuche: 1 };
+    }
+    const parsed = parseImageDataUrl(zweiteUrl);
+    if (!parsed) {
+      return { ok: false, transkript: erste.transkript, dataUrl: null, versuche: 1 };
+    }
+    const zweiteBytes = new Uint8Array(Buffer.from(parsed.base64, 'base64'));
+    const zweite = await pruefePinDesignText(zweiteBytes, headline);
+    if (zweite.ok) {
+      return { ok: true, transkript: zweite.transkript, dataUrl: await alsDataUrl(zweiteBytes), versuche: 2 };
+    }
+    console.warn('[pin-design] Textprüfung auch nach Wiederholung fehlgeschlagen:', (zweite.transkript || '—').slice(0, 80));
+    return { ok: false, transkript: zweite.transkript, dataUrl: null, versuche: 2 };
+  });
+
 export const checkPinTextServer = createServerFn({ method: 'POST' })
   .validator((input: unknown) => input as PinTextCheckInput)
   .handler(async ({ data }): Promise<PinTextCheckResult> => {
@@ -254,7 +335,7 @@ function imageRefMessage(status: number, reason?: string): string {
  * geprüft, siehe `PIN_RENDER_BODY_LIMIT_BYTES`).
  */
 async function loadPinPhotoBytes(
-  data: RenderPinsInput | undefined,
+  data: { imageId?: string | null; photoDataUrl?: string | null } | undefined,
   clerkId: string,
 ): Promise<Uint8Array> {
   const imageId = typeof data?.imageId === 'string' ? data.imageId.trim() : '';
