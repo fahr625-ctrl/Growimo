@@ -1,8 +1,9 @@
 import { ROBOTS_PUBLIC, seoHead } from "~/lib/seo";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useAuth } from "@clerk/clerk-react";
 import { isClerkConfigured } from "~/auth/middleware";
 import { useEffect } from "react";
-import { EmailCodeAuth } from "~/components/EmailCodeAuth";
+import { EmailCodeAuth, zielNachAnmeldung } from "~/components/EmailCodeAuth";
 
 // Owner-Auftrag 2026-12-24: Wer über die Gratis-Foto-zu-Pin-Box kommt
 // (`/app/sign-up?fotopin=<token>`), landet nach der Registrierung wieder auf
@@ -23,6 +24,17 @@ function SignUpPage() {
     try { localStorage.setItem('growimo_pending_track', 'signup'); } catch {}
   }, []);
 
+  // Owner-Befund 30.12.: Wer schon angemeldet ist (bestehende Clerk-Session),
+  // geht sofort in die App statt auf die rote Meldung „Du bist schon
+  // angemeldet“ (session_exists). Ein fotopin-Token bleibt erhalten.
+  const { isLoaded, isSignedIn } = useAuth();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (isLoaded && isSignedIn) {
+      navigate({ href: zielNachAnmeldung(), replace: true });
+    }
+  }, [isLoaded, isSignedIn, navigate]);
+
   if (!isClerkConfigured()) {
     return (
       <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm">
@@ -32,6 +44,14 @@ function SignUpPage() {
         <p className="mt-2 text-sm text-gray-500">
           Setze Clerk-Umgebungsvariablen, um die Registrierung zu aktivieren.
         </p>
+      </div>
+    );
+  }
+
+  if (isLoaded && isSignedIn) {
+    return (
+      <div className="mx-auto max-w-sm rounded-2xl border border-gray-200 bg-white p-6 text-center shadow-sm">
+        <p className="text-sm text-gray-500">…</p>
       </div>
     );
   }

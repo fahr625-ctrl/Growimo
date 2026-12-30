@@ -25,7 +25,8 @@
 //
 // `fotopin`-Token aus der URL bleibt erhalten: nach der Anmeldung geht es zurück
 // auf die Startseite zum eigenen Pin.
-import { useSignIn, useSignUp } from "@clerk/clerk-react";
+import { useAuth, useSignIn, useSignUp } from "@clerk/clerk-react";
+import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { flushSync } from "react-dom";
@@ -181,6 +182,8 @@ function zufallsPasswort(): string {
 
 export function EmailCodeAuth({ mode }: { mode: "sign-in" | "sign-up" }) {
   const { t } = useTranslation();
+  const auth = useAuth();
+  const navigate = useNavigate();
   const signInHook = useSignIn();
   const signUpHook = useSignUp();
   const isLoaded = signInHook.isLoaded && signUpHook.isLoaded;
@@ -200,6 +203,29 @@ export function EmailCodeAuth({ mode }: { mode: "sign-in" | "sign-up" }) {
   useEffect(() => {
     setZiel(zielNachAnmeldung());
   }, []);
+
+  // Owner-Befund 30.12.: Wer schon angemeldet ist (bestehende Clerk-Session),
+  // wird sofort in die App weitergeleitet — die rote Meldung „Du bist schon
+  // angemeldet“ (session_exists) erscheint nie. fotopin-Token bleibt erhalten.
+  useEffect(() => {
+    if (auth.isLoaded && auth.isSignedIn) {
+      navigate({ href: zielNachAnmeldung(), replace: true });
+    }
+  }, [auth.isLoaded, auth.isSignedIn, navigate]);
+
+  /**
+   * Clerk meldet `session_exists` / `identifier_already_signed_in`, wenn beim
+   * Anmeldeversuch schon eine Session besteht: dann weiterleiten statt eine
+   * Fehlermeldung zu zeigen. Liefert true, wenn weitergeleitet wurde.
+   */
+  function weiterWennSchonAngemeldet(err: unknown): boolean {
+    const code = clerkFehlerCode(err);
+    if (code === "session_exists" || code === "identifier_already_signed_in") {
+      navigate({ href: zielNachAnmeldung(), replace: true });
+      return true;
+    }
+    return false;
+  }
 
   /**
    * Frischen Captcha-Container für den nächsten Clerk-Aufruf mounten: React
@@ -288,6 +314,7 @@ export function EmailCodeAuth({ mode }: { mode: "sign-in" | "sign-up" }) {
       setCode("");
       setSchritt("code");
     } catch (err) {
+      if (weiterWennSchonAngemeldet(err)) return;
       setFehler(fehlerText(err, texte));
     } finally {
       setBusy("none");
@@ -345,6 +372,7 @@ export function EmailCodeAuth({ mode }: { mode: "sign-in" | "sign-up" }) {
         setFehler(t.ecode_err_incomplete);
       }
     } catch (err) {
+      if (weiterWennSchonAngemeldet(err)) return;
       setFehler(fehlerText(err, texte));
     } finally {
       setBusy("none");
@@ -372,6 +400,10 @@ export function EmailCodeAuth({ mode }: { mode: "sign-in" | "sign-up" }) {
         });
       }
     } catch (err) {
+      if (weiterWennSchonAngemeldet(err)) {
+        setBusy("none");
+        return;
+      }
       setFehler(fehlerText(err, texte));
       setBusy("none");
     }
@@ -384,6 +416,7 @@ export function EmailCodeAuth({ mode }: { mode: "sign-in" | "sign-up" }) {
     try {
       await codeAnfordern(email.trim());
     } catch (err) {
+      if (weiterWennSchonAngemeldet(err)) return;
       setFehler(fehlerText(err, texte));
     } finally {
       setBusy("none");

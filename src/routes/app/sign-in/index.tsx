@@ -1,10 +1,10 @@
 import { ROBOTS_PUBLIC, seoHead } from "~/lib/seo";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@clerk/clerk-react";
 import { isClerkConfigured } from "~/auth/middleware";
 import { useEffect, useState } from "react";
 import { useTranslation } from "~/i18n";
-import { EmailCodeAuth } from "~/components/EmailCodeAuth";
+import { EmailCodeAuth, zielNachAnmeldung } from "~/components/EmailCodeAuth";
 
 // Beta-Ende (Owner 2026-10-08): der Beta-Hinweis (BetaRegisteredNotice für
 // „?beta=registered“) ist entfernt — es gibt keinen Beta-Anmeldeweg mehr, über
@@ -50,8 +50,19 @@ function SignInPage() {
  */
 function SignInWithLoadGuard() {
   const { t } = useTranslation();
-  const { isLoaded } = useAuth();
+  const { isLoaded, isSignedIn } = useAuth();
+  const navigate = useNavigate();
   const [timedOut, setTimedOut] = useState(false);
+
+  // Owner-Befund 30.12.: Wer schon angemeldet ist (bestehende Clerk-Session
+  // oder gerade erst eingeloggt), landet sofort in der App statt auf der roten
+  // Meldung „Du bist schon angemeldet“ (session_exists). Ein fotopin-Token in
+  // der URL bleibt dabei erhalten (zielNachAnmeldung).
+  useEffect(() => {
+    if (isLoaded && isSignedIn) {
+      navigate({ href: zielNachAnmeldung(), replace: true });
+    }
+  }, [isLoaded, isSignedIn, navigate]);
 
   useEffect(() => {
     if (isLoaded) {
@@ -61,6 +72,14 @@ function SignInWithLoadGuard() {
     const timer = setTimeout(() => setTimedOut(true), SIGN_IN_LOAD_TIMEOUT_MS);
     return () => clearTimeout(timer);
   }, [isLoaded]);
+
+  if (isLoaded && isSignedIn) {
+    return (
+      <div className="mx-auto max-w-sm rounded-2xl border border-gray-200 bg-white p-6 text-center shadow-sm">
+        <p className="text-sm text-gray-500">…</p>
+      </div>
+    );
+  }
 
   if (timedOut && !isLoaded) {
     return (
