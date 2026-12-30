@@ -178,7 +178,7 @@ type ScrimKind =
   | 'atelier-band'
   /** Design „Signal": schwebende dunkle Leiste + schmaler Akzentbalken. */
   | 'signal-bar'
-  /** Design „Kontrast": Verlauf von rechts + schmales Akzentband an der Kante. */
+  /** Design „Kontrast": kurze, weich auslaufende Fläche unten rechts (kein Akzentband). */
   | 'kontrast-ribbon';
 type FrameKind = 'inset' | 'rule' | 'none';
 type Anchor = 'top' | 'center' | 'bottom';
@@ -209,8 +209,6 @@ interface LayoutSpec {
   accentColor?: string;
   /** Akzentbalken über der Textfläche (Design „Signal"). */
   bar?: { width: number; height: number; gap: number; chip: number };
-  /** Schmales Akzentband an der Bildkante (Design „Kontrast"). */
-  ribbon?: { width: number };
   /** Textfarbe des Layouts, wenn das Overlay keine wählt. */
   textColor?: string;
   /** Flächenfarbe des Layouts, wenn das Markenprofil keine primäre hat. */
@@ -455,8 +453,9 @@ const LAYOUTS: Record<PinLayoutId, LayoutSpec> = {
   },
   // ── Design 5 — „Kontrast" (auffällig) ─────────────────────────────────────
   // Mono-Überschrift in Großbuchstaben, rechtsbündig unten rechts, auf einem
-  // Verlauf von der rechten Kante; dort ein schmales Akzentband als einziges
-  // Farb-Element. Sans-Unterzeile. Plakativer Kontrast ohne Farbfläche.
+  // kurzen, weich auslaufenden Fläche. Sans-Unterzeile. Plakativer Kontrast
+  // ohne Farbfläche. Das 16-px-Akzentband an der rechten Bildkante ist am
+  // 29.12. auf Owner-Auftrag entfallen (gilt für Gratis-Vorschau und Paket).
   'kontrast-ribbon': {
     align: 'right',
     anchor: 'bottom',
@@ -477,7 +476,6 @@ const LAYOUTS: Record<PinLayoutId, LayoutSpec> = {
     accentColor: '#1F6FEB',
     uppercase: true,
     letterSpacing: 1,
-    ribbon: { width: 16 },
     // 2026-11-24 (Owner: „Verlauf legt sich zu stark über das Produkt"): Der
     // Verlauf ist kein Ganzbild-Verlauf mehr, sondern eine kurze Kante direkt
     // über und links vom Text; das Produkt in der Bildmitte bleibt unberührt.
@@ -1404,8 +1402,7 @@ function scrimLayerSvg(
     // OBERKANTE und LINKEN KANTE kurz ausläuft (je 96 px, über der Wand statt
     // über dem Produkt). Alles, was den Text berührt, ist voll deckend — der
     // Text erreicht damit weiter ≥ 4,5 : 1, ohne dass das Produkt abgedunkelt
-    // wird. Das schmale Akzentband an der rechten Bildkante bleibt.
-    const ribbon = g.spec.ribbon ?? { width: 16 };
+    // wird. Ein Akzentband an der rechten Bildkante gibt es nicht mehr (29.12.).
     const opacity = Math.min(1, Math.max(0.2, g.spec.scrimOpacity ?? PANEL_OPACITY));
     const fade = 60;
     const boxLeft = Math.max(0, Math.round(panel.x) - 18);
@@ -1439,8 +1436,7 @@ function scrimLayerSvg(
       `</g>` +
       `</mask>` +
       `</defs>` +
-      `<rect x="${fadeLeft}" y="${fadeTop}" width="${fadeW}" height="${fadeH}" ${fill} fill-opacity="${opacity}" mask="url(#mKrFlaeche)" />` +
-      `<rect x="${PIN_WIDTH - ribbon.width}" y="0" width="${ribbon.width}" height="${PIN_HEIGHT}" fill="${accent}" />`;
+      `<rect x="${fadeLeft}" y="${fadeTop}" width="${fadeW}" height="${fadeH}" ${fill} fill-opacity="${opacity}" mask="url(#mKrFlaeche)" />`;
   } else {
     // Seitenstreifen im unteren Bildviertel: FESTE Breite, Höhe ab der
     // gemessenen Textbox bis zur Unterkante. Der senkrechte Akzentbalken links

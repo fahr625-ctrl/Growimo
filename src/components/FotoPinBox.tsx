@@ -628,12 +628,12 @@ function FotoPinBoxKern({ signiert }: { signiert: boolean }) {
         {/* Voller KI-Pin-Design-Weg (Owner-Auftrag 29.12.2026): direkt unter
             der Gratis-Vorschau, auch ohne erzeugten Pin sichtbar. Die
             Gratis-Box bleibt kostenlos und erzeugt kein KI-Bild. */}
-        <div className="mt-4 text-center">
+        <div className="mt-5 text-center">
           <a
             href={veredelnHref}
             onClick={merkeToken}
             data-testid="fotopin-ki-pin-design-cta"
-            className="inline-flex min-h-[48px] w-full items-center justify-center rounded-xl bg-gray-900 px-5 py-3 text-center text-sm font-semibold leading-snug text-white shadow-lg shadow-gray-900/10 transition-all hover:bg-gray-800 sm:w-auto"
+            className="inline-flex min-h-[56px] w-full items-center justify-center rounded-2xl bg-gradient-to-r from-blue-600 via-violet-600 to-fuchsia-600 px-6 py-4 text-center text-base font-bold leading-snug text-white shadow-xl shadow-violet-600/35 ring-1 ring-white/25 ring-inset transition-all duration-200 hover:from-blue-700 hover:via-violet-700 hover:to-fuchsia-700 hover:shadow-2xl hover:shadow-violet-600/45 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 sm:text-lg"
           >
             {t.fp_veredeln_button}
           </a>
