@@ -532,83 +532,94 @@ function FotoPinBoxKern({ signiert }: { signiert: boolean }) {
 
           {/* ── Vorschau ohne Konto: Pin + 3 von 13 Tags, Download gesperrt ── */}
           {!freigabe && zustand === 'fertig' && ergebnis?.bild && (
-            <div className="mt-7 grid gap-6 border-t border-gray-100 pt-7 sm:grid-cols-[240px_1fr]">
-              <figure className="mx-auto w-full max-w-[240px]">
-                <img
-                  src={ergebnis.bild}
-                  alt={ergebnis.headline ?? t.fp_fertig}
-                  width={ergebnis.breite ?? 1000}
-                  height={ergebnis.hoehe ?? 1500}
-                  className="block h-auto w-full rounded-xl border border-gray-200 shadow-md"
-                />
-                <figcaption className="mt-2 text-center text-[11px] text-gray-400">
-                  {t.fp_wasserzeichen}
-                </figcaption>
-              </figure>
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-gray-900">{t.fp_fertig}</p>
-                {ergebnis.headline && (
-                  <p className="mt-1 text-lg font-bold text-gray-900">{ergebnis.headline}</p>
-                )}
-                {ergebnis.unterzeile && (
-                  <p className="text-sm text-gray-500">{ergebnis.unterzeile}</p>
-                )}
-                <p className="mt-1 text-xs text-gray-400">
-                  {`${String(ergebnis.breite ?? 1000)} × ${String(ergebnis.hoehe ?? 1500)} px`}
-                </p>
+            <div className="mt-7 border-t border-gray-100 pt-7">
+              {/* Klarstellung direkt über dem Bild (Owner-Befund 30.12.2026):
+                  Der Pin ist nur die Text-Vorschau auf dem Originalfoto — den
+                  Studio-Hintergrund gibt es erst mit dem KI-Pin-Design. */}
+              <p
+                data-testid="fotopin-text-vorschau-hinweis"
+                className="mb-5 rounded-xl border border-purple-200 bg-purple-50 px-4 py-3 text-center text-sm leading-relaxed text-purple-900"
+              >
+                {t.fp_vorschau_hinweis}
+              </p>
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-[240px_1fr]">
+                <figure className="mx-auto w-full min-w-0 max-w-[240px]">
+                  <img
+                    src={ergebnis.bild}
+                    alt={ergebnis.headline ?? t.fp_fertig}
+                    width={ergebnis.breite ?? 1000}
+                    height={ergebnis.hoehe ?? 1500}
+                    className="block h-auto w-full rounded-xl border border-gray-200 shadow-md"
+                  />
+                  <figcaption className="mt-2 text-center text-[11px] text-gray-400">
+                    {t.fp_wasserzeichen}
+                  </figcaption>
+                </figure>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-gray-900">{t.fp_fertig}</p>
+                  {ergebnis.headline && (
+                    <p className="mt-1 text-lg font-bold text-gray-900">{ergebnis.headline}</p>
+                  )}
+                  {ergebnis.unterzeile && (
+                    <p className="text-sm text-gray-500">{ergebnis.unterzeile}</p>
+                  )}
+                  <p className="mt-1 text-xs text-gray-400">
+                    {`${String(ergebnis.breite ?? 1000)} × ${String(ergebnis.hoehe ?? 1500)} px`}
+                  </p>
 
-                {/* Sichtbar, aber gesperrt bis zur Registrierung (aria-disabled). */}
-                <button
-                  type="button"
-                  aria-disabled="true"
-                  onClick={() => ctaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
-                  className="mt-3 inline-flex min-h-[44px] cursor-not-allowed items-center justify-center rounded-lg border border-gray-200 bg-white px-4 py-2 text-xs font-semibold text-gray-500 shadow-sm opacity-80"
-                >
-                  <span aria-hidden="true" className="mr-1.5">
-                    🔒
-                  </span>
-                  {t.fp_download_gesperrt}
-                </button>
+                  {/* Sichtbar, aber gesperrt bis zur Registrierung (aria-disabled). */}
+                  <button
+                    type="button"
+                    aria-disabled="true"
+                    onClick={() => ctaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+                    className="mt-3 inline-flex min-h-[44px] cursor-not-allowed items-center justify-center rounded-lg border border-gray-200 bg-white px-4 py-2 text-xs font-semibold text-gray-500 shadow-sm opacity-80"
+                  >
+                    <span aria-hidden="true" className="mr-1.5">
+                      🔒
+                    </span>
+                    {t.fp_download_gesperrt}
+                  </button>
 
-                {ergebnis.tags && ergebnis.tags.length > 0 && (
-                  <div className="mt-5">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-                      {t.fp_tags_title}
-                    </p>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {ergebnis.tags.slice(0, FOTO_PIN_TAGS_FREI).map((tag) => (
-                        <span
-                          key={tag}
-                          className="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-700"
-                        >
-                          {tag}
+                  {ergebnis.tags && ergebnis.tags.length > 0 && (
+                    <div className="mt-5">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+                        {t.fp_tags_title}
+                      </p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {ergebnis.tags.slice(0, FOTO_PIN_TAGS_FREI).map((tag) => (
+                          <span
+                            key={tag}
+                            className="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-700"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                        <span className="rounded-lg border border-dashed border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-400">
+                          +{Math.max(0, (ergebnis.tagsGesamt ?? 13) - ergebnis.tags.length)}
                         </span>
-                      ))}
-                      <span className="rounded-lg border border-dashed border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-400">
-                        +{Math.max(0, (ergebnis.tagsGesamt ?? 13) - ergebnis.tags.length)}
-                      </span>
+                      </div>
+                      <p className="mt-2 text-xs leading-relaxed text-gray-500">
+                        {t.fp_tags_probe.replace(/13/g, String(ergebnis.tagsGesamt ?? 13))}
+                      </p>
                     </div>
-                    <p className="mt-2 text-xs leading-relaxed text-gray-500">
-                      {t.fp_tags_probe.replace(/13/g, String(ergebnis.tagsGesamt ?? 13))}
+                  )}
+
+                  <div className="mt-5 rounded-2xl border border-blue-200 bg-blue-50/70 p-5">
+                    <p className="text-sm font-bold text-blue-900">
+                      {t.fp_lead_title.replace('13', String(ergebnis.tagsGesamt ?? 13))}
+                    </p>
+                    <a
+                      ref={ctaRef}
+                      href={`/app/sign-up?fotopin=${encodeURIComponent(ergebnis.token ?? '')}`}
+                      onClick={merkeToken}
+                      className="mt-4 inline-flex min-h-[48px] w-full items-center justify-center rounded-xl bg-gray-900 px-5 py-3 text-center text-sm font-semibold leading-snug text-white shadow-lg shadow-gray-900/10 transition-all hover:bg-gray-800 sm:w-auto"
+                    >
+                      {t.fp_lead_button}
+                    </a>
+                    <p className="mt-3 text-xs leading-relaxed text-blue-900/80">
+                      {t.fp_lead_note}
                     </p>
                   </div>
-                )}
-
-                <div className="mt-5 rounded-2xl border border-blue-200 bg-blue-50/70 p-5">
-                  <p className="text-sm font-bold text-blue-900">
-                    {t.fp_lead_title.replace('13', String(ergebnis.tagsGesamt ?? 13))}
-                  </p>
-                  <a
-                    ref={ctaRef}
-                    href={`/app/sign-up?fotopin=${encodeURIComponent(ergebnis.token ?? '')}`}
-                    onClick={merkeToken}
-                    className="mt-4 inline-flex min-h-[48px] w-full items-center justify-center rounded-xl bg-gray-900 px-5 py-3 text-center text-sm font-semibold leading-snug text-white shadow-lg shadow-gray-900/10 transition-all hover:bg-gray-800 sm:w-auto"
-                  >
-                    {t.fp_lead_button}
-                  </a>
-                  <p className="mt-3 text-xs leading-relaxed text-blue-900/80">
-                    {t.fp_lead_note}
-                  </p>
                 </div>
               </div>
             </div>

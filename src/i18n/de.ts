@@ -3230,6 +3230,8 @@ export const de = {
   fp_lead_title: 'Dein Pin & 13 Etsy-Tags sind fertig! ✨',
   fp_lead_button: 'Jetzt kostenloses Konto erstellen & sofort herunterladen →',
   fp_lead_note: '100 % kostenlos · Keine Kreditkarte nötig · Inkl. 3 Gratis-Generierungen',
+  fp_vorschau_hinweis:
+    'Das ist deine Text-Vorschau auf dem Originalfoto – klicke unten auf den Button, damit unsere KI auch deinen Hintergrund in ein echtes Studio verwandelt ✨',
   fp_ki_hintergrund_tipp:
     '💡 Tipp: Nach der kostenlosen Registrierung kannst du auch den Hintergrund deines Produktfotos per KI in eine stimmungsvolle Szene verwandeln!',
   fp_vergleich_vorher: 'Vorher',

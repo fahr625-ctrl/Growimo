@@ -3180,6 +3180,8 @@ export const en: EnShape = {
   fp_lead_title: 'Your pin & 13 Etsy tags are ready! ✨',
   fp_lead_button: 'Create your free account now & download instantly →',
   fp_lead_note: '100 % free · No credit card required · Includes 3 free generations',
+  fp_vorschau_hinweis:
+    'This is your text preview on the original photo – click the button below so our AI turns your background into a real studio too ✨',
   fp_ki_hintergrund_tipp:
     '💡 Tip: After the free registration you can also turn the background of your product photo into a moody scene with AI!',
   fp_vergleich_vorher: 'Before',
