@@ -17,16 +17,13 @@ const de = readFileSync('src/i18n/de.ts', 'utf8');
 const en = readFileSync('src/i18n/en.ts', 'utf8');
 
 const BUTTON_DE =
-  '✨ Jetzt mit vollem KI-Pin-Design veredeln (1× gratis nach 1-Klick-Google-Login)';
+  '✨ Jetzt mit vollem KI-Pin-Design veredeln (1× gratis nach kostenloser Anmeldung – Google oder E-Mail-Code)';
+const BUTTON_EN =
+  '✨ Upgrade now to the full AI pin design (1× free after free sign-up – Google or email code)';
 
 // 1. Wortlaut des Knopfs exakt (DE) und vorhanden (EN)
 check('DE-Knopftext exakt', de.includes(`'${BUTTON_DE}'`));
-check(
-  'EN-Knopftext vorhanden',
-  /fp_veredeln_button:\n\s+'✨ Upgrade now to the full AI pin design \(1× free after 1-click Google login\)',/.test(
-    en,
-  ),
-);
+check('EN-Knopftext vorhanden', en.includes(`'${BUTTON_EN}'`));
 check('Knopf benutzt den Key', box.includes('{t.fp_veredeln_button}'));
 
 // 2. Beschriftungen Vorher/Nachher + Hinweis Beispiel
@@ -93,7 +90,7 @@ check('Knopf sichtbar ohne erzeugten Pin (nicht an zustand gebunden)', (() => {
 })());
 
 // 6. Keine Wirkungsaussage über das Gratis-Kontingent hinaus
-const buttons = [BUTTON_DE, '✨ Upgrade now to the full AI pin design (1× free after 1-click Google login)'];
+const buttons = [BUTTON_DE, BUTTON_EN];
 check(
   'keine weiteren Zahlen im Knopftext',
   buttons.every((b) => !/\d+\s*(Einheit|Generation|Gratis|free|unit)/i.test(b.replace('1×', ''))),

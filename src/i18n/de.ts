@@ -3242,7 +3242,7 @@ export const de = {
   fp_vergleich_alt_nachher:
     'Nachher: dasselbe Produkt als vollständiges KI-Pin-Design mit Typografie, Goldrahmen und Szene auf natürlichem Holztisch.',
   fp_veredeln_button:
-    '✨ Jetzt mit vollem KI-Pin-Design veredeln (1× gratis nach 1-Klick-Google-Login)',
+    '✨ Jetzt mit vollem KI-Pin-Design veredeln (1× gratis nach kostenloser Anmeldung – Google oder E-Mail-Code)',
   legal_privacy_fotopin_heading: '3.6a Foto-zu-Pin ohne Anmeldung (Startseite)',
   legal_privacy_fotopin_body:
     'Auf der Startseite kannst du ohne Konto ein Produktfoto hochladen und daraus einen Pinterest-Pin erstellen lassen. Das Foto wird zur Prüfung auf unzulässige Inhalte an OpenAI übermittelt (Moderation) und dient außerdem dazu, den Pin aus Foto und Text zusammenzusetzen — es entsteht kein KI-Bild. Den Text auf dem Pin schreibt ein Sprachmodell von OpenAI; dabei wird ausschließlich der eingegebene Produktname übermittelt, nicht das Foto. Ohne Konto gespeichert werden das verkleinerte Foto, der Produktname und das fertige Pin-Bild — ohne Zuordnung zu einer Person.',

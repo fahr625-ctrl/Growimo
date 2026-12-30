@@ -3192,7 +3192,7 @@ export const en: EnShape = {
   fp_vergleich_alt_nachher:
     'After: the same product as a full AI pin design with typography, gold frame and a scene on a natural wooden table.',
   fp_veredeln_button:
-    '✨ Upgrade now to the full AI pin design (1× free after 1-click Google login)',
+    '✨ Upgrade now to the full AI pin design (1× free after free sign-up – Google or email code)',
   legal_privacy_fotopin_heading: '3.6a Photo-to-pin without an account (home page)',
   legal_privacy_fotopin_body:
     'On the home page you can upload a product photo without an account and have a Pinterest pin created from it. The photo is sent to OpenAI to check it for inadmissible content (moderation) and is also used to compose the pin from photo and text — no AI image is generated. The text on the pin is written by an OpenAI language model; only the product name you typed is sent, never the photo. Without an account we store the downsized photo, the product name and the finished pin image, with no link to any person.',
