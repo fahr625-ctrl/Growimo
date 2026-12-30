@@ -42,8 +42,13 @@ function AppLayout() {
   const { isSignedIn } = isClerkConfigured() ? useAuth() : { isSignedIn: false };
 
   // Public auth pages (sign-in, sign-up) get a minimal layout without sidebar
+  // Auch die Clerk-Unterseiten (Google-Rückweg /app/sign-in/sso-callback,
+  // /app/sign-up/sso-callback) bleiben im schmalen Anmelde-Layout.
   const isAuthPage =
-    currentPath === "/app/sign-in" || currentPath === "/app/sign-up";
+    currentPath === "/app/sign-in" ||
+    currentPath === "/app/sign-up" ||
+    currentPath.startsWith("/app/sign-in/") ||
+    currentPath.startsWith("/app/sign-up/");
 
   // Beta welcome page gets full-width minimal layout (no sidebar, no max-w constraint)
   const isBetaWelcome = currentPath === "/app/beta-welcome";

@@ -1,13 +1,17 @@
 import { ROBOTS_PUBLIC, seoHead } from "~/lib/seo";
 import { createFileRoute } from "@tanstack/react-router";
-import { SignIn, useAuth } from "@clerk/clerk-react";
+import { useAuth } from "@clerk/clerk-react";
 import { isClerkConfigured } from "~/auth/middleware";
 import { useEffect, useState } from "react";
 import { useTranslation } from "~/i18n";
+import { EmailCodeAuth } from "~/components/EmailCodeAuth";
 
 // Beta-Ende (Owner 2026-10-08): der Beta-Hinweis (BetaRegisteredNotice für
 // „?beta=registered“) ist entfernt — es gibt keinen Beta-Anmeldeweg mehr, über
 // den dieses Flag noch gesetzt werden könnte.
+//
+// Owner-Entscheid 2026-12-30: statt der Clerk-Fertigkeit ein eigenes Formular —
+// Google-Button oben, darunter E-Mail + 6-stelliger Code (EmailCodeAuth).
 
 /** Wie lange die Anmeldeseite auf clerk-js wartet, bevor sie den Fehler zeigt. */
 export const SIGN_IN_LOAD_TIMEOUT_MS = 10_000;
@@ -39,10 +43,10 @@ function SignInPage() {
 }
 
 /**
- * <SignIn> zeigt ohne geladenes clerk-js nur seine eigene Ladeanimation — und die
- * blieb bei fehlgeschlagenem Laden für immer stehen (kein Text, kein Ausweg).
- * Nach SIGN_IN_LOAD_TIMEOUT_MS ohne `isLoaded` tritt ein ehrlicher Fehlerzustand
- * an seine Stelle: ein verständlicher Satz und ein Knopf, der die Seite neu lädt.
+ * Ohne geladenes clerk-js blieb die Anmeldeseite für immer im Ladezustand
+ * (kein Text, kein Ausweg). Nach SIGN_IN_LOAD_TIMEOUT_MS ohne `isLoaded` tritt
+ * ein ehrlicher Fehlerzustand an ihre Stelle: ein verständlicher Satz und ein
+ * Knopf, der die Seite neu lädt.
  */
 function SignInWithLoadGuard() {
   const { t } = useTranslation();
@@ -77,14 +81,5 @@ function SignInWithLoadGuard() {
     );
   }
 
-  return (
-    <>
-      <SignIn
-        routing="path"
-        path="/app/sign-in"
-        signUpUrl="/app/sign-up"
-        fallbackRedirectUrl="/app"
-      />
-    </>
-  );
+  return <EmailCodeAuth mode="sign-in" />;
 }
