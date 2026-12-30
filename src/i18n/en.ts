@@ -275,6 +275,15 @@ export const en: EnShape = {
   ecode_err_captcha: 'The security check failed. Please reload the page.',
   ecode_err_generic: 'That did not work. Please try again.',
   ecode_err_incomplete: 'Sign-in could not be completed. Please try again.',
+  ecode_err_no_account: 'There is no account for this email address yet.',
+  ecode_err_account_exists:
+    'An account already exists for this email address. Please sign in.',
+  ecode_err_session_exists: 'You are already signed in. Please reload the page.',
+  ecode_err_network:
+    'No connection to sign-in. Please check your internet connection and try again.',
+  ecode_err_unavailable: 'Sign-in is currently unavailable. Please reload the page.',
+  ecode_err_timeout:
+    'Sign-in did not respond. Please reload the page and try again.',
   ecode_switch_to_sign_up: 'No account yet? Sign up',
   ecode_switch_to_sign_in: 'Already registered? Sign in',
 

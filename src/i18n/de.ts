@@ -273,6 +273,16 @@ export const de = {
   ecode_err_generic: 'Das hat nicht geklappt. Bitte versuche es erneut.',
   ecode_err_incomplete:
     'Die Anmeldung konnte nicht abgeschlossen werden. Bitte versuche es erneut.',
+  ecode_err_no_account: 'Zu dieser E-Mail-Adresse gibt es noch kein Konto.',
+  ecode_err_account_exists:
+    'Zu dieser E-Mail-Adresse gibt es schon ein Konto. Bitte melde dich an.',
+  ecode_err_session_exists: 'Du bist schon angemeldet. Bitte lade die Seite neu.',
+  ecode_err_network:
+    'Keine Verbindung zur Anmeldung. Bitte prüfe deine Internetverbindung und versuche es erneut.',
+  ecode_err_unavailable:
+    'Die Anmeldung ist gerade nicht verfügbar. Bitte lade die Seite neu.',
+  ecode_err_timeout:
+    'Die Anmeldung hat nicht geantwortet. Bitte lade die Seite neu und versuche es noch einmal.',
   ecode_switch_to_sign_up: 'Noch kein Konto? Jetzt registrieren',
   ecode_switch_to_sign_in: 'Schon registriert? Anmelden',
 

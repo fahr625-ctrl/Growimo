@@ -10,17 +10,139 @@
 //
 // Turnstile: Clerk liest den Smart-Captcha-Container `#clerk-captcha` selbst
 // (clerk-js: „Cannot initialize Smart CAPTCHA widget because the `clerk-captcha`
-// DOM element was not found“) — das Element steht deshalb immer im Formular.
+// DOM element was not found“) — das Element steht deshalb IMMER im Formular, in
+// beiden Schritten (Anmeldung wie Code-Eingabe).
+//
+// Owner-Befund 30.12.: Auf /app/sign-in mit unbekannter E-Mail blieb „Code wird
+// gesendet …" hängen. Ursache: clerk-js rendert sein Turnstile-Widget in
+// `#clerk-captcha`, entfernt es nach dem Versuch wieder und lässt den Container
+// mit leerem `cf-turnstile-response` zurück; der Wechsel Anmeldung → Registrierung
+// wartete dann am Captcha. Deshalb bekommt JEDER Clerk-Aufruf einen frisch
+// gemounteten Container (`key={captchaGen}`, per flushSync vor dem Aufruf), und
+// jeder Aufruf hat ein Zeitlimit (CLERK_TIMEOUT_MS), damit der Knopf nie ewig
+// auf „Code wird gesendet …" stehen bleibt. Die Fehleranzeige nennt den echten
+// Clerk-Code (fehlerText).
+//
 // `fotopin`-Token aus der URL bleibt erhalten: nach der Anmeldung geht es zurück
 // auf die Startseite zum eigenen Pin.
 import { useSignIn, useSignUp } from "@clerk/clerk-react";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "~/i18n";
 
 /** Ein Foto-zu-Pin-Token (32 Hex-Zeichen) — siehe src/lib/foto-pin/grenzen.ts. */
 const FOTOPIN_TOKEN_RE = /^[a-f0-9]{16,64}$/i;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * Wie lange ein Clerk-Aufruf warten darf, bevor die Seite den Fehler zeigt.
+ * Hängt das Turnstile-Widget, löst clerk-js sein Versprechen nie auf — vorher
+ * blieb der Knopf dauerhaft auf „Code wird gesendet …" stehen.
+ */
+export const CLERK_TIMEOUT_MS = 20_000;
+
+/** Fehler in Clerk-Form (`.errors[0].code`) — auch für unsere eigenen Fälle. */
+function clerkFehler(code: string, message: string) {
+  return { errors: [{ code, message }] };
+}
+
+/** Code UND Meldung aus einem geworfenen Clerk-Fehler (ClerkError.errors[0]). */
+export function clerkFehlerInfo(err: unknown): { code: string | null; message: string | null } {
+  const e = err as
+    | {
+        errors?: Array<{ code?: string; message?: string; longMessage?: string }>;
+        message?: string;
+      }
+    | null
+    | undefined;
+  const erster = e && Array.isArray(e.errors) ? e.errors[0] : undefined;
+  const code = erster?.code ?? null;
+  const roh =
+    erster?.longMessage ??
+    erster?.message ??
+    (typeof e?.message === "string" ? e.message : null);
+  const message = roh ? String(roh).slice(0, 160) : null;
+  return { code, message };
+}
+
+/** Clerk-Fehlercode aus einem geworfenen Fehler (ClerkError.errors[0].code). */
+export function clerkFehlerCode(err: unknown): string | null {
+  return clerkFehlerInfo(err).code;
+}
+
+/** Hängt ein Zeitlimit vor einen Clerk-Aufruf (das Captcha kann ewig warten). */
+export function mitZeitlimit<T>(
+  versprechen: Promise<T>,
+  ms: number = CLERK_TIMEOUT_MS,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(clerkFehler("sign_in_timeout", `no answer within ${ms} ms`)),
+      ms,
+    );
+    versprechen.then(
+      (wert) => {
+        clearTimeout(timer);
+        resolve(wert);
+      },
+      (fehler) => {
+        clearTimeout(timer);
+        reject(fehler);
+      },
+    );
+  });
+}
+
+/**
+ * Fehlertext für die Anzeige. Gängige Clerk-Codes bekommen einen klaren Satz;
+ * alles Unbekannte nennt den echten Code und die Meldung im Klartext — nie
+ * wieder nur „Das hat nicht geklappt".
+ */
+export function fehlerText(err: unknown, t: Record<string, string>): string {
+  const { code, message } = clerkFehlerInfo(err);
+  const text = (key: string) => t[key] ?? "";
+  switch (code) {
+    case "form_code_incorrect":
+    case "verification_failed":
+    case "form_param_code_invalid":
+    case "form_param_nil":
+      return text("ecode_err_code");
+    case "verification_expired":
+    case "form_code_expired":
+      return text("ecode_err_expired");
+    case "too_many_requests":
+    case "rate_limit_exceeded":
+      return text("ecode_err_too_many");
+    case "captcha_invalid":
+    case "captcha_unavailable":
+    case "captcha_error":
+    case "captcha_missing_token":
+      return text("ecode_err_captcha");
+    case "sign_in_timeout":
+      return text("ecode_err_timeout");
+    case "form_identifier_invalid":
+    case "form_param_format_invalid":
+    case "form_param_missing":
+    case "form_param_type_invalid":
+      return text("ecode_err_email");
+    case "form_identifier_not_found":
+      return text("ecode_err_no_account");
+    case "form_identifier_exists":
+      return text("ecode_err_account_exists");
+    case "session_exists":
+    case "identifier_already_signed_in":
+      return text("ecode_err_session_exists");
+    case "clerk_not_loaded":
+    case "email_code_not_supported":
+      return text("ecode_err_unavailable");
+    default: {
+      if (!code && message && /fetch|network/i.test(message)) return text("ecode_err_network");
+      const detail = [code, message].filter(Boolean).join(" · ");
+      return detail ? `${text("ecode_err_generic")} (${detail})` : text("ecode_err_generic");
+    }
+  }
+}
 
 /**
  * Wohin nach erfolgreicher Anmeldung/Registrierung? Mit `?fotopin=<token>` auf
@@ -37,13 +159,6 @@ export function zielNachAnmeldung(): string {
     // kein window (SSR) → Standardziel
   }
   return "/app";
-}
-
-/** Clerk-Fehlercode aus einem geworfenen Fehler (ClerkError.errors[0].code). */
-export function clerkFehlerCode(err: unknown): string | null {
-  const e = err as { errors?: Array<{ code?: string }> } | null | undefined;
-  const erster = e && Array.isArray(e.errors) ? e.errors[0] : undefined;
-  return erster?.code ?? null;
 }
 
 type Schritt = "email" | "code";
@@ -77,41 +192,36 @@ export function EmailCodeAuth({ mode }: { mode: "sign-in" | "sign-up" }) {
   const [busy, setBusy] = useState<Beschaeftigt>("none");
   const [fehler, setFehler] = useState<string | null>(null);
   const [ziel, setZiel] = useState("/app");
+  const [captchaGen, setCaptchaGen] = useState(0);
+
+  const texte = t as unknown as Record<string, string>;
 
   // Ziel erst nach dem Mount lesen (window gibt es beim Server-Rendern nicht).
   useEffect(() => {
     setZiel(zielNachAnmeldung());
   }, []);
 
-  function fehlerText(codeStr: string | null): string {
-    switch (codeStr) {
-      case "form_code_incorrect":
-      case "verification_failed":
-        return t.ecode_err_code;
-      case "verification_expired":
-        return t.ecode_err_expired;
-      case "too_many_requests":
-        return t.ecode_err_too_many;
-      case "captcha_invalid":
-      case "captcha_unavailable":
-      case "captcha_error":
-        return t.ecode_err_captcha;
-      case "form_identifier_invalid":
-      case "form_param_format_invalid":
-      case "form_param_missing":
-        return t.ecode_err_email;
-      default:
-        return t.ecode_err_generic;
-    }
+  /**
+   * Frischen Captcha-Container für den nächsten Clerk-Aufruf mounten: React
+   * ersetzt das `#clerk-captcha`-Element (neuer `key`), damit Turnstile in
+   * einem leeren Container neu startet. flushSync ist Pflicht — der neue
+   * Container muss im DOM stehen, BEVOR clerk-js ihn sucht (sonst rendert
+   * clerk in das alte Element, das gleich darauf verschwindet).
+   */
+  function captchaFrisch() {
+    if (typeof document === "undefined") return;
+    flushSync(() => setCaptchaGen((g) => g + 1));
   }
 
   async function anmeldungStarten(wert: string): Promise<void> {
-    if (!signInHook.isLoaded) throw new Error("clerk_not_loaded");
+    if (!signInHook.isLoaded) throw clerkFehler("clerk_not_loaded", "clerk_not_loaded");
     const versuch = await signInHook.signIn.create({ identifier: wert });
     const faktor = versuch.supportedFirstFactors?.find(
       (f) => f.strategy === "email_code",
     ) as { emailAddressId?: string } | undefined;
-    if (!faktor?.emailAddressId) throw new Error("email_code_not_supported");
+    if (!faktor?.emailAddressId) {
+      throw clerkFehler("email_code_not_supported", "email_code_not_supported");
+    }
     await signInHook.signIn.prepareFirstFactor({
       strategy: "email_code",
       emailAddressId: faktor.emailAddressId,
@@ -119,22 +229,28 @@ export function EmailCodeAuth({ mode }: { mode: "sign-in" | "sign-up" }) {
   }
 
   async function registrierungStarten(wert: string): Promise<void> {
-    if (!signUpHook.isLoaded) throw new Error("clerk_not_loaded");
+    if (!signUpHook.isLoaded) throw clerkFehler("clerk_not_loaded", "clerk_not_loaded");
     await signUpHook.signUp.create({ emailAddress: wert });
     await signUpHook.signUp.prepareEmailAddressVerification({
       strategy: "email_code",
     });
   }
 
-  /** Code anfordern: je nach Seite erst der eine Weg, bei Bedarf der andere. */
+  /**
+   * Code anfordern: je nach Seite erst der eine Weg, bei Bedarf der andere.
+   * Vor JEDEM Clerk-Aufruf ein frischer Captcha-Container — auch vor dem
+   * Wechsel Anmeldung → Registrierung (und umgekehrt).
+   */
   async function codeAnfordern(wert: string): Promise<void> {
     if (mode === "sign-up") {
       try {
-        await registrierungStarten(wert);
+        captchaFrisch();
+        await mitZeitlimit(registrierungStarten(wert));
         setFluss("sign-up");
       } catch (err) {
         if (clerkFehlerCode(err) === "form_identifier_exists") {
-          await anmeldungStarten(wert);
+          captchaFrisch();
+          await mitZeitlimit(anmeldungStarten(wert));
           setFluss("sign-in");
         } else {
           throw err;
@@ -142,11 +258,13 @@ export function EmailCodeAuth({ mode }: { mode: "sign-in" | "sign-up" }) {
       }
     } else {
       try {
-        await anmeldungStarten(wert);
+        captchaFrisch();
+        await mitZeitlimit(anmeldungStarten(wert));
         setFluss("sign-in");
       } catch (err) {
         if (clerkFehlerCode(err) === "form_identifier_not_found") {
-          await registrierungStarten(wert);
+          captchaFrisch();
+          await mitZeitlimit(registrierungStarten(wert));
           setFluss("sign-up");
         } else {
           throw err;
@@ -170,7 +288,7 @@ export function EmailCodeAuth({ mode }: { mode: "sign-in" | "sign-up" }) {
       setCode("");
       setSchritt("code");
     } catch (err) {
-      setFehler(fehlerText(clerkFehlerCode(err)));
+      setFehler(fehlerText(err, texte));
     } finally {
       setBusy("none");
     }
@@ -187,12 +305,15 @@ export function EmailCodeAuth({ mode }: { mode: "sign-in" | "sign-up" }) {
     setFehler(null);
     setBusy("code");
     try {
+      captchaFrisch();
       if (fluss === "sign-in") {
         if (!signInHook.isLoaded) return;
-        const ergebnis = await signInHook.signIn.attemptFirstFactor({
-          strategy: "email_code",
-          code: wert,
-        });
+        const ergebnis = await mitZeitlimit(
+          signInHook.signIn.attemptFirstFactor({
+            strategy: "email_code",
+            code: wert,
+          }),
+        );
         if (ergebnis.status === "complete" && ergebnis.createdSessionId) {
           await signInHook.setActive({
             session: ergebnis.createdSessionId,
@@ -203,12 +324,16 @@ export function EmailCodeAuth({ mode }: { mode: "sign-in" | "sign-up" }) {
         setFehler(t.ecode_err_incomplete);
       } else {
         if (!signUpHook.isLoaded) return;
-        let ergebnis = await signUpHook.signUp.attemptEmailAddressVerification({
-          code: wert,
-        });
+        let ergebnis = await mitZeitlimit(
+          signUpHook.signUp.attemptEmailAddressVerification({
+            code: wert,
+          }),
+        );
         const fehlende = (ergebnis as { missingFields?: string[] }).missingFields ?? [];
         if (ergebnis.status === "missing_requirements" && fehlende.includes("password")) {
-          ergebnis = await signUpHook.signUp.update({ password: zufallsPasswort() });
+          ergebnis = await mitZeitlimit(
+            signUpHook.signUp.update({ password: zufallsPasswort() }),
+          );
         }
         if (ergebnis.status === "complete" && ergebnis.createdSessionId) {
           await signUpHook.setActive({
@@ -220,7 +345,7 @@ export function EmailCodeAuth({ mode }: { mode: "sign-in" | "sign-up" }) {
         setFehler(t.ecode_err_incomplete);
       }
     } catch (err) {
-      setFehler(fehlerText(clerkFehlerCode(err)));
+      setFehler(fehlerText(err, texte));
     } finally {
       setBusy("none");
     }
@@ -247,7 +372,7 @@ export function EmailCodeAuth({ mode }: { mode: "sign-in" | "sign-up" }) {
         });
       }
     } catch (err) {
-      setFehler(fehlerText(clerkFehlerCode(err)));
+      setFehler(fehlerText(err, texte));
       setBusy("none");
     }
   }
@@ -259,7 +384,7 @@ export function EmailCodeAuth({ mode }: { mode: "sign-in" | "sign-up" }) {
     try {
       await codeAnfordern(email.trim());
     } catch (err) {
-      setFehler(fehlerText(clerkFehlerCode(err)));
+      setFehler(fehlerText(err, texte));
     } finally {
       setBusy("none");
     }
@@ -324,6 +449,10 @@ export function EmailCodeAuth({ mode }: { mode: "sign-in" | "sign-up" }) {
         <span className="h-px flex-1 bg-gray-200" />
       </div>
 
+      {/* Turnstile: Clerk rendert den Smart-Captcha-Widget in dieses Element —
+          in beiden Schritten, und für jeden neuen Versuch frisch gemountet. */}
+      <div id="clerk-captcha" key={captchaGen} />
+
       {schritt === "email" ? (
         <form onSubmit={emailAbsenden} noValidate>
           <label
@@ -344,8 +473,6 @@ export function EmailCodeAuth({ mode }: { mode: "sign-in" | "sign-up" }) {
             disabled={busy !== "none"}
             className="mt-1.5 w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-gray-50"
           />
-          {/* Turnstile: Clerk rendert den Smart-Captcha-Widget in dieses Element. */}
-          <div id="clerk-captcha" />
           {fehler ? (
             <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
               {fehler}
