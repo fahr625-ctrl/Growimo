@@ -3221,6 +3221,8 @@ export const en: EnShape = {
     'Your AI studio preview: your product photo in a new scene – with a watermark. Without watermark and in full resolution you get the image after free sign-up.',
   fp_ki_hintergrund_tipp:
     '💡 Tip: With the free sign-up you get your image without watermark, all 13 Etsy tags and the Etsy description.',
+  fp_basis_hinweis:
+    'This is your basic preview. After the free sign-up, Growimo creates 3 different designer pins for you (incl. the editorial & gallery look like the mug above), German SEO texts & 13 Etsy tags!',
   fp_vergleich_vorher: 'Before',
   fp_vergleich_nachher: 'After',
   fp_vergleich_beispiel: 'Example',

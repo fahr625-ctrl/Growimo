@@ -604,6 +604,15 @@ function FotoPinBoxKern({ signiert }: { signiert: boolean }) {
                   </figcaption>
                 </figure>
 
+                {/* Owner-Wunsch 01.01.: ehrlicher Hinweis, dass das die
+                    Basis-Vorschau ist und was die kostenlose Anmeldung liefert. */}
+                <p
+                  data-testid="fotopin-basis-hinweis"
+                  className="mt-4 rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-center text-sm leading-relaxed text-violet-900"
+                >
+                  {t.fp_basis_hinweis}
+                </p>
+
                 {/* Klarer Call-to-Action direkt unter dem Vorschau-Bild
                     (Owner-Auftrag 2027-01-01), wörtlicher Text. */}
                 <a

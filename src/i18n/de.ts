@@ -3273,6 +3273,8 @@ export const de = {
     'Deine KI-Studio-Vorschau: dein Produktfoto in einer neuen Szene – mit Wasserzeichen. Ohne Wasserzeichen und in voller Auflösung gibt es das Bild nach der kostenlosen Anmeldung.',
   fp_ki_hintergrund_tipp:
     '💡 Tipp: Mit der kostenlosen Anmeldung bekommst du dein Bild ohne Wasserzeichen, alle 13 Etsy-Tags und die Etsy-Beschreibung.',
+  fp_basis_hinweis:
+    'Das ist deine Basis-Vorschau. Nach der kostenlosen Anmeldung erstellt Growimo dir 3 verschiedene Designer-Pins (inkl. Editorial- & Galerie-Look wie oben beim Becher), deutsche SEO-Texte & 13 Etsy-Tags!',
   fp_vergleich_vorher: 'Vorher',
   fp_vergleich_nachher: 'Nachher',
   fp_vergleich_beispiel: 'Beispiel',
