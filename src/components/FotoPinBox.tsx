@@ -1,21 +1,22 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Startseite: „Live Foto-zu-Pin-Verwandler" (Owner-Auftrag 2026-12-03)
 // ─────────────────────────────────────────────────────────────────────────────
-// Ein Besucher lädt EIN Produktfoto hoch und bekommt ohne Anmeldung einen
-// fertigen Pinterest-Pin (1000 × 1500 px). Der Pin wird komponiert, nicht
-// generiert — deshalb ist der Lauf fast kostenlos und dauert Sekunden.
+// Owner-Auftrag 2027-01-01: Die Vorschau ist ein ECHTER KI-Studio-Hintergrund.
+// Ein Besucher lädt EIN Produktfoto hoch, wählt einen von drei Stilen
+// („Warmes Zuhause", „Helles Studio", „Natürlicher Holztisch") und bekommt
+// ohne Anmeldung EIN KI-Bild mit dem Foto als Referenz (ein Bildaufruf).
 //
-// Lead-Capture (Owner-Auftrag 2026-12-24): Vorschau mit Wasserzeichen plus die
-// ersten 3 von 13 Etsy-Tags bleiben frei. Download des Pins in voller Auflösung,
-// alle 13 Tags und die Etsy-Beschreibung gibt es erst nach kostenloser
-// Registrierung — der Server schickt ohne Sitzung nie mehr als die Kostprobe
-// (siehe src/lib/foto-pin/server.ts und freigabe.ts).
+// Kein Download vor der Anmeldung: ohne Clerk-Sitzung liefert der Server nur
+// die reduzierte Wasserzeichen-Vorschau (≤ 720 px, „VORSCHAU · GROWIMO.APP",
+// serverseitig mit sharp gerechnet). Das Original ohne Wasserzeichen gibt es
+// erst nach kostenloser Registrierung über die Freigabe (Token + Sitzung) —
+// zusammen mit allen 13 Etsy-Tags und der Etsy-Beschreibung.
 //
 // Grenzen (verbindlich, siehe src/lib/foto-pin/grenzen.ts):
-//   · ein Gratis-Pin je IP UND signiertem Cookie in 7 Tagen,
-//   · globales Tageslimit (Env FOTO_PIN_TAGESLIMIT, Default 100),
+//   · eine Gratis-Vorschau je IP UND signiertem Cookie in 7 Tagen,
+//   · globaler Tages-Kill-Switch (Env FOTO_PIN_KI_TAGESLIMIT, Default 100),
 //   · max. 8 MB, nur JPEG/PNG/WebP, jedes Bild durch die Moderation,
-//   · Foto und Pin werden nach 24 Stunden gelöscht.
+//   · Foto und Bild werden nach 7 Tagen gelöscht.
 // Alle sichtbaren Sätze kommen aus dem i18n-System (de/en).
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -26,6 +27,12 @@ import { isClerkConfigured } from '~/auth/middleware';
 import { useTranslation } from '~/i18n';
 import { downscalePhoto } from '~/lib/kampagne/pin-client';
 import {
+  PAKET_HINTERGRUND_STILE,
+  type PaketHintergrundId,
+} from '~/lib/kampagne/paket-hintergrund';
+import {
+  FOTO_PIN_KI_STIL_DEFAULT,
+  FOTO_PIN_KI_VORSCHAU_BREITE,
   FOTO_PIN_MAX_BYTES,
   FOTO_PIN_MIME_TYPEN,
   FOTO_PIN_NAME_MAX,
@@ -40,16 +47,17 @@ interface FotoPinAntwort {
   ok?: boolean;
   fehler?: FotoPinFehlerCode;
   token?: string;
+  /** Öffentliche Wasserzeichen-Vorschau (≤ 720 px) — nie das Original. */
   bild?: string;
+  stil?: PaketHintergrundId;
   headline?: string;
   unterzeile?: string | null;
-  designName?: string;
   breite?: number;
   hoehe?: number;
   wasserzeichen?: string;
   /** Kostprobe ohne Konto: höchstens die ersten 3 Etsy-Tags. */
   tags?: string[];
-  /** So viele Tags hat der Pin insgesamt (13). */
+  /** So viele Tags hat das Bild insgesamt (13). */
   tagsGesamt?: number;
 }
 
@@ -77,9 +85,13 @@ function FotoPinBoxMitSitzung() {
 }
 
 function FotoPinBoxKern({ signiert }: { signiert: boolean }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const [zustand, setZustand] = useState<Zustand>('leer');
   const [name, setName] = useState('');
+  /** Hintergrund-Stil der KI-Vorschau (einer der drei vorhandenen Stile). */
+  const [stil, setStil] = useState<PaketHintergrundId>(
+    FOTO_PIN_KI_STIL_DEFAULT as PaketHintergrundId,
+  );
   const [vorschau, setVorschau] = useState<string | null>(null);
   const [hinweis, setHinweis] = useState<string | null>(null);
   const [ergebnis, setErgebnis] = useState<FotoPinAntwort | null>(null);
@@ -166,11 +178,14 @@ function FotoPinBoxKern({ signiert }: { signiert: boolean }) {
       });
       const klein = await downscalePhoto(dataUrl);
       const blob = await dataUrlZuBlob(klein);
-      const antwort = await fetch(`/api/foto-pin?name=${encodeURIComponent(produktName)}`, {
-        method: 'POST',
-        body: blob,
-        headers: { 'Content-Type': blob.type || 'image/jpeg' },
-      });
+      const antwort = await fetch(
+        `/api/foto-pin?name=${encodeURIComponent(produktName)}&stil=${encodeURIComponent(stil)}`,
+        {
+          method: 'POST',
+          body: blob,
+          headers: { 'Content-Type': blob.type || 'image/jpeg' },
+        },
+      );
       const daten = (await antwort.json()) as FotoPinAntwort;
       if (antwort.ok && daten.ok && daten.bild) {
         setErgebnis(daten);
@@ -207,7 +222,7 @@ function FotoPinBoxKern({ signiert }: { signiert: boolean }) {
     } catch {
       setZustand('fehler');
     }
-  }, [signiert, t]);
+  }, [signiert, stil, t]);
 
   const erstellen = useCallback(async () => {
     if (zustand === 'laeuft') return;
@@ -342,7 +357,7 @@ function FotoPinBoxKern({ signiert }: { signiert: boolean }) {
                 {zustand === 'tageslimit' ? t.fp_tageslimit : t.fp_limit}
               </p>
               <a
-                href="/app/sign-up"
+                href={veredelnHref}
                 className="mt-4 inline-flex min-h-[48px] items-center justify-center rounded-xl bg-gray-900 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-gray-900/10 transition-all hover:bg-gray-800"
               >
                 {t.fp_cta_button}
@@ -381,6 +396,36 @@ function FotoPinBoxKern({ signiert }: { signiert: boolean }) {
                     placeholder={t.fp_name_placeholder}
                     className="mt-2 w-full min-h-11 rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
                   />
+                </div>
+              </div>
+
+              {/* Stil-Auswahl (Owner-Auftrag 2027-01-01): die drei vorhandenen
+                  KI-Hintergrund-Stile, Standard „Warmes Zuhause". */}
+              <div className="mt-5">
+                <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+                  {t.fp_stil_label}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {PAKET_HINTERGRUND_STILE.map((stilOption) => {
+                    const aktiv = stil === stilOption.id;
+                    return (
+                      <button
+                        key={stilOption.id}
+                        type="button"
+                        onClick={() => setStil(stilOption.id)}
+                        disabled={zustand === 'laeuft'}
+                        aria-pressed={aktiv}
+                        data-testid={`fotopin-stil-${stilOption.id}`}
+                        className={
+                          aktiv
+                            ? 'inline-flex min-h-[44px] items-center justify-center rounded-xl border border-violet-500 bg-violet-50 px-4 py-2 text-sm font-semibold text-violet-900 ring-2 ring-violet-500 disabled:opacity-60'
+                            : 'inline-flex min-h-[44px] items-center justify-center rounded-xl border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition-all hover:border-gray-400 hover:bg-gray-50 disabled:opacity-60'
+                        }
+                      >
+                        {stilOption.label[locale]}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -435,8 +480,9 @@ function FotoPinBoxKern({ signiert }: { signiert: boolean }) {
                 <img
                   src={freigabe.bild}
                   alt={freigabe.headline || t.fp_fertig}
-                  width={1000}
-                  height={1500}
+                  width={1024}
+                  height={1536}
+                  draggable={false}
                   className="block h-auto w-full rounded-xl border border-gray-200 shadow-md"
                 />
               </figure>
@@ -448,11 +494,11 @@ function FotoPinBoxKern({ signiert }: { signiert: boolean }) {
                 {freigabe.unterzeile && (
                   <p className="text-sm text-gray-500">{freigabe.unterzeile}</p>
                 )}
-                <p className="mt-1 text-xs text-gray-400">1000 × 1500 px</p>
+                <p className="mt-1 text-xs text-gray-400">1024 × 1536 px</p>
 
                 <a
                   href={freigabe.bild}
-                  download="pinterest-pin.png"
+                  download="growimo-ki-vorschau.jpg"
                   className="mt-3 inline-flex min-h-[44px] items-center justify-center rounded-xl bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-gray-800"
                 >
                   {t.fp_freigabe_download}
@@ -530,117 +576,104 @@ function FotoPinBoxKern({ signiert }: { signiert: boolean }) {
             </div>
           )}
 
-          {/* ── Vorschau ohne Konto: Pin + 3 von 13 Tags, Download gesperrt ── */}
+          {/* ── Vorschau ohne Konto: KI-Studio-Bild mit Wasserzeichen, KEIN
+                 Download-Button; Original + alle 13 Tags erst nach Anmeldung ── */}
           {!freigabe && zustand === 'fertig' && ergebnis?.bild && (
             <div className="mt-7 border-t border-gray-100 pt-7">
-              {/* Klarstellung direkt über dem Bild (Owner-Befund 30.12.2026):
-                  Der Pin ist nur die Text-Vorschau auf dem Originalfoto — den
-                  Studio-Hintergrund gibt es erst mit dem KI-Pin-Design. */}
               <p
                 data-testid="fotopin-text-vorschau-hinweis"
                 className="mb-5 rounded-xl border border-purple-200 bg-purple-50 px-4 py-3 text-center text-sm leading-relaxed text-purple-900"
               >
                 {t.fp_vorschau_hinweis}
               </p>
-              <div className="grid grid-cols-1 gap-6 sm:grid-cols-[240px_1fr]">
-                <figure className="mx-auto w-full min-w-0 max-w-[240px]">
+              <div className="mx-auto w-full max-w-[340px]">
+                <figure className="mx-auto w-full min-w-0">
+                  {/* Kein Download vor der Anmeldung: nur die reduzierte
+                      Wasserzeichen-Vorschau vom Server, Bedienung gesperrt. */}
                   <img
                     src={ergebnis.bild}
                     alt={ergebnis.headline ?? t.fp_fertig}
-                    width={ergebnis.breite ?? 1000}
-                    height={ergebnis.hoehe ?? 1500}
-                    className="block h-auto w-full rounded-xl border border-gray-200 shadow-md"
+                    width={ergebnis.breite ?? FOTO_PIN_KI_VORSCHAU_BREITE}
+                    height={ergebnis.hoehe ?? Math.round((FOTO_PIN_KI_VORSCHAU_BREITE * 3) / 2)}
+                    draggable={false}
+                    onContextMenu={(e) => e.preventDefault()}
+                    className="pointer-events-none block h-auto w-full select-none rounded-xl border border-gray-200 shadow-md"
                   />
                   <figcaption className="mt-2 text-center text-[11px] text-gray-400">
                     {t.fp_wasserzeichen}
                   </figcaption>
                 </figure>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-gray-900">{t.fp_fertig}</p>
-                  {ergebnis.headline && (
-                    <p className="mt-1 text-lg font-bold text-gray-900">{ergebnis.headline}</p>
-                  )}
-                  {ergebnis.unterzeile && (
-                    <p className="text-sm text-gray-500">{ergebnis.unterzeile}</p>
-                  )}
-                  <p className="mt-1 text-xs text-gray-400">
-                    {`${String(ergebnis.breite ?? 1000)} × ${String(ergebnis.hoehe ?? 1500)} px`}
-                  </p>
 
-                  {/* Sichtbar, aber gesperrt bis zur Registrierung (aria-disabled). */}
-                  <button
-                    type="button"
-                    aria-disabled="true"
-                    onClick={() => ctaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
-                    className="mt-3 inline-flex min-h-[44px] cursor-not-allowed items-center justify-center rounded-lg border border-gray-200 bg-white px-4 py-2 text-xs font-semibold text-gray-500 shadow-sm opacity-80"
-                  >
-                    <span aria-hidden="true" className="mr-1.5">
-                      🔒
-                    </span>
-                    {t.fp_download_gesperrt}
-                  </button>
+                {/* Klarer Call-to-Action direkt unter dem Vorschau-Bild
+                    (Owner-Auftrag 2027-01-01), wörtlicher Text. */}
+                <a
+                  ref={ctaRef}
+                  href={`/app/sign-up?fotopin=${encodeURIComponent(ergebnis.token ?? '')}`}
+                  onClick={merkeToken}
+                  data-testid="fotopin-ki-cta"
+                  className="mt-4 inline-flex min-h-[56px] w-full items-center justify-center rounded-2xl bg-gradient-to-r from-blue-600 via-violet-600 to-fuchsia-600 px-5 py-4 text-center text-sm font-bold leading-snug text-white shadow-xl shadow-violet-600/35 ring-1 ring-white/25 ring-inset transition-all duration-200 hover:from-blue-700 hover:via-violet-700 hover:to-fuchsia-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
+                >
+                  {t.fp_ki_cta}
+                </a>
+                <p className="mt-3 text-center text-xs leading-relaxed text-gray-500">
+                  {t.fp_lead_note}
+                </p>
+              </div>
 
-                  {ergebnis.tags && ergebnis.tags.length > 0 && (
-                    <div className="mt-5">
-                      <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-                        {t.fp_tags_title}
-                      </p>
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        {ergebnis.tags.slice(0, FOTO_PIN_TAGS_FREI).map((tag) => (
-                          <span
-                            key={tag}
-                            className="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-700"
-                          >
-                            {tag}
-                          </span>
-                        ))}
-                        <span className="rounded-lg border border-dashed border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-400">
-                          +{Math.max(0, (ergebnis.tagsGesamt ?? 13) - ergebnis.tags.length)}
-                        </span>
-                      </div>
-                      <p className="mt-2 text-xs leading-relaxed text-gray-500">
-                        {t.fp_tags_probe.replace(/13/g, String(ergebnis.tagsGesamt ?? 13))}
-                      </p>
-                    </div>
-                  )}
+              <div className="mt-6 min-w-0">
+                <p className="text-sm font-semibold text-gray-900">{t.fp_fertig}</p>
+                {ergebnis.headline && (
+                  <p className="mt-1 text-lg font-bold text-gray-900">{ergebnis.headline}</p>
+                )}
+                {ergebnis.unterzeile && (
+                  <p className="text-sm text-gray-500">{ergebnis.unterzeile}</p>
+                )}
 
-                  <div className="mt-5 rounded-2xl border border-blue-200 bg-blue-50/70 p-5">
-                    <p className="text-sm font-bold text-blue-900">
-                      {t.fp_lead_title.replace('13', String(ergebnis.tagsGesamt ?? 13))}
+                {ergebnis.tags && ergebnis.tags.length > 0 && (
+                  <div className="mt-5">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+                      {t.fp_tags_title}
                     </p>
-                    <a
-                      ref={ctaRef}
-                      href={`/app/sign-up?fotopin=${encodeURIComponent(ergebnis.token ?? '')}`}
-                      onClick={merkeToken}
-                      className="mt-4 inline-flex min-h-[48px] w-full items-center justify-center rounded-xl bg-gray-900 px-5 py-3 text-center text-sm font-semibold leading-snug text-white shadow-lg shadow-gray-900/10 transition-all hover:bg-gray-800 sm:w-auto"
-                    >
-                      {t.fp_lead_button}
-                    </a>
-                    <p className="mt-3 text-xs leading-relaxed text-blue-900/80">
-                      {t.fp_lead_note}
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {ergebnis.tags.slice(0, FOTO_PIN_TAGS_FREI).map((tag) => (
+                        <span
+                          key={tag}
+                          className="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-700"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                      <span className="rounded-lg border border-dashed border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-400">
+                        +{Math.max(0, (ergebnis.tagsGesamt ?? 13) - ergebnis.tags.length)}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-xs leading-relaxed text-gray-500">
+                      {t.fp_tags_probe.replace(/13/g, String(ergebnis.tagsGesamt ?? 13))}
                     </p>
                   </div>
-                </div>
+                )}
               </div>
             </div>
           )}
         </div>
-        {/* Voller KI-Pin-Design-Weg (Owner-Auftrag 29.12.2026): direkt unter
-            der Gratis-Vorschau, auch ohne erzeugten Pin sichtbar. Die
-            Gratis-Box bleibt kostenlos und erzeugt kein KI-Bild. */}
-        <div className="mt-5 text-center">
-          <a
-            href={veredelnHref}
-            onClick={merkeToken}
-            data-testid="fotopin-ki-pin-design-cta"
-            className="inline-flex min-h-[56px] w-full items-center justify-center rounded-2xl bg-gradient-to-r from-blue-600 via-violet-600 to-fuchsia-600 px-6 py-4 text-center text-base font-bold leading-snug text-white shadow-xl shadow-violet-600/35 ring-1 ring-white/25 ring-inset transition-all duration-200 hover:from-blue-700 hover:via-violet-700 hover:to-fuchsia-700 hover:shadow-2xl hover:shadow-violet-600/45 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 sm:text-lg"
-          >
-            {t.fp_veredeln_button}
-          </a>
-        </div>
+        {/* Voller KI-Pin-Design-Weg (Owner-Auftrag 29.12.2026): bleibt, aber
+            nur solange KEINE Vorschau erzeugt wurde — sobald das KI-Bild da
+            ist, gewinnt der neue CTA direkt unter dem Bild (Owner-Auftrag
+            2027-01-01). */}
+        {!ergebnis && (
+          <div className="mt-5 text-center">
+            <a
+              href={veredelnHref}
+              onClick={merkeToken}
+              data-testid="fotopin-ki-pin-design-cta"
+              className="inline-flex min-h-[56px] w-full items-center justify-center rounded-2xl bg-gradient-to-r from-blue-600 via-violet-600 to-fuchsia-600 px-6 py-4 text-center text-base font-bold leading-snug text-white shadow-xl shadow-violet-600/35 ring-1 ring-white/25 ring-inset transition-all duration-200 hover:from-blue-700 hover:via-violet-700 hover:to-fuchsia-700 hover:shadow-2xl hover:shadow-violet-600/45 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 sm:text-lg"
+            >
+              {t.fp_veredeln_button}
+            </a>
+          </div>
+        )}
         {/* Hinweis unter der Box (Owner-Entscheid 27.12.2026) — sichtbar ohne
-            Anmeldung, vor und nach der Vorschau. Am Gratis-Pin selbst ändert
-            sich nichts (Vorschau bleibt Originalfoto). */}
+            Anmeldung, vor und nach der Vorschau. */}
         <p
           data-testid="fotopin-ki-hintergrund-tipp"
           className="mx-auto mt-4 max-w-3xl rounded-xl border border-purple-200 bg-purple-50 px-4 py-3 text-center text-sm leading-relaxed text-purple-900"

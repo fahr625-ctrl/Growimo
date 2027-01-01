@@ -1,29 +1,39 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Foto-zu-Pin — die Anfrage selbst: prüfen, moderieren, limitieren, bauen
+// Foto-zu-Pin — die Anfrage selbst: prüfen, moderieren, limitieren, KI-Bild
 // ─────────────────────────────────────────────────────────────────────────────
+// Owner-Auftrag 2027-01-01: Die Startseiten-Vorschau ist ein ECHTER KI-Studio-
+// Hintergrund. Nach Foto-Upload (+ Produktname) erzeugt die KI EIN veredeltes
+// Studio-Bild mit dem Foto als Referenz (Stil aus den drei vorhandenen Stilen,
+// Standard „Warmes Zuhause"), Szenen-Baustein + Produkttreue-Sperre wie im
+// Paket (`hintergrundSzenePrompt`), Referenzfoto vorher auf JPEG ≤ 300 KB.
+//
 // Reihenfolge ist Absicht und folgt dem Auftrag:
-//   Name → Größe/Format → Moderation → Missbrauchsschutz → Tageslimit → Bild.
+//   Name → Größe/Format → Moderation → Missbrauchsschutz → Tageslimit → KI-Bild.
 // Nichts wird verarbeitet, was nicht durch die Moderation kam, und niemand
-// bekommt einen zweiten Pin: die Sperre wird VOR dem Bauen geprüft und nach dem
-// Schreiben noch einmal (Wettlauf zweier gleichzeitiger Klicks). Einzige
-// Ausnahme (Owner-Freigabe 2026-12-12): für die angemeldete Owner-Session
-// entfällt die 7-Tage-Sperre — das Tageslimit gilt weiter für alle.
+// bekommt eine zweite Vorschau: die Sperre wird VOR dem Bildaufruf geprüft und
+// nach dem Schreiben noch einmal (Wettlauf zweier gleichzeitiger Klicks).
+// Einzige Ausnahme (Owner-Freigabe 2026-12-12): für die angemeldete Owner-
+// Session entfällt die 7-Tage-Sperre — das Tageslimit gilt weiter für alle.
+//
+// Kein Download vor der Anmeldung: die öffentliche Route liefert nur die
+// reduzierte Wasserzeichen-Vorschau (≤ 720 px, „VORSCHAU · GROWIMO.APP"); das
+// Originalbild bleibt in der DB und geht ausschließlich über die Freigabe
+// (Clerk-Sitzung + Token) hinaus. Es wird keine Einheit gebucht.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import {
+  FOTO_PIN_KI_ASPECT,
+  FOTO_PIN_KI_VORSCHAU_BREITE,
+  FOTO_PIN_KI_WASSERZEICHEN,
   FOTO_PIN_MAX_BYTES,
-  FOTO_PIN_MAX_EMPTY_SHARE,
   FOTO_PIN_MAX_PIXEL,
   FOTO_PIN_MIN_KANTE,
   FOTO_PIN_RAND_TRIM_MARGE,
   FOTO_PIN_RAND_TRIM_MIN_ANTEIL,
   FOTO_PIN_RAND_TRIM_MIN_KANTE,
   FOTO_PIN_RAND_TRIM_SCHWELLE,
-  FOTO_PIN_TAGESLIMIT_DEFAULT,
-  FOTO_PIN_TAGESLIMIT_ENV,
   FOTO_PIN_TAGS_FREI,
   FOTO_PIN_TTL_MS,
-  FOTO_PIN_WASSERZEICHEN,
   type FotoPinFehlerCode,
 } from './grenzen';
 import { erzeugeEtsyTexte } from './etsy-text';
@@ -33,13 +43,20 @@ import {
   cookieAusAnfrage,
   cookieHash,
   cookieKopf,
+  erzeugePinText,
   fotoPinVerfuegbar,
-  gestaltePin,
   ipAusAnfrage,
   ipHash,
   neuesToken,
   pinProduktName,
 } from './kern';
+import {
+  kiStilAusWert,
+  kiTagesLimit,
+  kiVorschauPrompt,
+  originalAlsJpeg,
+  wasserzeichenVorschau,
+} from './ki-vorschau';
 import {
   istOwnerAusnahme,
   liesPinBild,
@@ -69,12 +86,23 @@ async function leseSitzungNutzerId(request: Request): Promise<string | null> {
   }
 }
 
-/** Globales Tageslimit: Env-Variable (ohne Deploy änderbar), Default 100. */
+/** Globaler Tages-Kill-Switch (Env `FOTO_PIN_KI_TAGESLIMIT`, Default 100). */
 export function tagesLimit(): number {
-  const roh = process.env[FOTO_PIN_TAGESLIMIT_ENV] ?? process.env.FOTO_PIN_DAILY_LIMIT;
-  const zahl = Number.parseInt(String(roh ?? ''), 10);
-  if (!Number.isFinite(zahl) || zahl <= 0) return FOTO_PIN_TAGESLIMIT_DEFAULT;
-  return zahl;
+  return kiTagesLimit();
+}
+
+/**
+ * Austauschbare Abhängigkeiten für Prüfungen (Unit-Tests): kein echter
+ * KI-Bildaufruf, keine Moderation, keine DB. Im Betrieb bleibt alles beim
+ * Standard — der API-Handler ruft `verarbeiteFotoPin(request)` ohne `deps`.
+ */
+export interface FotoPinDeps {
+  holeSql?: () => Promise<FotoPinSqlTag | null>;
+  moderieren?: (bytes: Uint8Array, mime: string) => Promise<void>;
+  bildErzeugen?: (prompt: string, ratio: string, referenz: string) => Promise<{ url: string }>;
+  texteErzeugen?: (name: string) => Promise<{ headline: string; unterzeile: string | null }>;
+  etsyTexteErzeugen?: (name: string) => Promise<{ tags: string[]; beschreibung: string }>;
+  sitzungNutzerId?: (request: Request) => Promise<string | null>;
 }
 
 function jsonAntwort(
@@ -140,16 +168,6 @@ async function pruefeBild(
   if (breite < FOTO_PIN_MIN_KANTE || hoehe < FOTO_PIN_MIN_KANTE) return 'datei';
   if (breite * hoehe > FOTO_PIN_MAX_PIXEL) return 'zu_gross';
   return { mime: format === 'jpeg' ? 'image/jpeg' : `image/${format}` };
-}
-
-/** Verkleinertes Foto für die Übergabe ins Paket (JPEG, ohne EXIF). */
-async function fotoFuerSpeicherung(bytes: Uint8Array): Promise<Buffer> {
-  const { default: sharp } = await import('sharp');
-  return sharp(bytes)
-    .rotate()
-    .resize({ width: 1000, height: 1500, fit: 'inside', withoutEnlargement: true })
-    .jpeg({ quality: 82 })
-    .toBuffer();
 }
 
 /**
@@ -263,17 +281,24 @@ export async function schneideRandAb(
 }
 
 /**
- * Ein kompletter Gratis-Pin. Gibt bei Erfolg das JSON mit Bildadresse und
- * Token zurück; bei jedem Hindernis einen Code, den die Oberfläche in einen
- * freundlichen Satz übersetzt (nie einen Stacktrace).
+ * Eine komplette KI-Studio-Vorschau. Gibt bei Erfolg das JSON mit der
+ * Vorschau-Adresse (Wasserzeichen, ≤ 720 px) und Token zurück; bei jedem
+ * Hindernis einen Code, den die Oberfläche in einen freundlichen Satz übersetzt
+ * (nie einen Stacktrace).
  */
-export async function verarbeiteFotoPin(request: Request): Promise<Response> {
+export async function verarbeiteFotoPin(
+  request: Request,
+  deps: FotoPinDeps = {},
+): Promise<Response> {
   const url = new URL(request.url);
   const name = pinProduktName(url.searchParams.get('name') ?? '');
   // Einwort-Namen sind erlaubt (z. B. „Bienenwachskerze") — leer ist keiner.
   if (name.length < 2) return fehler(400, 'name');
 
   if (!fotoPinVerfuegbar()) return fehler(503, 'nicht_verfuegbar');
+
+  // Stil: einer der drei vorhandenen Stile, sonst der Standard („Warmes Zuhause").
+  const stil = kiStilAusWert(url.searchParams.get('stil'));
 
   const angekuendigt = Number(request.headers.get('content-length') ?? '0');
   if (Number.isFinite(angekuendigt) && angekuendigt > FOTO_PIN_MAX_BYTES) {
@@ -292,10 +317,15 @@ export async function verarbeiteFotoPin(request: Request): Promise<Response> {
   const geprueft = await pruefeBild(bytes);
   if (typeof geprueft === 'string') return fehler(geprueft === 'zu_gross' ? 413 : 422, geprueft);
 
-  // 1) Moderation — VOR jeder Verarbeitung. Scheitert sie, gibt es keinen Pin.
+  // 1) Moderation — VOR jeder Verarbeitung. Scheitert sie, gibt es kein Bild.
+  const moderieren =
+    deps.moderieren ??
+    (async (b: Uint8Array, m: string) => {
+      const { moderiereBild } = await import('./kern');
+      await moderiereBild(b, m);
+    });
   try {
-    const { moderiereBild } = await import('./kern');
-    await moderiereBild(bytes, geprueft.mime);
+    await moderieren(bytes, geprueft.mime);
   } catch (err) {
     if (err instanceof FotoPinModerationAbgelehnt) return fehler(422, 'moderation');
     console.warn('[foto-pin] Moderation nicht möglich:', (err as Error)?.message ?? err);
@@ -303,7 +333,7 @@ export async function verarbeiteFotoPin(request: Request): Promise<Response> {
   }
 
   // 2) Missbrauchsschutz + Tageslimit
-  const sql = await holeSql();
+  const sql = await (deps.holeSql ?? holeSql)();
   if (!sql) return fehler(503, 'server');
 
   const ipH = ipHash(ipAusAnfrage(request.headers));
@@ -315,7 +345,7 @@ export async function verarbeiteFotoPin(request: Request): Promise<Response> {
   // Owner-Ausnahme (Freigabe 2026-12-12): nur für die eine Owner-Clerk-ID und
   // nur mit gültiger Session. Ohne Session ist `ownerAusnahme` false und alles
   // läuft exakt wie vorher.
-  const ownerAusnahme = istOwnerAusnahme(await leseSitzungNutzerId(request));
+  const ownerAusnahme = istOwnerAusnahme(await (deps.sitzungNutzerId ?? leseSitzungNutzerId)(request));
   if (ownerAusnahme) {
     console.info(
       '[foto-pin] Owner-Sitzung erkannt — 7-Tage-Sperre übersprungen (Tageslimit bleibt aktiv)',
@@ -332,45 +362,71 @@ export async function verarbeiteFotoPin(request: Request): Promise<Response> {
       return jsonAntwort(429, { ok: false, fehler: 'tageslimit' }, neuesCookie);
     }
 
-    // 3) Bild bauen (Komposition, kein KI-Bild)
-    //    Vorher den einfarbigen Rand entfernen: freigestellte Etsy-Fotos füllen
-    //    sonst den Zuschnitt mit leerer Fläche und werden abgelehnt.
-    const beschnitt = await schneideRandAb(bytes);
-    let bild: Awaited<ReturnType<typeof gestaltePin>>;
+    // 3) EIN KI-Bildaufruf mit dem Foto als Referenz. Die Referenz geht vorher
+    //    auf JPEG ≤ 300 KB (PAKET_REFERENZ_MAX_BYTES) — dasselbe Maß wie im
+    //    Paket, ein zu großes Bild riss dort die Verbindung ab.
+    const { komprimiereProduktbild, PAKET_REFERENZ_MAX_BYTES } = await import(
+      '~/lib/kampagne/paket-server'
+    );
+    let referenz: string;
     try {
-      bild = await gestaltePin(beschnitt.foto, name, {
-        maxEmptyShare: FOTO_PIN_MAX_EMPTY_SHARE,
-        emptyIgnoresProduct: beschnitt.zugeschnitten,
-      });
+      referenz = await komprimiereProduktbild(bytes, PAKET_REFERENZ_MAX_BYTES);
     } catch (err) {
-      console.warn('[foto-pin] Komposition fehlgeschlagen:', (err as Error)?.message ?? err);
-      // Passt das FOTO nicht (Zuschnitt-Regel), sagt der Code das konkret —
-      // sonst bliebe für den Besucher nur „Das hat gerade nicht geklappt".
-      return fehler(422, kompositionsFehlerCode(err));
+      console.warn('[foto-pin] Referenzbild nicht komprimierbar:', (err as Error)?.message ?? err);
+      return fehler(422, 'datei');
     }
 
-    const foto = await fotoFuerSpeicherung(bytes);
-    // Etsy-Tags + Beschreibung (Owner-Auftrag 2026-12-24): EIN günstiger
-    // Textaufruf, kein Bildmodell, keine Einheit. Fällt er aus, greift der
-    // Rückfall auf den Produktnamen — der Pin entsteht in jedem Fall.
-    const etsy = await erzeugeEtsyTexte(name);
+    const bildErzeugen =
+      deps.bildErzeugen ??
+      (async (prompt: string, ratio: string, ref: string) => {
+        const { generateImage } = await import('~/ai/image-providers/generate');
+        return generateImage(prompt, ratio, ref);
+      });
+    let kiUrl: string;
+    try {
+      kiUrl = (await bildErzeugen(kiVorschauPrompt(stil), FOTO_PIN_KI_ASPECT, referenz)).url;
+    } catch (err) {
+      console.warn('[foto-pin] KI-Vorschau fehlgeschlagen:', (err as Error)?.message ?? err);
+      return fehler(503, 'server');
+    }
+    const { parseImageDataUrl } = await import('~/ai/image-providers/reference');
+    const kiBild = parseImageDataUrl(kiUrl);
+    if (!kiBild) {
+      console.warn('[foto-pin] KI-Antwort war kein gültiges Bild');
+      return fehler(503, 'server');
+    }
+
+    // ORIGINAL: volle Auflösung, KEIN Wasserzeichen — bleibt in der DB.
+    const original = await originalAlsJpeg(kiBild.bytes);
+
+    // Überschrift/Unterzeile + Etsy-Tags/Beschreibung (günstige Textaufrufe,
+    // kein Bildmodell, keine Einheit). Fällt ein Textaufruf aus, greift sein
+    // Rückfall — die Vorschau entsteht in jedem Fall.
+    const texteErzeugen = deps.texteErzeugen ?? erzeugePinText;
+    const etsyErzeugen = deps.etsyTexteErzeugen ?? erzeugeEtsyTexte;
+    const text = await texteErzeugen(name);
+    const etsy = await etsyErzeugen(name);
+
     const token = neuesToken();
+    const referenzTeile = parseImageDataUrl(referenz);
     const geschrieben = await schreibePin(sql, {
       token,
       ipHash: ipH,
       cookieHash: cookieH,
       produktName: name,
-      text: bild,
+      text: { headline: text.headline, unterzeile: text.unterzeile, design: 'ki-studio' },
       fotoMime: 'image/jpeg',
-      fotoData: foto.toString('base64'),
-      pinData: bild.png.toString('base64'),
+      // Verkleinertes Produktfoto (Referenz) — Übergabe ins Paket-Tool.
+      fotoData: referenzTeile ? referenzTeile.base64 : '',
+      // Originalbild ohne Wasserzeichen (volle Auflösung) — nur über die Freigabe.
+      pinData: original.toString('base64'),
       etsyTags: etsy.tags,
       etsyBeschreibung: etsy.beschreibung,
       ttlMs: FOTO_PIN_TTL_MS,
     });
     if (!geschrieben) return fehler(503, 'server');
 
-    // Wettlauf: zwei gleichzeitige Klicks können beide am Vorab-Check
+    // Wettlauf: zwei gleichzeitige Klicks können beide am Vor-Check
     // vorbeikommen. Nach dem Schreiben zählt die Wahrheit — und wer zu viel
     // hat, verliert seine Zeile (also auch das Bild).
     if (!ownerAusnahme && (await zaehleSperre(sql, ipH, cookieH)) > 1) {
@@ -387,18 +443,15 @@ export async function verarbeiteFotoPin(request: Request): Promise<Response> {
       {
         ok: true,
         token,
-        // Dieselbe Route, nur per GET (siehe `lieferePinBild`): eine eigene
-        // Adresse /api/foto-pin/bild gibt es im Routenbaum nicht — sie lief
-        // ins 404 und der Pin erschien als kaputtes Bild.
+        // Dieselbe Route, nur per GET (siehe `lieferePinBild`): die reduzierte
+        // Wasserzeichen-Vorschau. Das Original gibt es nur über die Freigabe.
         bild: `/api/foto-pin?t=${token}`,
-        headline: bild.headline,
-        unterzeile: bild.unterzeile,
-        design: bild.design,
-        designName: bild.designName,
-        breite: bild.breite,
-        hoehe: bild.hoehe,
-        wasserzeichen: FOTO_PIN_WASSERZEICHEN,
-        textRueckfall: bild.textRueckfall,
+        stil,
+        headline: text.headline,
+        unterzeile: text.unterzeile,
+        breite: FOTO_PIN_KI_VORSCHAU_BREITE,
+        hoehe: Math.round((FOTO_PIN_KI_VORSCHAU_BREITE * 3) / 2),
+        wasserzeichen: FOTO_PIN_KI_WASSERZEICHEN,
         // Ohne Anmeldung NUR die Kostprobe: die ersten 3 der 13 Etsy-Tags.
         // Alle 13 Tags und die Beschreibung kommen erst nach der kostenlosen
         // Registrierung über `loadFotoPinFreigabe` (Token + Clerk-Sitzung).
@@ -413,20 +466,29 @@ export async function verarbeiteFotoPin(request: Request): Promise<Response> {
   }
 }
 
-/** Das fertige Pin-PNG zu einem Token (öffentlich, aber nur mit Token). */
-export async function lieferePinBild(request: Request): Promise<Response> {
+/**
+ * Die öffentliche Vorschau zu einem Token: reduzierte Auflösung (≤ 720 px) mit
+ * diagonalem Wasserzeichen „VORSCHAU · GROWIMO.APP", serverseitig mit sharp
+ * gerechnet. Das ORIGINAL ohne Wasserzeichen wird hier NIE ausgeliefert — das
+ * geht ausschließlich über die Freigabe (Clerk-Sitzung + Token).
+ */
+export async function lieferePinBild(
+  request: Request,
+  deps: Pick<FotoPinDeps, 'holeSql'> = {},
+): Promise<Response> {
   const token = new URL(request.url).searchParams.get('t') ?? '';
   if (!/^[a-f0-9]{16,64}$/i.test(token)) return new Response('Not found', { status: 404 });
-  const sql = await holeSql();
+  const sql = await (deps.holeSql ?? holeSql)();
   if (!sql) return new Response('Not available', { status: 503 });
   try {
-    const png = await liesPinBild(sql, token);
-    if (!png) return new Response('Not found', { status: 404 });
-    return new Response(new Uint8Array(png), {
+    const original = await liesPinBild(sql, token);
+    if (!original) return new Response('Not found', { status: 404 });
+    const { jpeg } = await wasserzeichenVorschau(original);
+    return new Response(new Uint8Array(jpeg), {
       status: 200,
       headers: {
-        'Content-Type': 'image/png',
-        'Content-Disposition': 'inline; filename="pinterest-pin.png"',
+        'Content-Type': 'image/jpeg',
+        'Content-Disposition': 'inline; filename="vorschau.jpg"',
         'Cache-Control': 'private, no-store',
       },
     });

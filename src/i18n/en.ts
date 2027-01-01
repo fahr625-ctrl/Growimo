@@ -3169,27 +3169,27 @@ export const en: EnShape = {
   home_adv_trend_cta: 'See the trends',
   // ── Photo-to-pin (home page, owner order 2026-12-03) ──────────────────────
   fp_badge: 'Try it without signing up',
-  fp_title: 'Turn your product photo into a finished Pinterest pin',
+  fp_title: 'Turn your product photo into a real studio scene',
   fp_sub:
-    'Upload a photo, add two words about the product — Growimo composes a pin in the Pinterest format 1000 × 1500 px, visible right away.',
+    'Upload a photo, pick a style — Growimo uses AI to turn it into a studio image of your product, visible right away.',
   fp_upload_label: 'Product photo (JPEG, PNG or WebP, max. 8 MB)',
   fp_name_label: 'Product name (2–3 words)',
   fp_name_placeholder: 'e.g. Hand-poured soy candle',
   fp_beispiel_button: 'No photo at hand? Test with a sample product photo',
   fp_beispiel_name: 'Scented candle in a glass',
-  fp_button: 'Create your free Pinterest pin',
-  fp_running: 'Your pin is being composed …',
+  fp_button: 'Create your free AI studio preview',
+  fp_running: 'Your AI studio preview is being created …',
   fp_privacy:
-    'Your photo is used for this pin only and deleted after 24 hours at the latest. No sharing, no training.',
+    'Your photo is used for this preview only and deleted after 7 days at the latest. No sharing, no training.',
   fp_privacy_link: 'Privacy policy',
-  fp_fertig: 'Your pin is ready',
+  fp_fertig: 'Your AI preview is ready',
   fp_download: 'Download the pin',
   fp_cta_title: 'Do you like your pin?',
   fp_cta_body:
     'Want click-worthy Pinterest titles, SEO descriptions and up to 3 design variants in your own brand kit on top? Get started with Growimo now.',
   fp_cta_button: 'Get started with Growimo for free',
   fp_limit:
-    'You have already used your free quick test — sign up now for free and get 3 complete packages!',
+    'You have used your free preview – sign up now for free and get 3 more free units!',
   fp_tageslimit:
     'All free pins are taken for today. Sign up for free and create your package with 3 free runs.',
   fp_moderation: 'We cannot compose a pin from this image. Please try another photo.',
@@ -3199,7 +3199,7 @@ export const en: EnShape = {
   fp_fehler_datei: 'This file does not fit: JPEG, PNG or WebP up to 8 MB.',
   fp_fehler_foto: 'Please choose a product photo first.',
   fp_fehler_name: 'Please add two or three words about the product.',
-  fp_wasserzeichen: 'With a discreet growimo.app note in the image.',
+  fp_wasserzeichen: 'Preview with watermark · without watermark after free sign-up',
   fp_download_gesperrt: 'Download pin (after registration)',
   fp_tags_title: 'Etsy tags (preview)',
   fp_tags_probe:
@@ -3211,16 +3211,16 @@ export const en: EnShape = {
   fp_tags_copy_fehler: 'Copy was not possible – please select and copy manually.',
   fp_beschreibung_title: 'Etsy description',
   fp_beschreibung_copy: 'Copy description',
-  fp_freigabe_titel: 'Unlocked – here is your pin',
+  fp_freigabe_titel: 'Unlocked – here is your image without watermark',
   fp_freigabe_download: 'Download pin',
   fp_freigabe_paket: 'Use this photo in the 1-click package',
   fp_lead_title: 'Your pin & 13 Etsy tags are ready! ✨',
   fp_lead_button: 'Create your free account now & download instantly →',
   fp_lead_note: '100 % free · No credit card required · Includes 3 free generations',
   fp_vorschau_hinweis:
-    'This is your text preview on the original photo – click the button below so our AI turns your background into a real studio too ✨',
+    'Your AI studio preview: your product photo in a new scene – with a watermark. Without watermark and in full resolution you get the image after free sign-up.',
   fp_ki_hintergrund_tipp:
-    '💡 Tip: After the free registration you can also turn the background of your product photo into a moody scene with AI!',
+    '💡 Tip: With the free sign-up you get your image without watermark, all 13 Etsy tags and the Etsy description.',
   fp_vergleich_vorher: 'Before',
   fp_vergleich_nachher: 'After',
   fp_vergleich_beispiel: 'Example',
@@ -3230,12 +3230,16 @@ export const en: EnShape = {
     'After: the same product as a full AI pin design with typography, gold frame and a scene on a natural wooden table.',
   fp_veredeln_button:
     '✨ Upgrade now to the full AI pin design (1× free after free sign-up – Google or email code)',
+  fp_stil_label: 'Background style',
+  fp_ki_cta:
+    'Remove watermark & unlock the complete package (1× free with Google or email code)',
+  fp_app_karte_titel: 'Your unlocked AI preview',
   legal_privacy_fotopin_heading: '3.6a Photo-to-pin without an account (home page)',
   legal_privacy_fotopin_body:
-    'On the home page you can upload a product photo without an account and have a Pinterest pin created from it. The photo is sent to OpenAI to check it for inadmissible content (moderation) and is also used to compose the pin from photo and text — no AI image is generated. The text on the pin is written by an OpenAI language model; only the product name you typed is sent, never the photo. Without an account we store the downsized photo, the product name and the finished pin image, with no link to any person.',
+    'On the home page you can upload a product photo without an account and have an AI studio preview created from it. The photo is sent to OpenAI to check it for inadmissible content (moderation) and also serves as the reference for an AI image that places your product in a new scene — the photo is sent to the OpenAI image model for this. Headline, subline, Etsy tags and Etsy description are written by an OpenAI language model; only the product name you typed is sent, never the photo. Without an account we store the downsized photo, the product name and the AI image (original and watermarked preview), with no link to any person.',
   legal_privacy_fotopin_basis:
     'Art. 6(1)(b) GDPR (providing the requested feature) and Art. 6(1)(f) GDPR (preventing abuse).',
   legal_privacy_fotopin_retention:
-    'Photo and pin are deleted automatically no later than 24 hours after creation; after that the pin can no longer be opened through its link. To limit visitors to one free pin each, we keep a non-reversible hash of the IP address and a signed browser cookie for 7 days — never the plain IP address. Moderation sends the photo to OpenAI, where inputs may be stored for up to 30 days for abuse review.',
+    'Photo and AI image are deleted automatically no later than 7 days after creation; after that the image can no longer be opened through its link. To limit visitors to one free preview each, we keep a non-reversible hash of the IP address and a signed browser cookie for 7 days — never the plain IP address. Moderation and AI image creation send the photo to OpenAI, where inputs may be stored for up to 30 days for abuse review.',
 
 }

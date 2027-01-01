@@ -6,6 +6,9 @@ import { useUser } from "@clerk/clerk-react";
 import { ProtectedRoute } from "~/components/ProtectedRoute";
 import { useTranslation } from "~/i18n";
 import OnboardingTour from "~/components/OnboardingTour";
+// Owner-Auftrag 2027-01-01: die nach der Anmeldung freigeschaltete
+// Startseiten-Vorschau (Originalbild ohne Wasserzeichen) direkt in /app.
+import FotoVorschauKarte from "~/components/FotoVorschauKarte";
 // Modul 4 (2026-12-01): Widget „Aktuelle DACH-Trends & Saison-Sniper".
 import TrendWidget from "~/components/TrendWidget";
 import { trackEvent } from "~/store/analytics";
@@ -574,6 +577,7 @@ function DashboardContent() {
           />
         )}
         <div className="max-w-3xl mx-auto space-y-8">
+          <FotoVorschauKarte />
           {/* Welcome hero */}
           <div className="relative overflow-hidden rounded-2xl border border-gray-200 bg-gradient-to-br from-blue-50/70 via-white to-purple-50/70 p-8 sm:p-10 text-center shadow-sm">
             <div className="absolute -top-10 -right-10 h-40 w-40 rounded-full bg-purple-200/30 blur-3xl" />
@@ -677,6 +681,7 @@ function DashboardContent() {
         />
       )}
       <div className="space-y-6">
+        <FotoVorschauKarte />
         {/* ── 1. Welcome header ───────────────────────────────────────────── */}
         <WelcomeHeader
           greeting={greeting}

@@ -3220,27 +3220,27 @@ export const de = {
   home_adv_trend_cta: 'Trends ansehen',
   // ── Foto-zu-Pin (Startseite, Owner-Auftrag 2026-12-03) ────────────────────
   fp_badge: 'Ohne Anmeldung testen',
-  fp_title: 'Verwandle dein Produktfoto in einen fertigen Pinterest-Pin',
+  fp_title: 'Verwandle dein Produktfoto in eine echte Studio-Szene',
   fp_sub:
-    'Foto hochladen, zwei Wörter zum Produkt — Growimo gestaltet daraus einen Pin im Pinterest-Format 1000 × 1500 px, sofort sichtbar.',
+    'Foto hochladen, Stil wählen — Growimo gestaltet daraus per KI ein Studio-Bild deines Produkts, sofort sichtbar.',
   fp_upload_label: 'Produktfoto (JPEG, PNG oder WebP, max. 8 MB)',
   fp_name_label: 'Produktname (2–3 Wörter)',
   fp_name_placeholder: 'z. B. Handgemachte Sojawachskerze',
-  fp_button: 'Kostenlosen Pinterest-Pin erstellen',
+  fp_button: 'Kostenlose KI-Studio-Vorschau erstellen',
   fp_beispiel_button: 'Kein Foto parat? Mit Beispiel-Produktfoto testen',
   fp_beispiel_name: 'Duftkerze im Glas',
-  fp_running: 'Dein Pin wird gestaltet …',
+  fp_running: 'Deine KI-Studio-Vorschau entsteht …',
   fp_privacy:
-    'Dein Foto wird nur für diesen Pin verwendet und nach spätestens 24 Stunden gelöscht. Keine Weitergabe, kein Training.',
+    'Dein Foto wird nur für diese Vorschau verwendet und nach spätestens 7 Tagen gelöscht. Keine Weitergabe, kein Training.',
   fp_privacy_link: 'Datenschutz',
-  fp_fertig: 'Dein Pin ist fertig',
+  fp_fertig: 'Deine KI-Vorschau ist fertig',
   fp_download: 'Pin herunterladen',
   fp_cta_title: 'Gefällt dir dein Pin?',
   fp_cta_body:
     'Du willst dazu noch klickstarke Pinterest-Titel, SEO-Beschreibungen und bis zu 3 Design-Varianten im eigenen Brand-Kit? Starte jetzt mit Growimo.',
   fp_cta_button: 'Jetzt kostenlos bei Growimo starten',
   fp_limit:
-    'Du hast deinen kostenlosen Schnell-Test bereits genutzt – registriere dich jetzt gratis für 3 komplette Pakete!',
+    'Du hast deine Gratis-Vorschau genutzt – melde dich jetzt kostenlos an für 3 weitere Gratis-Einheiten!',
   fp_tageslimit:
     'Heute sind alle kostenlosen Pins vergeben. Registriere dich gratis und erstelle dein Paket mit 3 Gratis-Läufen.',
   fp_moderation:
@@ -3251,7 +3251,7 @@ export const de = {
   fp_fehler_datei: 'Diese Datei passt nicht: erlaubt sind JPEG, PNG oder WebP bis 8 MB.',
   fp_fehler_foto: 'Bitte wähle zuerst ein Produktfoto aus.',
   fp_fehler_name: 'Bitte gib zwei bis drei Wörter zum Produkt ein.',
-  fp_wasserzeichen: 'Mit dezentem growimo.app-Hinweis im Bild.',
+  fp_wasserzeichen: 'Vorschau mit Wasserzeichen · ohne Wasserzeichen nach kostenloser Anmeldung',
   fp_download_gesperrt: 'Pin herunterladen (nach Registrierung)',
   fp_tags_title: 'Etsy-Tags (Kostprobe)',
   fp_tags_probe:
@@ -3263,16 +3263,16 @@ export const de = {
   fp_tags_copy_fehler: 'Kopieren war nicht möglich – bitte markieren und von Hand kopieren.',
   fp_beschreibung_title: 'Etsy-Beschreibung',
   fp_beschreibung_copy: 'Beschreibung kopieren',
-  fp_freigabe_titel: 'Freigeschaltet – hier ist dein Pin',
+  fp_freigabe_titel: 'Freigeschaltet – hier ist dein Bild ohne Wasserzeichen',
   fp_freigabe_download: 'Pin herunterladen',
   fp_freigabe_paket: 'Mit diesem Foto ins 1-Klick-Paket',
   fp_lead_title: 'Dein Pin & 13 Etsy-Tags sind fertig! ✨',
   fp_lead_button: 'Jetzt kostenloses Konto erstellen & sofort herunterladen →',
   fp_lead_note: '100 % kostenlos · Keine Kreditkarte nötig · Inkl. 3 Gratis-Generierungen',
   fp_vorschau_hinweis:
-    'Das ist deine Text-Vorschau auf dem Originalfoto – klicke unten auf den Button, damit unsere KI auch deinen Hintergrund in ein echtes Studio verwandelt ✨',
+    'Deine KI-Studio-Vorschau: dein Produktfoto in einer neuen Szene – mit Wasserzeichen. Ohne Wasserzeichen und in voller Auflösung gibt es das Bild nach der kostenlosen Anmeldung.',
   fp_ki_hintergrund_tipp:
-    '💡 Tipp: Nach der kostenlosen Registrierung kannst du auch den Hintergrund deines Produktfotos per KI in eine stimmungsvolle Szene verwandeln!',
+    '💡 Tipp: Mit der kostenlosen Anmeldung bekommst du dein Bild ohne Wasserzeichen, alle 13 Etsy-Tags und die Etsy-Beschreibung.',
   fp_vergleich_vorher: 'Vorher',
   fp_vergleich_nachher: 'Nachher',
   fp_vergleich_beispiel: 'Beispiel',
@@ -3282,12 +3282,16 @@ export const de = {
     'Nachher: dasselbe Produkt als vollständiges KI-Pin-Design mit Typografie, Goldrahmen und Szene auf natürlichem Holztisch.',
   fp_veredeln_button:
     '✨ Jetzt mit vollem KI-Pin-Design veredeln (1× gratis nach kostenloser Anmeldung – Google oder E-Mail-Code)',
+  fp_stil_label: 'Hintergrund-Stil',
+  fp_ki_cta:
+    'Wasserzeichen entfernen & komplettes Paket freischalten (1× gratis mit Google oder E-Mail-Code)',
+  fp_app_karte_titel: 'Deine freigeschaltete KI-Vorschau',
   legal_privacy_fotopin_heading: '3.6a Foto-zu-Pin ohne Anmeldung (Startseite)',
   legal_privacy_fotopin_body:
-    'Auf der Startseite kannst du ohne Konto ein Produktfoto hochladen und daraus einen Pinterest-Pin erstellen lassen. Das Foto wird zur Prüfung auf unzulässige Inhalte an OpenAI übermittelt (Moderation) und dient außerdem dazu, den Pin aus Foto und Text zusammenzusetzen — es entsteht kein KI-Bild. Den Text auf dem Pin schreibt ein Sprachmodell von OpenAI; dabei wird ausschließlich der eingegebene Produktname übermittelt, nicht das Foto. Ohne Konto gespeichert werden das verkleinerte Foto, der Produktname und das fertige Pin-Bild — ohne Zuordnung zu einer Person.',
+    'Auf der Startseite kannst du ohne Konto ein Produktfoto hochladen und daraus eine KI-Studio-Vorschau erstellen lassen. Das Foto wird zur Prüfung auf unzulässige Inhalte an OpenAI übermittelt (Moderation) und dient außerdem als Referenz für ein KI-Bild, das dein Produkt in eine neue Szene stellt — dafür wird das Foto an das Bildmodell von OpenAI übermittelt. Überschrift, Unterzeile, Etsy-Tags und Etsy-Beschreibung schreibt ein Sprachmodell von OpenAI; dabei wird ausschließlich der eingegebene Produktname übermittelt, nicht das Foto. Ohne Konto gespeichert werden das verkleinerte Foto, der Produktname und das KI-Bild (Original und Wasserzeichen-Vorschau) — ohne Zuordnung zu einer Person.',
   legal_privacy_fotopin_basis:
     'Art. 6 Abs. 1 lit. b DSGVO (Bereitstellung der angefragten Funktion) und lit. f DSGVO (Schutz vor Missbrauch).',
   legal_privacy_fotopin_retention:
-    'Foto und Pin werden spätestens 24 Stunden nach der Erstellung automatisch gelöscht; danach ist der Pin auch über seinen Link nicht mehr abrufbar. Zur Begrenzung auf einen Gratis-Pin je Besucher speichern wir für 7 Tage einen nicht rückführbaren Prüfwert (Hash) aus IP-Adresse und einem signierten Browser-Cookie — ohne Klartext-IP. Die Moderation übermittelt das Foto an OpenAI; zur Missbrauchsprüfung können Eingaben dort bis zu 30 Tage gespeichert werden.',
+    'Foto und KI-Bild werden spätestens 7 Tage nach der Erstellung automatisch gelöscht; danach ist das Bild auch über seinen Link nicht mehr abrufbar. Zur Begrenzung auf eine Gratis-Vorschau je Besucher speichern wir für 7 Tage einen nicht rückführbaren Prüfwert (Hash) aus IP-Adresse und einem signierten Browser-Cookie — ohne Klartext-IP. Moderation und KI-Bilderzeugung übermitteln das Foto an OpenAI; zur Missbrauchsprüfung können Eingaben dort bis zu 30 Tage gespeichert werden.',
 
 } as const;

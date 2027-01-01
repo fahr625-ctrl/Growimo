@@ -22,14 +22,34 @@ export const FOTO_PIN_MAX_PIXEL = 40_000_000;
 /** Ein Gratis-Pin je IP UND Cookie in diesem Zeitraum. */
 export const FOTO_PIN_SPERRE_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** Aufbewahrung von Foto und Pin (Übergabe ins Paket-Tool). */
-export const FOTO_PIN_TTL_MS = 24 * 60 * 60 * 1000;
+/**
+ * Aufbewahrung von Foto und Bild (Übergabe ins Paket-Tool).
+ * Owner-Auftrag 2027-01-01: 7 Tage (statt 24 h), damit die Anmeldung auch
+ * später noch klappt — nach TTL wird die Zeile weiterhin gelöscht.
+ */
+export const FOTO_PIN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Globales Tageslimit (Kill-Switch) — Default, per Env änderbar. */
 export const FOTO_PIN_TAGESLIMIT_DEFAULT = 100;
 
 /** Name der Env-Variable des Tageslimits (ohne Deploy änderbar). */
 export const FOTO_PIN_TAGESLIMIT_ENV = 'FOTO_PIN_TAGESLIMIT';
+
+/** Kill-Switch der KI-Vorschau (Owner-Auftrag 2027-01-01), Default 100. */
+export const FOTO_PIN_KI_TAGESLIMIT_ENV = 'FOTO_PIN_KI_TAGESLIMIT';
+export const FOTO_PIN_KI_TAGESLIMIT_DEFAULT = 100;
+
+/** Breite der Wasserzeichen-Vorschau ohne Anmeldung (Owner-Auftrag 2027-01-01). */
+export const FOTO_PIN_KI_VORSCHAU_BREITE = 720;
+
+/** Diagonales Wasserzeichen der öffentlichen Vorschau. */
+export const FOTO_PIN_KI_WASSERZEICHEN = 'VORSCHAU · GROWIMO.APP';
+
+/** Standard-Stil der KI-Vorschau („Warmes Zuhause"). */
+export const FOTO_PIN_KI_STIL_DEFAULT = 'warmes-zuhause';
+
+/** Seitenverhältnis des einen KI-Bildaufrufs je Vorschau. */
+export const FOTO_PIN_KI_ASPECT = '2:3';
 
 /** Signiertes Besucher-Cookie (HttpOnly, nicht auslesbar). */
 export const FOTO_PIN_COOKIE = 'growimo_fp';

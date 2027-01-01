@@ -6,7 +6,8 @@
 // Auflösung, alle 13 Tags und die Etsy-Beschreibung gibt es erst mit einer
 // Clerk-Sitzung — und NUR über die eigene `foto_pins`-Zeile (Token), nie über
 // einen Rate-Parameter. Es wird keine Einheit gebucht und kein Modellaufruf
-// gemacht: die Texte liegen seit dem Lauf in der Zeile (24 Stunden gültig).
+// gemacht: die Texte und das Originalbild liegen seit dem Lauf in der Zeile
+// (7 Tage gültig, Owner-Auftrag 2027-01-01).
 // Server-Module werden erst INNERHALB der Hülle geladen (kein `node:*`/`sharp`
 // im Client-Graphen).
 // ─────────────────────────────────────────────────────────────────────────────
@@ -19,7 +20,11 @@ export interface FotoPinFreigabeInput {
 
 export interface FotoPinFreigabeAntwort {
   token: string;
-  /** Das fertige Pin-PNG (1000 × 1500) — dieselbe Route, per Token. */
+  /**
+   * Das ORIGINALBILD ohne Wasserzeichen (volle Auflösung) als data-URL
+   * (Owner-Auftrag 2027-01-01). Es verlässt den Server ausschließlich hier —
+   * mit Clerk-Sitzung und eigenem Token, nie über die öffentliche Bild-Route.
+   */
   bild: string;
   produktName: string;
   headline: string;
@@ -45,10 +50,12 @@ export const loadFotoPinFreigabe = createServerFn({ method: 'POST' })
     if (!dbSchemaReady()) return null;
 
     const { getDb } = await import('~/db/index');
-    const { liesFreigabe, markiereFreigegeben } = await import('./speicher');
+    const { liesFreigabe, liesFreigabeBild, markiereFreigegeben } = await import('./speicher');
     try {
       const inhalt = await liesFreigabe(getDb() as never, token);
       if (!inhalt) return null;
+      const bild = await liesFreigabeBild(getDb() as never, token);
+      if (!bild) return null;
       // Status für die Admin-Ansicht („Freigeschaltet"): erster erfolgreicher
       // Abruf der gesperrten Inhalte. Best-effort — ein Fehler hier darf die
       // Freigabe selbst nicht verhindern. Keine Einheit, kein Modellaufruf.
@@ -59,7 +66,7 @@ export const loadFotoPinFreigabe = createServerFn({ method: 'POST' })
       }
       return {
         token,
-        bild: `/api/foto-pin?t=${token}`,
+        bild,
         ...inhalt,
       };
     } catch {

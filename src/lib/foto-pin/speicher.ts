@@ -9,7 +9,13 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { OWNER_CLERK_ID } from '../owner-id';
-import type { FotoPinBild } from './kern';
+
+/** Nur diese drei Textfelder schreibt `schreibePin` (Kopf des Bildes). */
+export interface FotoPinZeilenText {
+  headline: string;
+  unterzeile: string | null;
+  design: string;
+}
 
 // ── Owner-Ausnahme (Owner-Freigabe 2026-12-12) ───────────────────────────────
 // Der Owner baut die Gratis-Box auf der Startseite in seinem eigenen, dort
@@ -87,11 +93,11 @@ export interface FotoPinZeile {
   ipHash: string;
   cookieHash: string;
   produktName: string;
-  text: FotoPinBild;
+  text: FotoPinZeilenText;
   fotoMime: string;
   /** Verkleinertes Foto als Base64 (JPEG) — Übergabe ins Paket-Tool. */
   fotoData: string;
-  /** Fertiges PNG als Base64 — Auslieferung über GET /api/foto-pin?t=… */
+  /** Originalbild ohne Wasserzeichen (volle Auflösung, JPEG) als Base64 — nur über die Freigabe. */
   pinData: string;
   /** Etsy-Tags (Ziel 13 × max. 20 Zeichen) — als JSON-Array gespeichert. */
   etsyTags: string[];
@@ -124,7 +130,11 @@ export async function loeschePin(sql: FotoPinSqlTag, token: string): Promise<voi
   await sql`DELETE FROM foto_pins WHERE token = ${token}`;
 }
 
-/** Das fertige Pin-PNG zu einem Token (nur solange nicht abgelaufen). */
+/**
+ * Das gespeicherte ORIGINALBILD zu einem Token (nur solange nicht abgelaufen).
+ * Die öffentliche Route macht daraus die Wasserzeichen-Vorschau; das Original
+ * selbst geht nur über die Freigabe hinaus (`liesFreigabeBild`).
+ */
 export async function liesPinBild(sql: FotoPinSqlTag, token: string): Promise<Buffer | null> {
   const rows = await sql`
     SELECT pin_data FROM foto_pins
@@ -134,6 +144,25 @@ export async function liesPinBild(sql: FotoPinSqlTag, token: string): Promise<Bu
   const data = rows[0]?.pin_data;
   if (typeof data !== 'string' || data.length === 0) return null;
   return Buffer.from(data, 'base64');
+}
+
+/**
+ * Das ORIGINALBILD ohne Wasserzeichen (volle Auflösung) als data-URL — NUR
+ * für die Freigabe nach Clerk-Sitzung + eigenem Token (siehe `freigabe.ts`).
+ * Nie über einen Rate-Parameter, nie über die öffentliche Bild-Route.
+ */
+export async function liesFreigabeBild(
+  sql: FotoPinSqlTag,
+  token: string,
+): Promise<string | null> {
+  const rows = await sql`
+    SELECT pin_data FROM foto_pins
+    WHERE token = ${token} AND expires_at > NOW()
+    LIMIT 1
+  `;
+  const data = rows[0]?.pin_data;
+  if (typeof data !== 'string' || data.length === 0) return null;
+  return `data:image/jpeg;base64,${data}`;
 }
 
 /** Inhalt des Pins, der erst nach der kostenlosen Registrierung offen ist. */
