@@ -50,12 +50,38 @@ export const loadFotoPinFreigabe = createServerFn({ method: 'POST' })
     if (!dbSchemaReady()) return null;
 
     const { getDb } = await import('~/db/index');
-    const { liesFreigabe, liesFreigabeBild, markiereFreigegeben } = await import('./speicher');
+    const { liesFreigabe, liesFreigabeBild, markiereFreigegeben, schreibePinTexte } = await import('./speicher');
     try {
       const inhalt = await liesFreigabe(getDb() as never, token);
       if (!inhalt) return null;
       const bild = await liesFreigabeBild(getDb() as never, token);
       if (!bild) return null;
+      // Owner-Befund 01.01.: Vor der Anmeldung erzeugt die Startseiten-Vorschau
+      // nur das eine Studio-Bild. Überschrift/Unterzeile + 13 Etsy-Tags +
+      // Beschreibung entstehen hier — mit Clerk-Sitzung + Token, ohne Einheit —
+      // und werden in die Zeile geschrieben, damit sie nicht bei jedem Aufruf
+      // neu kosten. Fällt ein Textaufruf aus, bleibt die Vorschau trotzdem.
+      if (!inhalt.headline && inhalt.tags.length === 0) {
+        try {
+          const { erzeugePinText } = await import('./kern');
+          const { erzeugeEtsyTexte } = await import('./etsy-text');
+          const name = inhalt.produktName || '';
+          const text = await erzeugePinText(name);
+          const etsy = await erzeugeEtsyTexte(name);
+          inhalt.headline = text.headline;
+          inhalt.unterzeile = text.unterzeile;
+          inhalt.tags = etsy.tags;
+          inhalt.beschreibung = etsy.beschreibung;
+          await schreibePinTexte(getDb() as never, token, {
+            headline: inhalt.headline,
+            unterzeile: inhalt.unterzeile,
+            tags: inhalt.tags,
+            beschreibung: inhalt.beschreibung,
+          });
+        } catch {
+          /* Texte sind Zugabe — das Bild bleibt freigeschaltet */
+        }
+      }
       // Status für die Admin-Ansicht („Freigeschaltet"): erster erfolgreicher
       // Abruf der gesperrten Inhalte. Best-effort — ein Fehler hier darf die
       // Freigabe selbst nicht verhindern. Keine Einheit, kein Modellaufruf.

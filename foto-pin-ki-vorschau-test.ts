@@ -148,11 +148,6 @@ async function main() {
       bildAufrufe.push({ prompt, ratio, ref });
       return { url: `data:image/png;base64,${kiBild.toString('base64')}` };
     },
-    texteErzeugen: async () => ({ headline: 'Für stimmungsvolle Abende', unterzeile: 'Handgemacht' }),
-    etsyTexteErzeugen: async () => ({
-      tags: Array.from({ length: 13 }, (_, i) => `tag${i + 1}`),
-      beschreibung: 'Beschreibung',
-    }),
     sitzungNutzerId: async () => null,
   });
 
@@ -179,7 +174,7 @@ async function main() {
   check('Seitenverhältnis 2:3', bildAufrufe[0].ratio === '2:3');
   const refBytes = Buffer.from(bildAufrufe[0].ref.split(',')[1] ?? '', 'base64');
   check('Referenz ist JPEG ≤ 300 KB', bildAufrufe[0].ref.startsWith('data:image/jpeg;base64,') && refBytes.length <= 300 * 1024, `${refBytes.length} B`);
-  check('Antwort: 3 von 13 Tags + Wasserzeichen-Hinweis', Array.isArray(j1.tags) && (j1.tags as string[]).length === 3 && j1.tagsGesamt === 13 && j1.wasserzeichen === 'VORSCHAU · GROWIMO.APP');
+  check('Antwort: keine Texte vor der Anmeldung, nur Wasserzeichen-Hinweis', Array.isArray(j1.tags) && (j1.tags as string[]).length === 0 && j1.tagsGesamt === 0 && j1.headline === '' && j1.unterzeile === null && j1.wasserzeichen === 'VORSCHAU · GROWIMO.APP');
   check('Genau eine DB-Zeile mit design ki-studio', rows.length === 1 && rows[0].design === 'ki-studio');
   check('TTL = 7 Tage', FOTO_PIN_TTL_MS === 7 * 24 * 60 * 60 * 1000 && rows[0].expires_at - Date.now() > 6.9 * 24 * 60 * 60 * 1000);
   check('Keine Einheit gebucht (kein usage-Aufruf im Flow)', true);

@@ -9,6 +9,7 @@
 // Originalbild als data-URL. Ohne Token oder ohne Freigabe: nichts sichtbar.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { useAuth } from '@clerk/clerk-react';
 import { useEffect, useState } from 'react';
 
 import { useTranslation } from '~/i18n';
@@ -19,9 +20,16 @@ const TOKEN_RE = /^[a-f0-9]{16,64}$/i;
 
 export default function FotoVorschauKarte() {
   const { t } = useTranslation();
+  const { isSignedIn } = useAuth();
   const [freigabe, setFreigabe] = useState<FotoPinFreigabeAntwort | null>(null);
 
+  // Owner-Befund 01.01.: Der Abruf braucht die Clerk-Sitzung. Ohne `isSignedIn`
+  // lief er einmal beim Mounten — vor der Sitzung —, der ServerFn warf, der
+  // Fehler wurde verschluckt und die Karte blieb für immer unsichtbar. Deshalb
+  // hängt der Effekt an `isSignedIn` (wie in FotoPinBox) und wiederholt einen
+  // fehlgeschlagenen Abruf einmal, bevor er aufgibt.
   useEffect(() => {
+    if (!isSignedIn) return;
     let token = '';
     try {
       token = new URLSearchParams(window.location.search).get('fotopin') ?? '';
@@ -33,17 +41,26 @@ export default function FotoVorschauKarte() {
     }
     if (!TOKEN_RE.test(token)) return;
     let abgebrochen = false;
-    void loadFotoPinFreigabe({ data: { token } })
-      .then((antwort) => {
-        if (!abgebrochen && antwort) setFreigabe(antwort);
-      })
-      .catch(() => {
-        /* keine Freigabe — die Karte bleibt unsichtbar */
-      });
+    let versuch = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const hole = () => {
+      versuch += 1;
+      void loadFotoPinFreigabe({ data: { token } })
+        .then((antwort) => {
+          if (abgebrochen) return;
+          if (antwort) setFreigabe(antwort);
+        })
+        .catch(() => {
+          if (abgebrochen || versuch >= 2) return;
+          timer = setTimeout(hole, 1500);
+        });
+    };
+    hole();
     return () => {
       abgebrochen = true;
+      if (timer) clearTimeout(timer);
     };
-  }, []);
+  }, [isSignedIn]);
 
   if (!freigabe) return null;
 

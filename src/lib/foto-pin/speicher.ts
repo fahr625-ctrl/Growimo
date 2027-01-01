@@ -131,6 +131,27 @@ export async function loeschePin(sql: FotoPinSqlTag, token: string): Promise<voi
 }
 
 /**
+ * Schreibt Überschrift/Unterzeile + Etsy-Texte in eine bestehende Zeile.
+ * Aufrufer: `loadFotoPinFreigabe` — die Texte entstehen erst NACH der
+ * Anmeldung (Owner-Befund 01.01.), damit die Startseiten-Vorschau vor dem
+ * Login nur das eine Studio-Bild erzeugt. Keine Einheit, kein Modellaufruf hier.
+ */
+export async function schreibePinTexte(
+  sql: FotoPinSqlTag,
+  token: string,
+  texte: { headline: string; unterzeile: string | null; tags: string[]; beschreibung: string },
+): Promise<void> {
+  await sql`
+    UPDATE foto_pins
+    SET headline = ${texte.headline},
+        unterzeile = ${texte.unterzeile},
+        etsy_tags = ${JSON.stringify(texte.tags)},
+        etsy_beschreibung = ${texte.beschreibung}
+    WHERE token = ${token} AND expires_at > NOW()
+  `;
+}
+
+/**
  * Das gespeicherte ORIGINALBILD zu einem Token (nur solange nicht abgelaufen).
  * Die öffentliche Route macht daraus die Wasserzeichen-Vorschau; das Original
  * selbst geht nur über die Freigabe hinaus (`liesFreigabeBild`).

@@ -32,18 +32,15 @@ import {
   FOTO_PIN_RAND_TRIM_MIN_ANTEIL,
   FOTO_PIN_RAND_TRIM_MIN_KANTE,
   FOTO_PIN_RAND_TRIM_SCHWELLE,
-  FOTO_PIN_TAGS_FREI,
   FOTO_PIN_TTL_MS,
   type FotoPinFehlerCode,
 } from './grenzen';
-import { erzeugeEtsyTexte } from './etsy-text';
 import {
   FotoPinModerationAbgelehnt,
   baueCookieWert,
   cookieAusAnfrage,
   cookieHash,
   cookieKopf,
-  erzeugePinText,
   fotoPinVerfuegbar,
   ipAusAnfrage,
   ipHash,
@@ -100,8 +97,6 @@ export interface FotoPinDeps {
   holeSql?: () => Promise<FotoPinSqlTag | null>;
   moderieren?: (bytes: Uint8Array, mime: string) => Promise<void>;
   bildErzeugen?: (prompt: string, ratio: string, referenz: string) => Promise<{ url: string }>;
-  texteErzeugen?: (name: string) => Promise<{ headline: string; unterzeile: string | null }>;
-  etsyTexteErzeugen?: (name: string) => Promise<{ tags: string[]; beschreibung: string }>;
   sitzungNutzerId?: (request: Request) => Promise<string | null>;
 }
 
@@ -399,14 +394,11 @@ export async function verarbeiteFotoPin(
     // ORIGINAL: volle Auflösung, KEIN Wasserzeichen — bleibt in der DB.
     const original = await originalAlsJpeg(kiBild.bytes);
 
-    // Überschrift/Unterzeile + Etsy-Tags/Beschreibung (günstige Textaufrufe,
-    // kein Bildmodell, keine Einheit). Fällt ein Textaufruf aus, greift sein
-    // Rückfall — die Vorschau entsteht in jedem Fall.
-    const texteErzeugen = deps.texteErzeugen ?? erzeugePinText;
-    const etsyErzeugen = deps.etsyTexteErzeugen ?? erzeugeEtsyTexte;
-    const text = await texteErzeugen(name);
-    const etsy = await etsyErzeugen(name);
-
+    // Owner-Befund 01.01.: Vor der Anmeldung entsteht NUR das eine Studio-Bild.
+    // Überschrift/Unterzeile, Etsy-Tags und -Beschreibung kosten vor dem Login
+    // unnötig 4–5 Minuten und kommen erst bei der Freigabe (Clerk-Sitzung +
+    // Token, ohne Einheit) — dort werden sie erzeugt und in die Zeile
+    // geschrieben (`loadFotoPinFreigabe` → `schreibePinTexte`).
     const token = neuesToken();
     const referenzTeile = parseImageDataUrl(referenz);
     const geschrieben = await schreibePin(sql, {
@@ -414,14 +406,14 @@ export async function verarbeiteFotoPin(
       ipHash: ipH,
       cookieHash: cookieH,
       produktName: name,
-      text: { headline: text.headline, unterzeile: text.unterzeile, design: 'ki-studio' },
+      text: { headline: '', unterzeile: null, design: 'ki-studio' },
       fotoMime: 'image/jpeg',
       // Verkleinertes Produktfoto (Referenz) — Übergabe ins Paket-Tool.
       fotoData: referenzTeile ? referenzTeile.base64 : '',
       // Originalbild ohne Wasserzeichen (volle Auflösung) — nur über die Freigabe.
       pinData: original.toString('base64'),
-      etsyTags: etsy.tags,
-      etsyBeschreibung: etsy.beschreibung,
+      etsyTags: [],
+      etsyBeschreibung: '',
       ttlMs: FOTO_PIN_TTL_MS,
     });
     if (!geschrieben) return fehler(503, 'server');
@@ -447,16 +439,16 @@ export async function verarbeiteFotoPin(
         // Wasserzeichen-Vorschau. Das Original gibt es nur über die Freigabe.
         bild: `/api/foto-pin?t=${token}`,
         stil,
-        headline: text.headline,
-        unterzeile: text.unterzeile,
+        // Vor der Anmeldung keine Texte: Überschrift, Unterzeile, alle 13 Tags
+        // und die Beschreibung kommen erst über `loadFotoPinFreigabe` (Token +
+        // Clerk-Sitzung, ohne Einheit).
+        headline: '',
+        unterzeile: null,
         breite: FOTO_PIN_KI_VORSCHAU_BREITE,
         hoehe: Math.round((FOTO_PIN_KI_VORSCHAU_BREITE * 3) / 2),
         wasserzeichen: FOTO_PIN_KI_WASSERZEICHEN,
-        // Ohne Anmeldung NUR die Kostprobe: die ersten 3 der 13 Etsy-Tags.
-        // Alle 13 Tags und die Beschreibung kommen erst nach der kostenlosen
-        // Registrierung über `loadFotoPinFreigabe` (Token + Clerk-Sitzung).
-        tags: etsy.tags.slice(0, FOTO_PIN_TAGS_FREI),
-        tagsGesamt: etsy.tags.length,
+        tags: [],
+        tagsGesamt: 0,
       },
       neuesCookie,
     );
