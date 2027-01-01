@@ -26,7 +26,7 @@ import {
   FOTO_PIN_TTL_MS,
 } from './src/lib/foto-pin/grenzen';
 import { hintergrundSzenePrompt } from './src/lib/kampagne/paket-hintergrund';
-import { wasserzeichenVorschau } from './src/lib/foto-pin/ki-vorschau';
+import { originalAlsJpeg, wasserzeichenVorschau } from './src/lib/foto-pin/ki-vorschau';
 import { lieferePinBild, verarbeiteFotoPin } from './src/lib/foto-pin/server';
 import { liesFreigabeBild, type FotoPinSqlTag } from './src/lib/foto-pin/speicher';
 
@@ -214,8 +214,16 @@ async function main() {
   const gespeichert = Buffer.from(rows[0].pin_data, 'base64');
   const origMeta = await sharp(gespeichert).metadata();
   check('GET liefert image/jpeg 720 × 1080', g.status === 200 && g.headers.get('content-type') === 'image/jpeg' && gMeta.width === 720 && gMeta.height === 1080);
-  check('GET ist NICHT das Original (Wasserzeichen, kleinere Auflösung)', !gBytes.equals(gespeichert) && origMeta.width === 1024 && origMeta.height === 1536);
+  check('GET ist NICHT das Original (Wasserzeichen, kleinere Auflösung)', !gBytes.equals(gespeichert) && origMeta.width === 1000 && origMeta.height === 1500);
   check('Gespeichertes Original ist voll und ohne Wasserzeichen (JPEG)', origMeta.format === 'jpeg' && gespeichert.length > 1000);
+  // Owner-Wunsch 01.01.: Das Text-Overlay liegt direkt auf dem KI-Bild — im
+  // gespeicherten Original (also auch in der Freigabe) UND in der Vorschau.
+  const ohneText = await originalAlsJpeg(
+    await sharp(kiBild).resize(1000, 1500, { fit: 'cover' }).png().toBuffer(),
+  );
+  check('Text-Overlay sitzt auf dem gespeicherten Original', !gespeichert.equals(ohneText));
+  const vorschauOhneText = await wasserzeichenVorschau(ohneText);
+  check('Text-Overlay sitzt auch auf der Wasserzeichen-Vorschau', !gBytes.equals(vorschauOhneText.jpeg));
 
   // ── 7. Freigabe: Original nur als data-URL über liesFreigabeBild ──────────
   const freigabeBild = await liesFreigabeBild(sql, token);

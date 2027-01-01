@@ -57,6 +57,74 @@ export function kiTagesLimit(): number {
 }
 
 /**
+ * Owner-Wunsch 2027-01-01: Das Pin-Text-Overlay liegt DIREKT auf dem KI-Bild.
+ *
+ * Text ist die eingegebene Produkt-Idee/Name — KEIN zweiter KI-Aufruf, keine
+ * Textgenerierung (die ~30 s des einen Bildaufrufs bleiben erhalten). Gerendert
+ * wird mit demselben Renderer wie in der Gratis-Box und im Paket
+ * (`renderPinPng`), Design deterministisch aus dem Namen (`waehleDesign`),
+ * Farben/Fläche aus `designDefaults`.
+ *
+ * Der Zuschnitt ist das KI-Bild selbst: es ist bereits 2:3 und die Szene ist
+ * fertig komponiert — deshalb `crop: { zoom: 1, focus: 'centre' }` (kein
+ * Produkt-Zuschnitt, keine Leerflächen-Regel). Die Szene bleibt vollständig.
+ *
+ * Fail-open: geht der Renderer aus irgendeinem Grund nicht (Zeichen fehlt in
+ * der Schrift, Text passt nicht), bleibt das KI-Bild ohne Text — die Vorschau
+ * darf an einem Textfehler nicht scheitern. Rückgabe `null` heißt „unverändert
+ * benutzen".
+ */
+export async function pinOverlayAufKiBild(
+  kiBild: Uint8Array,
+  produktName: string,
+): Promise<Buffer | null> {
+  try {
+    const [{ ensurePinFonts }, pinRender, grenzen, kern] = await Promise.all([
+      import('~/lib/kampagne/pin-font'),
+      import('~/lib/kampagne/pin-render'),
+      import('./grenzen'),
+      import('./kern'),
+    ]);
+    await ensurePinFonts();
+    const design = kern.waehleDesign(produktName, pinRender.PIN_DESIGN_IDS);
+    const layout = design as (typeof pinRender.PIN_DESIGN_IDS)[number];
+    const vorgaben = pinRender.designDefaults(layout);
+    const lang = grenzen.kuerzeAufWort(produktName, grenzen.FOTO_PIN_HEADLINE_MAX);
+    if (!lang) return null;
+    const kurz = grenzen.kuerzeAufWort(produktName, 24);
+    const kandidaten = kurz && kurz !== lang ? [lang, kurz] : [lang];
+    for (const titel of kandidaten) {
+      try {
+        const ergebnis = await pinRender.renderPinPng({
+          photo: kiBild,
+          layout,
+          overlay: {
+            textColor: vorgaben.textColor,
+            panelColor: vorgaben.panelColor,
+            accentColor: vorgaben.accentColor,
+            align: vorgaben.align,
+          },
+          title: titel,
+          subtitle: null,
+          subtitleScale: 1.35,
+          crop: { zoom: 1, focus: 'centre' },
+        });
+        return ergebnis.png;
+      } catch (err) {
+        console.warn(
+          '[foto-pin] Text-Overlay auf KI-Bild nicht gesetzt:',
+          (err as Error)?.message ?? err,
+        );
+      }
+    }
+    return null;
+  } catch (err) {
+    console.warn('[foto-pin] Text-Overlay nicht möglich:', (err as Error)?.message ?? err);
+    return null;
+  }
+}
+
+/**
  * Das KI-Ergebnis als ORIGINAL speichern: volle Auflösung, kein Wasserzeichen,
  * JPEG ohne EXIF (Orientierung angewendet, Metadaten verworfen).
  */

@@ -7,6 +7,11 @@
 // Standard „Warmes Zuhause"), Szenen-Baustein + Produkttreue-Sperre wie im
 // Paket (`hintergrundSzenePrompt`), Referenzfoto vorher auf JPEG ≤ 300 KB.
 //
+// Owner-Wunsch 2027-01-01: Auf dem KI-Bild sitzt das Pin-Text-Overlay mit der
+// eingegebenen Produkt-Idee/Name (Renderer aus `kampagne/pin-render.ts`, kein
+// zweiter KI-Aufruf) — im gespeicherten Original, also auch in der Vorschau
+// (samt Wasserzeichen) und in der Freigabe.
+//
 // Reihenfolge ist Absicht und folgt dem Auftrag:
 //   Name → Größe/Format → Moderation → Missbrauchsschutz → Tageslimit → KI-Bild.
 // Nichts wird verarbeitet, was nicht durch die Moderation kam, und niemand
@@ -52,6 +57,7 @@ import {
   kiTagesLimit,
   kiVorschauPrompt,
   originalAlsJpeg,
+  pinOverlayAufKiBild,
   wasserzeichenVorschau,
 } from './ki-vorschau';
 import {
@@ -392,7 +398,13 @@ export async function verarbeiteFotoPin(
     }
 
     // ORIGINAL: volle Auflösung, KEIN Wasserzeichen — bleibt in der DB.
-    const original = await originalAlsJpeg(kiBild.bytes);
+    // Owner-Wunsch 2027-01-01: Auf dem KI-Bild sitzt das Pin-Text-Overlay mit
+    // der eingegebenen Produkt-Idee/Name (Renderer der Gratis-Box, kein
+    // zweiter KI-Aufruf). Weil es im gespeicherten Original steckt, trägt es
+    // auch die Wasserzeichen-Vorschau und die Freigabe. Scheitert der Renderer,
+    // bleibt das KI-Bild ohne Text (fail-open).
+    const mitOverlay = await pinOverlayAufKiBild(kiBild.bytes, name);
+    const original = await originalAlsJpeg(mitOverlay ?? kiBild.bytes);
 
     // Owner-Befund 01.01.: Vor der Anmeldung entsteht NUR das eine Studio-Bild.
     // Überschrift/Unterzeile, Etsy-Tags und -Beschreibung kosten vor dem Login
